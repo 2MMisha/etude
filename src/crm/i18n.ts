@@ -4,6 +4,7 @@ export const LANGS: Lang[] = ['he', 'ru', 'en'];
 export const LOCALE: Record<Lang, string> = { he: 'he-IL', ru: 'ru-RU', en: 'en-GB' };
 
 const en = {
+  studentKind: 'Type', kindRegular: 'Regular', kindHobby: 'Hobby', allKinds: 'All types',
   statement: 'Statement', stOwed: 'What is still owed', stAll: 'Everything', stPayment: 'Payment', stCharge: 'To pay',
   close: "Close",
   guestName: "A guest (not a client)", hallAlso: "Also in this hall then:", hallBlocked: "There is a group class or a master class in this hall then. Choose another time or hall.",
@@ -155,6 +156,7 @@ const en = {
 export type Key = keyof typeof en;
 
 const ru: Record<Key, string> = {
+  studentKind: 'Тип', kindRegular: 'Обычный', kindHobby: 'Хобби', allKinds: 'Все типы',
   statement: 'Выписка', stOwed: 'Что ещё не оплачено', stAll: 'Всё', stPayment: 'Оплата', stCharge: 'К оплате',
   close: "Закрыть",
   guestName: "Гость (не клиент)", hallAlso: "В этом зале в это время уже есть:", hallBlocked: "В этом зале в это время групповой урок или мастер-класс. Выберите другое время или зал.",
@@ -298,6 +300,7 @@ const ru: Record<Key, string> = {
 };
 
 const he: Record<Key, string> = {
+  studentKind: 'סוג', kindRegular: 'רגיל', kindHobby: 'הובי', allKinds: 'כל הסוגים',
   statement: 'פירוט חשבון', stOwed: 'מה שעוד לא שולם', stAll: 'הכול', stPayment: 'תשלום', stCharge: 'לתשלום',
   close: "סגירה",
   guestName: "אורח/ת (לא לקוח/ה)", hallAlso: "באולם הזה באותה שעה כבר יש:", hallBlocked: "באולם הזה באותה שעה יש שיעור קבוצתי או כיתת אמן. בחרו שעה או אולם אחרים.",

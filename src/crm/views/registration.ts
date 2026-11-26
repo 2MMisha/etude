@@ -10,6 +10,15 @@ import { FORMS, W, visible, missing, flags, answered, stateOf, dmy, shownAnswer,
 
 const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
 const S = {
+  paper: l('Анкеты сданы на бумаге', 'הטפסים הוגשו על נייר', 'Forms handed in on paper'),
+  paperOn: l('Сданы на бумаге', 'הוגשו על נייר', 'Handed in on paper'),
+  paperUndo: l('Отменить «на бумаге»', 'לבטל "על נייר"', 'Undo "on paper"'),
+  paperHint: l('Все нужные приложения засчитываются с этой даты на 12 месяцев, как отправленные онлайн.', 'כל הנספחים הדרושים נחשבים כהוגשו מהתאריך הזה ל-12 חודשים, כמו שנשלחו באינטרנט.', 'Every form the student needs counts as sent from this date for 12 months, like one sent online.'),
+  pdf: l('Анкета (PDF одним файлом)', 'הטפסים (PDF בקובץ אחד)', 'The forms (one PDF file)'),
+  pdfOpen: l('Открыть PDF', 'לפתוח PDF', 'Open the PDF'),
+  pdfUpload: l('Загрузить PDF', 'להעלות PDF', 'Upload the PDF'),
+  pdfReplace: l('Заменить', 'להחליף', 'Replace'),
+  pdfOnly: l('Нужен файл PDF', 'נדרש קובץ PDF', 'A PDF file is needed'),
   title: l('Регистрация', 'רישום', 'Registration'),
   online: l('Семья зарегистрировалась онлайн и ждёт решения: впустить её или нет. Если эта семья уже есть в системе, соедините её с существующим клиентом (это тоже впускает).', 'המשפחה נרשמה באינטרנט וממתינה להחלטה אם לאשר אותה. אם המשפחה כבר קיימת במערכת, אחדו אותה עם הלקוח הקיים (גם זה מאשר).', 'This family registered online and is waiting for a decision: let it in or not. If it is already in the system, join it to the existing client (that lets it in too).'),
   waiting: l('ждёт подтверждения', 'ממתין לאישור', 'waiting for approval'),
@@ -108,7 +117,8 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
       const row = latest(f.code);
       const sent: Sent | undefined = row && { at: row.submitted_at, signed_by: row.signed_by, needs_update: row.needs_update, ask: row.answers?._ask ?? null, clarified: row.clarified };
       const state = stateOf(f.code, needed, sent);
-      const holes = row ? missing(f, row.answers, c) : [];
+      const onPaper = !!row?.answers?._paper; // handed in on paper: no answers here, the PDF has them
+      const holes = row && !onPaper ? missing(f, row.answers, c) : [];
       const asks = row ? flags(f, row.answers, c) : [];
       return h('details', { className: 'block' },
         h('summary', {},
@@ -118,17 +128,57 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
           asks.length > 0 && !row?.clarified && h('span', { className: 'pill ask', textContent: ` ⚠ ${tr(S.contact)}` })
         ),
         row && h('div', { className: 'stack' },
-          h('p', { className: 'muted' }, `${tr(W.signedBy)}: ${row.signed_by} · `, ltr(when(row.submitted_at)), mine.filter((x) => x.form === f.code).length > 1 ? ` · ${mine.filter((x) => x.form === f.code).length}×` : ''),
+          h('p', { className: 'muted' }, onPaper ? `📄 ${tr(S.paperOn)} · ` : `${tr(W.signedBy)}: ${row.signed_by} · `, ltr(when(row.submitted_at)), mine.filter((x) => x.form === f.code).length > 1 ? ` · ${mine.filter((x) => x.form === f.code).length}×` : ''),
           ...asks.map((x) => h('p', { className: 'warn', textContent: `⚠ ${tr(x)}` })),
           holes.length > 0 && h('p', { className: 'warn', textContent: `${tr(S.missingAnswers)}: ${holes.map((q) => tr(q.label)).join('; ')}` }),
           h('div', { className: 'row' },
             tick(tr(S.needsUpdate), checkbox(row.needs_update, async (v) => { if (await ok(db!.from('student_forms').update({ needs_update: v }).eq('id', row.id))) nav.refresh(); })),
             asks.length > 0 && tick(tr(S.clarified), checkbox(row.clarified, async (v) => { if (await ok(db!.from('student_forms').update({ clarified: v }).eq('id', row.id))) nav.refresh(); }))
           ),
-          answersOf(f, row.answers, c, row.submitted_at)
+          !onPaper && answersOf(f, row.answers, c, row.submitted_at)
         )
       );
     });
+
+    // Handed in on paper: one button for all the forms (the database files them as sent that day), and the scan as one PDF.
+    const paperRows = mine.filter((x) => x.answers?._paper);
+    const paperDate = h('input', { type: 'date', value: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date()), ariaLabel: tr(S.paper) });
+    const paperBox = h('div', { className: 'row' },
+      paperRows.length
+        ? h('span', { className: 'grow' }, `📄 ${tr(S.paperOn)}: `, ltr(when(paperRows[0].submitted_at)))
+        : h('span', { className: 'grow muted', textContent: tr(S.paperHint) }),
+      !paperRows.length && paperDate,
+      paperRows.length
+        ? sureButton(tr(S.paperUndo), async () => { if (await ok(db!.rpc('forms_on_paper_undo', { sid: s.id }))) nav.refresh(); })
+        : h('button', { type: 'button', className: 'primary', textContent: `📄 ${tr(S.paper)}`, onclick: async () => {
+            if (await ok(db!.rpc('forms_on_paper', { sid: s.id, d: paperDate.value || null }))) nav.refresh();
+          } }));
+    const pdfInput = h('input', { type: 'file', accept: 'application/pdf', ariaLabel: tr(S.pdf) });
+    pdfInput.onchange = async () => {
+      const file = pdfInput.files?.[0];
+      if (!file) return;
+      if (file.type !== 'application/pdf') return flash(tr(S.pdfOnly), true);
+      const path = `${s.id}/${Date.now()}.pdf`;
+      const { error } = await db!.storage.from('forms').upload(path, file, { contentType: 'application/pdf' });
+      if (error) return flash(error.message, true);
+      if (s.forms_pdf) await db!.storage.from('forms').remove([s.forms_pdf]); // the old scan goes
+      if (await ok(db!.from('students').update({ forms_pdf: path }).eq('id', s.id))) nav.refresh();
+    };
+    // The bucket is private: a link that works for five minutes, opened in a tab made before the wait (no pop-up block).
+    const openPdf = async () => {
+      const w = window.open('', '_blank');
+      const { data, error } = await db!.storage.from('forms').createSignedUrl(s.forms_pdf, 300);
+      if (error || !data) { w?.close(); return flash(error?.message ?? '?', true); }
+      if (w) w.location.href = data.signedUrl; else location.href = data.signedUrl;
+    };
+    const pdfBox = h('div', { className: 'row' },
+      h('span', { className: 'grow' }, tr(S.pdf)),
+      s.forms_pdf && h('button', { type: 'button', textContent: `📎 ${tr(S.pdfOpen)}`, onclick: openPdf }),
+      h('label', { className: 'btn' }, s.forms_pdf ? tr(S.pdfReplace) : `⬆ ${tr(S.pdfUpload)}`, Object.assign(pdfInput, { hidden: true })),
+      s.forms_pdf && sureButton('×', async () => {
+        await db!.storage.from('forms').remove([s.forms_pdf]);
+        if (await ok(db!.from('students').update({ forms_pdf: '' }).eq('id', s.id))) nav.refresh();
+      }, { title: t('del'), ariaLabel: t('del') }));
 
     const noteBox = h('textarea', { rows: 2 });
     const noteForm = h('form', { className: 'row' }, noteBox, h('button', { type: 'submit', textContent: tr(S.addNote) }));
@@ -148,6 +198,8 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
         if (error) return flash(error.message, true);
         nav.refresh();
       }, { empty: tr(S.sameAs), ariaLabel: tr(S.sameAs) }),
+      paperBox,
+      pdfBox,
       ...rows,
       h('h3', { textContent: tr(S.notes) }),
       ...notes.filter((n) => n.student_id === s.id).map((n) => h('p', {}, ltr(when(n.created_at)), ` — ${n.body} `,

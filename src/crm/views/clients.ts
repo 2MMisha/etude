@@ -15,7 +15,7 @@ const list = { mode: 'families' as 'families' | 'students', sort: '', desc: fals
 export async function clientsView() {
   const [clients, students, enrollments, groups, owing] = await Promise.all([
     get<Row[]>(db!.from('clients').select('id, full_name, full_name_en, phone, email, archived, online, approved, user_id, lang, created_at').order('full_name')),
-    get<Row[]>(db!.from('students').select('id, client_id, full_name, full_name_en, phone, email, id_number, archived, birth_date, created_at').order('full_name')),
+    get<Row[]>(db!.from('students').select('id, client_id, full_name, full_name_en, phone, email, id_number, archived, birth_date, created_at, kind').order('full_name')),
     get<Row[]>(db!.from('enrollments').select('student_id, group_id')),
     get<Row[]>(db!.from('groups').select('id, name, includes, archived, program_id').order('name')),
     get<Row[]>(db!.from('client_balances').select('client_id, balance')),
@@ -48,6 +48,7 @@ export async function clientsView() {
     ...programs.filter((x) => !x.archived).map((x) => h('option', { value: x.id, textContent: x.name })));
   const trainerSel = h('select', { ariaLabel: fsay('Тренер', 'מאמן/ת', 'Trainer') }, h('option', { value: '', textContent: fsay('Все тренеры', 'כל המאמנים', 'All trainers') }),
     ...trainers.filter((x) => !x.archived).map((x) => h('option', { value: x.id, textContent: x.full_name })));
+  const kindSel = h('select', { ariaLabel: t('studentKind') }, ...([['', t('allKinds')], ['regular', t('kindRegular')], ['hobby', t('kindHobby')]] as [string, string][]).map(([v, l2]) => h('option', { value: v, textContent: l2 })));
   const ageSel = h('select', { ariaLabel: fsay('Возраст', 'גיל', 'Age') },
     ...([['', fsay('Все возрасты', 'כל הגילאים', 'All ages')], ['minor', fsay('Есть ребёнок до 18', 'יש ילד/ה מתחת ל-18', 'Has a child under 18')], ['adult', fsay('Есть взрослый ученик', 'יש תלמיד/ה בוגר/ת', 'Has an adult student')]] as [string, string][]).map(([v, t2]) => h('option', { value: v, textContent: t2 })));
   const docsBox = h('input', { type: 'checkbox' });
@@ -107,6 +108,7 @@ export async function clientsView() {
   ];
   const stuCols: Col[] = [
     { label: t('name'), key: (x) => nameIn(x), cell: (x) => [h('a', { href: `#/client/${x.client_id}/students/${x.id}`, textContent: studentLabel(x) + (asking.has(x.id) ? ' ⚠' : '') })] },
+    { label: t('studentKind'), key: (x) => x.kind ?? 'regular', cell: (x) => (x.kind === 'hobby' ? t('kindHobby') : t('kindRegular')) },
     { label: fsay('Возраст', 'גיל', 'Age'), key: (x) => ageOf(x.birth_date) ?? -1, cell: (x) => String(ageOf(x.birth_date) ?? '') },
     { label: fsay('Группы', 'קבוצות', 'Groups'), key: (x) => groupNames(x.id), cell: (x) => groupNames(x.id) },
     { label: fsay('Семья', 'משפחה', 'Family'), key: (x) => nameIn(familyOf(x)), cell: (x) => [h('a', { href: `#/client/${x.client_id}`, textContent: nameIn(familyOf(x)) })] },
@@ -130,6 +132,7 @@ export async function clientsView() {
       && (!trainerSel.value || groupsOf(x.id).some((gid) => slots.some((sl) => sl.group_id === gid && sl.trainer_id === trainerSel.value)) ||
           lessons.some((ls) => ls.trainer_id === trainerSel.value && (ls.lesson_students ?? []).some((y: Row) => y.student_id === x.id)))
       && (!ageSel.value || (ageSel.value === 'adult') === adultNow(x.birth_date))
+      && (!kindSel.value || (x.kind ?? 'regular') === kindSel.value)
       && (!docsBox.checked || (c.user_id && missingDocs(x.id, x.birth_date)));
   };
 
@@ -145,6 +148,7 @@ export async function clientsView() {
       && (!programSel.value || byProgram(c.id, programSel.value))
       && (!trainerSel.value || byTrainer(c.id, trainerSel.value))
       && (!ageSel.value || live(c.id).some((x) => (ageSel.value === 'adult') === adultNow(x.birth_date)))
+      && (!kindSel.value || live(c.id).some((x) => (x.kind ?? 'regular') === kindSel.value))
       && (!docsBox.checked || docsMissing(c)));
     const studentsShown = list.mode === 'students' ? students.filter(studentOk) : [];
     // "Notify these clients" reaches the families of what is on the screen.
@@ -164,8 +168,8 @@ export async function clientsView() {
     count.textContent = `${rows.length}`;
   };
   const count = h('span', { className: 'muted' });
-  for (const [k, el] of Object.entries({ search, archived, groupSel, owesBox, waitingBox, contactBox, programSel, trainerSel, ageSel, docsBox, appBox })) keep(`clients.${k}`, el);
-  search.oninput = archived.onchange = groupSel.onchange = owesBox.onchange = waitingBox.onchange = contactBox.onchange = programSel.onchange = trainerSel.onchange = ageSel.onchange = docsBox.onchange = appBox.onchange = draw;
+  for (const [k, el] of Object.entries({ search, archived, groupSel, owesBox, waitingBox, contactBox, programSel, trainerSel, ageSel, kindSel, docsBox, appBox })) keep(`clients.${k}`, el);
+  search.oninput = archived.onchange = groupSel.onchange = owesBox.onchange = waitingBox.onchange = contactBox.onchange = programSel.onchange = trainerSel.onchange = ageSel.onchange = kindSel.onchange = docsBox.onchange = appBox.onchange = draw;
   draw();
 
   const name = h('input', { type: 'text', placeholder: t('name'), required: true });
@@ -183,7 +187,7 @@ export async function clientsView() {
       form,
       h('div', { className: 'row' }, search, tick(t('showArchived'), archived)),
       h('div', { className: 'row' }, groupSel, tick(fsay('Должники', 'חייבים', 'Owe money'), owesBox), tick(fsay('Ждут подтверждения', 'ממתינים לאישור', 'Waiting to be let in'), waitingBox), tick(fsay('Нужно связаться', 'צריך ליצור קשר', 'To contact'), contactBox)),
-      h('div', { className: 'row' }, programSel, trainerSel, ageSel, tick(fsay('Не хватает документов', 'חסרים מסמכים', 'Documents missing'), docsBox), tick(fsay('С приложением', 'עם האפליקציה', 'Have the app'), appBox)),
+      h('div', { className: 'row' }, programSel, trainerSel, ageSel, kindSel, tick(fsay('Не хватает документов', 'חסרים מסמכים', 'Documents missing'), docsBox), tick(fsay('С приложением', 'עם האפליקציה', 'Have the app'), appBox)),
       notifyMany(() => shown),
       h('div', { className: 'row' }, ...modeBtns, count),
       h('div', { className: 'scroll' }, h('table', {}, head, body))
@@ -345,6 +349,7 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
         })
       ),
       h('div', { className: 'row' },
+        field(t('studentKind'), select([['regular', t('kindRegular')], ['hobby', t('kindHobby')]], s.kind ?? 'regular', (v) => upd({ kind: v }, true), { ariaLabel: t('studentKind') })),
         tick(t('unlimited'), checkbox(s.unlimited, (v) => upd({ unlimited: v }, true))),
         tick(t('secondChild'), checkbox(s.second_child, (v) => upd({ second_child: v }, true))),
         tick(t('fullYear'), checkbox(s.full_year, (v) => upd({ full_year: v }, true)))

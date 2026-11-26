@@ -986,6 +986,23 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   await denied(rpc('anon', 'family_studio', []), /permission denied/);
 }
 
+// Forms handed in on paper; student kind (owner, 2026-11-27).
+{
+  const forms = async () => (await one('admin', `select count(*)::int n from public.student_forms where student_id = $1 and answers ? '_paper'`, [a.id])).n;
+  const n = (await one('admin', `select public.forms_on_paper($1, '2026-11-20') n`, [a.id])).n;
+  assert.ok(n >= 5, 'every form the student needs');
+  assert.equal(await forms(), n);
+  const row = await one('admin', `select signed_by, submitted_at from public.student_forms where student_id = $1 and answers ? '_paper' limit 1`, [a.id]);
+  assert.equal(row.signed_by, 'paper');
+  await denied(as('client', `select public.forms_on_paper($1)`, [a.id]), /staff only/);
+  await denied(as('anon', `select public.forms_on_paper($1)`, [a.id]), /permission denied/);
+  await as('admin', 'select public.forms_on_paper_undo($1)', [a.id]);
+  assert.equal(await forms(), 0, 'undone');
+  await as('admin', `update public.students set kind = 'hobby' where id = $1`, [a.id]);
+  await denied(as('admin', `update public.students set kind = 'other' where id = $1`, [a.id]), /check/);
+  await as('admin', `update public.students set kind = 'regular' where id = $1`, [a.id]);
+}
+
 // Stage 8: a stranger who signed up (a login with no role, no family) and a visitor
 // without a login try every function that writes. Each is refused or changes nothing.
 {

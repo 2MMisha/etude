@@ -40,6 +40,7 @@ const CLIENT_COLS: Col[] = [
   { id: 'phone', label: l('Телефон', 'טלפון', 'Phone'), get: (r) => r.phone },
   { id: 'email', label: l('Эл. почта', 'אימייל', 'Email'), get: (r) => r.email },
   { id: 'address', label: l('Адрес', 'כתובת', 'Address'), get: (r) => r.address },
+  { id: 'kind', label: l('Тип', 'סוג', 'Type'), get: (r) => (r.kind === 'hobby' ? 'Hobby' : 'Regular') },
   { id: 'birth', label: l('Дата рождения', 'תאריך לידה', 'Date of birth'), get: (r) => r.birth_date },
   { id: 'relation', label: l('Кто для учеников', 'קשר לתלמידים', 'Relation to students'), get: (r) => (HOLDER_REL[r.relation] ? tr(HOLDER_REL[r.relation]) : '') },
   { id: 'lang', label: l('Язык', 'שפה', 'Language'), get: (r) => r.lang },
