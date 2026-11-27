@@ -1,7 +1,7 @@
 // Clients list, and one client's page: the family, each student's groups,
 // discounts, suggested monthly price and charges.
 import { t, LANGS, getLang } from '../i18n';
-import { pick, stateOf } from '../forms';
+import { pick, stateOf, neededFor, pdfMissing } from '../forms';
 import { paymentsCard } from './payments';
 import { registrationCard, attention, regWord, formFacts } from './registration';
 import { exportCard } from './export';
@@ -15,7 +15,7 @@ const list = { mode: 'families' as 'families' | 'students', sort: '', desc: fals
 export async function clientsView() {
   const [clients, students, enrollments, groups, owing] = await Promise.all([
     get<Row[]>(db!.from('clients').select('id, full_name, full_name_en, phone, email, archived, online, approved, user_id, lang, created_at').order('full_name')),
-    get<Row[]>(db!.from('students').select('id, client_id, full_name, full_name_en, phone, email, id_number, archived, birth_date, created_at, kind').order('full_name')),
+    get<Row[]>(db!.from('students').select('id, client_id, full_name, full_name_en, phone, email, id_number, archived, birth_date, created_at, kind, forms_pdf').order('full_name')),
     get<Row[]>(db!.from('enrollments').select('student_id, group_id')),
     get<Row[]>(db!.from('groups').select('id, name, includes, archived, program_id').order('name')),
     get<Row[]>(db!.from('client_balances').select('client_id, balance')),
@@ -56,9 +56,10 @@ export async function clientsView() {
   const live = (clientId: string) => students.filter((x) => x.client_id === clientId && !x.archived);
   const groupsOf = (sid: string) => enrollments.filter((e) => e.student_id === sid).flatMap((e) => [e.group_id, ...(groups.find((g) => g.id === e.group_id)?.includes ?? [])]);
   const adultNow = (b: string | null) => !!b && (Date.now() - new Date(`${b}T12:00:00Z`).getTime()) / (365.25 * 864e5) >= 18;
-  const missingDocs = (sid: string, birth: string | null) => {
-    const needed = adultNow(birth) ? ['f1', 'f2', 'f4', 'f6', 'f7'] : ['f1', 'f2', 'f3', 'f4', 'f6', 'f7'];
-    return needed.some((code) => {
+  const missingDocs = (x: Row) => {
+    const sid = x.id;
+    const needed = neededFor(adultNow(x.birth_date), x.kind);
+    return pdfMissing(x) || needed.some((code) => {
       const r = forms.find((f) => f.student_id === sid && f.form === code);
       return ['none', 'update'].includes(stateOf(code, needed, r && { at: r.submitted_at, signed_by: '', needs_update: r.needs_update, ask: null, clarified: true }));
     });
@@ -80,7 +81,7 @@ export async function clientsView() {
   // Each family's balance: more than 0 = owes, less than 0 = has credit.
   const balance = (id: string) => Number(owing.find((b) => b.client_id === id)?.balance ?? 0);
   const owes = (id: string) => balance(id) > 0;
-  const docsMissing = (c: Row) => !!c.user_id && live(c.id).some((x) => missingDocs(x.id, x.birth_date));
+  const docsMissing = (c: Row) => !!c.user_id && live(c.id).some((x) => missingDocs(x));
   const ageOf = (b: string | null) => (b ? Math.floor((Date.now() - new Date(`${b}T12:00:00Z`).getTime()) / (365.25 * 864e5)) : null);
   const dmy = (iso: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
   const groupNames = (sid: string) => enrollments.filter((e) => e.student_id === sid).map((e) => groups.find((g) => g.id === e.group_id)?.name).filter(Boolean).join(', ');
@@ -112,8 +113,8 @@ export async function clientsView() {
     { label: fsay('Возраст', 'גיל', 'Age'), key: (x) => ageOf(x.birth_date) ?? -1, cell: (x) => String(ageOf(x.birth_date) ?? '') },
     { label: fsay('Группы', 'קבוצות', 'Groups'), key: (x) => groupNames(x.id), cell: (x) => groupNames(x.id) },
     { label: fsay('Семья', 'משפחה', 'Family'), key: (x) => nameIn(familyOf(x)), cell: (x) => [h('a', { href: `#/client/${x.client_id}`, textContent: nameIn(familyOf(x)) })] },
-    { label: fsay('Документы', 'מסמכים', 'Documents'), key: (x) => (familyOf(x).user_id ? (missingDocs(x.id, x.birth_date) ? 0 : 1) : 2),
-      cell: (x) => (familyOf(x).user_id ? (missingDocs(x.id, x.birth_date) ? tag(fsay('Не хватает', 'חסרים', 'Missing'), 'bad') : '✓') : '—') },
+    { label: fsay('Документы', 'מסמכים', 'Documents'), key: (x) => (familyOf(x).user_id ? (missingDocs(x) ? 0 : 1) : 2),
+      cell: (x) => (familyOf(x).user_id ? (missingDocs(x) ? tag(fsay('Не хватает', 'חסרים', 'Missing'), 'bad') : '✓') : '—') },
     { label: fsay('Добавлен', 'נוסף/ה', 'Added'), key: (x) => x.created_at, cell: (x) => ltr(dmy(x.created_at)) },
   ];
 
@@ -133,7 +134,7 @@ export async function clientsView() {
           lessons.some((ls) => ls.trainer_id === trainerSel.value && (ls.lesson_students ?? []).some((y: Row) => y.student_id === x.id)))
       && (!ageSel.value || (ageSel.value === 'adult') === adultNow(x.birth_date))
       && (!kindSel.value || (x.kind ?? 'regular') === kindSel.value)
-      && (!docsBox.checked || (c.user_id && missingDocs(x.id, x.birth_date)));
+      && (!docsBox.checked || (c.user_id && missingDocs(x)));
   };
 
   let shown: Row[] = [];

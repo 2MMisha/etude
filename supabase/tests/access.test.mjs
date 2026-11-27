@@ -600,6 +600,26 @@ assert.ok(states.f2.at && !('answers' in states.f2) && !JSON.stringify(states).i
 // The newest answers come back too, to start a yearly renewal from them.
 assert.equal((await rpc('anon', 'student_by_token', [tok])).rows[0].student_by_token.last.f2.limits, 'no');
 await denied(as('anon', 'select * from public.student_forms'), /permission denied/);
+// A hobby student: no appendices online, the family uploads one PDF (owner, 2026-11-27).
+{
+  await as('admin', `update public.students set kind = 'hobby' where id = $1`, [kid]);
+  const me = (await fam('client')).students.find((x) => x.id === kid);
+  assert.deepEqual([me.kind, me.needed, me.pdf], ['hobby', [], false], 'no appendices, no PDF yet');
+  assert.equal((await rpc('anon', 'student_by_token', [tok])).rows[0].student_by_token.kind, 'hobby');
+  await denied(rpc('anon', 'submit_student_form', [tok, 'f2', JSON.stringify({ limits: 'no', _signed_by: 'Parent One' }), 'ru']), /one PDF/);
+  const path = `${kid}/123.pdf`;
+  assert.equal((await one('client', 'select public.family_may_upload($1) ok', [path])).ok, true);
+  assert.equal((await one('nobody', 'select public.family_may_upload($1) ok', [path])).ok, false, 'another family may not');
+  assert.equal((await one('client', 'select public.family_may_upload($1) ok', [`${grown}/1.pdf`])).ok, false, 'not for a regular student');
+  await denied(rpc('nobody', 'family_forms_pdf', [kid, path]), /not allowed/);
+  await denied(rpc('client', 'family_forms_pdf', [kid, `${grown}/1.pdf`]), /not allowed/);
+  await denied(rpc('client', 'family_forms_pdf', [kid, `${kid}/../x.pdf`]), /not allowed/);
+  await denied(rpc('anon', 'family_forms_pdf', [kid, path]), /permission denied/);
+  await rpc('client', 'family_forms_pdf', [kid, path]);
+  assert.equal((await fam('client')).students.find((x) => x.id === kid).pdf, true);
+  await as('admin', `update public.students set kind = 'regular', forms_pdf = '' where id = $1`, [kid]);
+  assert.equal((await fam('client')).students.find((x) => x.id === kid).needed.length, 6);
+}
 await denied(rpc('anon', 'family_me'), /permission denied/);
 // Refusing an online family removes it and switches its login off.
 const refused = (await one('admin', `select id from public.clients where user_id = $1`, [U.nobody])).id;
@@ -1002,6 +1022,7 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   await denied(as('admin', `update public.students set kind = 'other' where id = $1`, [a.id]), /check/);
   await as('admin', `update public.students set kind = 'regular' where id = $1`, [a.id]);
 }
+
 
 // Stage 8: a stranger who signed up (a login with no role, no family) and a visitor
 // without a login try every function that writes. Each is refused or changes nothing.

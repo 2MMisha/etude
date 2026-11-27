@@ -6,7 +6,7 @@
 // confirmed, money owed to trainers, online sign-ups and birthdays.
 import { getLang } from '../i18n';
 import { db, h, get, money, ltr, today, type Row, nameIn } from '../ui';
-import { FORMS, stateOf, expired, dmy, pick, type L } from '../forms';
+import { FORMS, neededFor, pdfMissing, stateOf, expired, dmy, pick, type L } from '../forms';
 
 const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
 const tr = (x: L) => pick(x, getLang());
@@ -50,7 +50,7 @@ export async function homeView() {
   const d0 = today();
   const [clients, students, forms, balances, requested, changes, unconfirmed, trainerOwed, signups] = await Promise.all([
     get<Row[]>(db!.from('clients').select('id, full_name, full_name_en, phone, online, approved, user_id, archived')),
-    get<Row[]>(db!.from('students').select('id, client_id, full_name, full_name_en, birth_date, archived')),
+    get<Row[]>(db!.from('students').select('id, client_id, full_name, full_name_en, birth_date, archived, kind, forms_pdf')),
     get<Row[]>(db!.from('student_forms').select('student_id, form, submitted_at, needs_update, clarified, answers').order('submitted_at', { ascending: false })),
     get<Row[]>(db!.from('client_balances').select('client_id, balance').gt('balance', 0)),
     get<Row[]>(db!.from('lessons').select('id, held_on, start_time, trainers(full_name)').eq('status', 'requested').order('held_on')),
@@ -99,8 +99,8 @@ export async function homeView() {
   for (const s of students) {
     const c = clients.find((x) => x.id === s.client_id);
     if (s.archived || !c?.user_id || !c.approved || c.archived) continue;
-    const needed = ageOf(s.birth_date) >= 18 ? ['f1', 'f2', 'f4', 'f6', 'f7'] : ['f1', 'f2', 'f3', 'f4', 'f6', 'f7'];
-    let none = 0, update = 0;
+    const needed = neededFor(ageOf(s.birth_date) >= 18, s.kind);
+    let none = pdfMissing(s) ? 1 : 0, update = 0;
     const soon: string[] = [];
     for (const code of needed) {
       const r = latest.get(`${s.id}/${code}`);

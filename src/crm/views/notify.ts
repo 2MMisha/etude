@@ -4,7 +4,7 @@
 // database, through the same channel as the automatic messages; kept in push_log.
 import { getLang, type Lang } from '../i18n';
 import { db, h, get, flash, nav, money, ltr, type Row, nameIn } from '../ui';
-import { FORMS, W, stateOf, pick, type L } from '../forms';
+import { FORMS, neededFor, pdfMissing, W, stateOf, pick, type L } from '../forms';
 
 const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
 const tr = (x: L) => pick(x, getLang());
@@ -67,11 +67,12 @@ export async function notifyCard(client: Row, students: Row[]) {
   // What each student still needs, as the family sees it.
   const missing = students.filter((s) => !s.archived).flatMap((s) => {
     const age = s.birth_date ? (Date.now() - new Date(`${s.birth_date}T12:00:00Z`).getTime()) / (365.25 * 864e5) : 0;
-    const needed = age >= 18 ? ['f1', 'f2', 'f4', 'f6', 'f7'] : ['f1', 'f2', 'f3', 'f4', 'f6', 'f7'];
+    const needed = neededFor(age >= 18, s.kind);
     const nums = FORMS.filter((f) => {
       const r = forms.find((x) => x.student_id === s.id && x.form === f.code);
       return ['none', 'update'].includes(stateOf(f.code, needed, r && { at: r.submitted_at, signed_by: '', needs_update: r.needs_update, ask: null, clarified: true }));
     }).map((f) => `№${f.num}`);
+    if (pdfMissing(s)) nums.push('PDF');
     return nums.length ? [`${nameIn(s, L)} — ${pick(W.appendix, L).trim()} ${nums.join(', ')}`] : [];
   });
   const owed = Number(balance[0]?.balance ?? 0);

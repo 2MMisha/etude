@@ -3,7 +3,7 @@
 // is remembered on this computer.
 import { getLang } from '../i18n';
 import { db, h, get, today, flash, type Row, nameIn } from '../ui';
-import { FORMS, W, STUDENT_REL, stateOf, pick, type L } from '../forms';
+import { FORMS, neededFor, pdfMissing, W, STUDENT_REL, stateOf, pick, type L } from '../forms';
 
 const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
 const tr = (x: L) => pick(x, getLang());
@@ -133,7 +133,7 @@ export function exportCard() {
     } else {
       rows = students.filter(live).map((s) => {
         const adult = age(s.birth_date) !== '' && Number(age(s.birth_date)) >= 18;
-        const needed = adult ? ['f1', 'f2', 'f4', 'f6', 'f7'] : ['f1', 'f2', 'f3', 'f4', 'f6', 'f7'];
+        const needed = neededFor(adult, s.kind);
         const docs = FORMS.filter((f) => needed.includes(f.code)).map((f) => {
           const r = forms.find((x) => x.student_id === s.id && x.form === f.code); // newest first
           const st = stateOf(f.code, needed, r && { at: r.submitted_at, signed_by: '', needs_update: r.needs_update, ask: r._ask, clarified: r.clarified });
@@ -143,7 +143,7 @@ export function exportCard() {
           ...s,
           _client: clients.find((c) => c.id === s.client_id),
           _groups: enrollments.filter((e) => e.student_id === s.id).map((e) => `${groups.find((g) => g.id === e.group_id)?.name ?? '?'}${e.per_week > 1 ? ` ×${e.per_week}` : ''}`).join(', '),
-          _docs: docs.join('; '),
+          _docs: s.kind === 'hobby' ? `PDF: ${s.forms_pdf ? '✓' : tr(W.none)}` : docs.join('; '),
         };
       });
     }

@@ -84,6 +84,18 @@ const T = {
   continueDocs: l('Продолжить: {form}', 'להמשיך: {form}', 'Continue: {form}'),
   anotherStudent: l('Добавить ещё ученика', 'הוספת תלמיד/ה נוסף/ת', 'Add another student'),
   noStudentsYet: l('Пока нет ни одного ученика. Нажмите «Добавить ученика» и заполните данные первого ученика; потом — его документы, один за другим.', 'עדיין אין תלמידים. לחצו על "הוספת תלמיד/ה" ומלאו את פרטי התלמיד/ה הראשון/ה; אחר כך — את המסמכים שלו/ה, אחד אחרי השני.', 'No students yet. Press "Add a student" and fill in the first student\u2019s details; then their documents, one after another.'),
+  hobbyIntro: l('Заполните все анкеты на бумаге, отсканируйте или сфотографируйте их одним файлом PDF и загрузите сюда.', 'מלאו את כל הטפסים על נייר, סרקו או צלמו אותם לקובץ PDF אחד והעלו אותו כאן.', 'Fill in all the forms on paper, scan or photograph them into one PDF file and upload it here.'),
+  hobbyUpload: l('⬆ Загрузить PDF с анкетами', '⬆ העלאת PDF עם הטפסים', '⬆ Upload the PDF of the forms'),
+  hobbyAgain: l('Загрузить другой файл', 'העלאת קובץ אחר', 'Upload another file'),
+  hobbyDone: l('Файл получен', 'הקובץ התקבל', 'File received'),
+  hobbyTodo: l('{name}: загрузить PDF со всеми анкетами', '{name}: להעלות PDF עם כל הטפסים', '{name}: upload a PDF with all the forms'),
+  hobbyInAccount: l('Анкеты этого ученика загружаются одним PDF в аккаунте семьи.', 'הטפסים של תלמיד/ה זה מועלים כקובץ PDF אחד בחשבון המשפחה.', "This student's forms are uploaded as one PDF in the family account."),
+  blank: l('🖨 Анкеты для заполнения от руки', '🖨 טפסים למילוי בכתב יד', '🖨 Forms to fill in by hand'),
+  blankTitle: l('Регистрационные анкеты', 'טופסי רישום', 'Registration forms'),
+  blankHint: l('Распечатайте или сохраните как PDF («Сохранить как PDF» в окне печати), заполните от руки и сдайте в студию.', 'הדפיסו או שמרו כ-PDF («שמירה כ-PDF» בחלון ההדפסה), מלאו בכתב יד והגישו לסטודיו.', 'Print or save as PDF ("Save as PDF" in the print window), fill in by hand and hand in at the studio.'),
+  blankMinor: l('только для учеников до 18 лет', 'רק לתלמידים מתחת לגיל 18', 'only for students under 18'),
+  blankPrint: l('Распечатать / сохранить PDF', 'הדפסה / שמירה כ-PDF', 'Print / save as PDF'),
+  pdfOnly: l('Нужен файл PDF', 'נדרש קובץ PDF', 'A PDF file is needed'),
   pdf: l('📄 Скачать PDF с ответами', '📄 הורדת PDF עם התשובות', '📄 Download a PDF of the answers'),
   pdfTitle: l('Ответы на регистрационные формы', 'תשובות לטופסי הרישום', 'Answers to the registration forms'),
   pdfMade: l('Сформировано', 'הופק', 'Made on'),
@@ -293,6 +305,7 @@ function studentForm(s: Answers | null, holder: Answers, done: (newId?: string) 
 
 /** What is still missing for one student, in words: name, form, what to do. */
 function todoFor(s: Answers): string[] {
+  if (s.kind === 'hobby') return s.pdf ? [] : [fill(t('hobbyTodo'), { name: nameIn(s) })];
   return FORMS.flatMap((f) => {
     const state = stateOf(f.code, s.needed, s.forms[f.code]);
     const form = `${tr(W.appendix)}${f.num} — ${tr(f.title)}`;
@@ -317,6 +330,26 @@ function formList(s: Answers, token: string) {
       state !== 'notNeeded' && h('a', { className: 'btn', href: `#/s/${token}/${f.code}`, textContent: state === 'none' ? t('fill') : t('again') })
     );
   }));
+}
+
+/** A hobby student: no appendices, the family uploads all the forms as one PDF (private bucket; staff open it in the CRM). */
+function hobbyBox(s: Answers) {
+  const input = h('input', { type: 'file', accept: 'application/pdf', hidden: true, ariaLabel: t('hobbyUpload') });
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.type !== 'application/pdf') return flash(t('pdfOnly'), true);
+    const path = `${s.id}/${Date.now()}.pdf`;
+    const { error } = await db!.storage.from('forms').upload(path, file, { contentType: 'application/pdf' });
+    if (error) return flash(error.message, true);
+    await call('family_forms_pdf', { sid: s.id, path });
+    flash(t('hobbyDone'));
+    render();
+  };
+  return h('div', { className: 'stack' },
+    note(t('hobbyIntro')),
+    s.pdf && note(`✓ ${t('hobbyDone')}`, 'ok'),
+    h('label', { className: s.pdf ? 'btn' : 'btn primary big' }, s.pdf ? t('hobbyAgain') : t('hobbyUpload'), input));
 }
 
 function shareRow(token: string, name: string) {
@@ -361,12 +394,14 @@ async function homeView() {
       h('div', { className: 'row spread' },
         h('h2', {}, nameIn(s), h('small', { textContent: ` ${otherName(s)} · ${t('born')} ${s.birth_date}` })),
         h('button', { type: 'button', textContent: t('edit'), onclick: () => { editing = s.id; render(); } })),
-      s.needed.length === 5 && !s.is_holder && note(fill(t('adultSelf'), { name: nameIn(s) }), 'warn'),
+      s.kind === 'hobby' && hobbyBox(s),
+      s.kind !== 'hobby' && s.needed.length === 5 && !s.is_holder && note(fill(t('adultSelf'), { name: nameIn(s) }), 'warn'),
       !(s.needed.length === 5 && !s.is_holder) && nextFormOf(s) && h('a', { className: 'btn primary big', href: `#/s/${s.token}/${nextFormOf(s)!.code}`, textContent: fill(t('continueDocs'), { form: formName(nextFormOf(s)!) }) }),
-      formList(s, s.token),
+      s.kind !== 'hobby' && formList(s, s.token),
+      s.kind !== 'hobby' && h('a', { className: 'btn', href: '#/blank', textContent: t('blank') }),
       Object.keys(s.forms ?? {}).length > 0 && h('a', { className: 'btn', href: `#/s/${s.token}/pdf`, textContent: t('pdf') }),
-      h('h3', { textContent: t('link') }),
-      shareRow(s.token, s.full_name)
+      s.kind !== 'hobby' && h('h3', { textContent: t('link') }),
+      s.kind !== 'hobby' && shareRow(s.token, s.full_name)
     )),
     h('p', {}, h('button', { type: 'button', className: 'primary big', textContent: `+ ${t('addStudent')}`, onclick: () => { editing = 'new'; render(); } })),
     await moneyCard()
@@ -378,7 +413,7 @@ async function afterStudentSaved(id?: string) {
   editing = '';
   const me = await call<Answers | null>('family_me');
   const s = me?.students.find((x: Answers) => x.id === id);
-  const first = s && !(s.needed.length === 5 && !s.is_holder) ? nextFormOf(s) : undefined;
+  const first = s && s.kind !== 'hobby' && !(s.needed.length === 5 && !s.is_holder) ? nextFormOf(s) : undefined;
   if (s && first) location.hash = `#/s/${s.token}/${first.code}`;
   else render();
 }
@@ -579,6 +614,36 @@ function formView(token: string, page: Answers, f: Form) {
 }
 
 /** All of a student's sent forms with every answer, laid out for paper; the browser saves it as PDF. */
+/** Every appendix blank, to print and fill in by hand (regular students). No data, no login. */
+function blankView() {
+  const c: Ctx = { adult: false, student: {}, holder: {}, groups: [], docs: {} };
+  const box = (x: string) => `☐ ${x}`;
+  const answer = (q: Q) => {
+    const opts = q.opts?.map(([, x]) => tr(x)) ?? q.dyn?.(c) ?? [];
+    if (q.type === 'yesno') return h('dd', { textContent: [box(tr(l('Да', 'כן', 'Yes'))), box(tr(l('Нет', 'לא', 'No')))].join('    ') });
+    if (opts.length) return h('dd', { textContent: opts.map(box).join('    ') });
+    if (q.type === 'all' || q.type === 'tick') return h('dd', { textContent: box('') });
+    if (q.type === 'name2') return h('dd', {}, h('div', { className: 'blank-line', textContent: 'עברית:' }), h('div', { className: 'blank-line', textContent: 'English:' }));
+    return h('dd', { className: q.type === 'long' ? 'blank-line tall' : 'blank-line' });
+  };
+  return h('div', { className: 'stack pdf' },
+    h('div', { className: 'row noprint' },
+      signedIn && h('a', { className: 'btn', href: '#/', textContent: t('backHome') }),
+      h('button', { type: 'button', className: 'primary', textContent: t('blankPrint'), onclick: () => print() })),
+    note(t('blankHint'), 'muted noprint'),
+    h('header', {}, h('h1', {}, 'ETUDE — ', t('blankTitle'))),
+    ...FORMS.map((f) => h('section', { className: 'pdf-form' },
+      h('h2', { textContent: `${tr(W.appendix)}${f.num} — ${tr(f.title)}${f.code === 'f3' ? ` (${t('blankMinor')})` : ''}` }),
+      f.intro && note(tr(f.intro)),
+      ...f.sections.map((x) => h('div', {},
+        x.title && h('h3', { textContent: tr(x.title) }),
+        ...(x.text ?? []).map((p) => note(tr(p), 'doc-p')),
+        x.qs.length > 0 && h('dl', { className: 'answers' }, ...x.qs.flatMap((q) => [h('dt', { textContent: tr(q.label) }), answer(q)])))),
+      h('dl', { className: 'answers' },
+        h('dt', { textContent: tr(W.signedBy) }), h('dd', { className: 'blank-line' }),
+        h('dt', { textContent: tr(W.signedOn) }), h('dd', { className: 'blank-line' })))));
+}
+
 function pdfView(token: string, page: Answers) {
   const c: Ctx = { adult: page.adult, student: page, holder: page.holder, groups: page.groups ?? [], docs: page.docs ?? {} };
   const lang = getLang();
@@ -612,6 +677,7 @@ async function studentView(token: string, code?: string) {
   const { data: page } = /^[0-9a-f-]{36}$/i.test(token) ? await db!.rpc('student_by_token', { tok: token }) : { data: null };
   if (!page) return card(note(t('notActive'), 'warn'));
   if (code === 'pdf') return pdfView(token, page);
+  if (page.kind === 'hobby') return card(h('h1', { textContent: nameIn(page) }), note(t('hobbyInAccount')), signedIn && h('a', { href: '#/', textContent: t('backHome') }));
   if (code && page.needed.includes(code)) return formView(token, page, formOf(code));
   const todo = todoFor({ ...page, full_name: page.full_name });
   return h('div', { className: 'stack' },
@@ -635,6 +701,7 @@ async function render() {
   const [, route, token, code] = location.hash.split('/');
   try {
     if (route === 's' && token) return view.replaceChildren(await studentView(token, code));
+    if (route === 'blank') return view.replaceChildren(blankView());
     if (route === 'receipt' && token && signedIn) return view.replaceChildren(await receiptPage(token));
     if (route === 'new') {
       editing = 'new';

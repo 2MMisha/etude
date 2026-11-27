@@ -481,6 +481,11 @@ export const expired = (at: string, now = new Date()) => {
   until.setFullYear(until.getFullYear() + 1);
   return until <= now;
 };
+/** The appendices a student fills online. A hobby student fills none: their forms come as one PDF (students.forms_pdf). */
+export const neededFor = (adult: boolean, kind?: string) => kind === 'hobby' ? [] : adult ? ['f1', 'f2', 'f4', 'f6', 'f7'] : ['f1', 'f2', 'f3', 'f4', 'f6', 'f7'];
+/** A hobby student whose PDF of forms is not in yet. */
+export const pdfMissing = (s: { kind?: string; forms_pdf?: string; pdf?: boolean }) => s.kind === 'hobby' && !(s.forms_pdf || s.pdf);
+
 export function stateOf(code: string, needed: string[], sent?: Sent): State {
   if (!needed.includes(code)) return 'notNeeded';
   if (!sent) return 'none';

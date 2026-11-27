@@ -5,7 +5,7 @@
 // family that registered online and is already in the CRM: join the two.
 import { getLang, t } from '../i18n';
 import { db, h, get, ok, nav, select, field, checkbox, tick, sureButton, flash, ltr, studentPicker, type Row, nameIn } from '../ui';
-import { FORMS, W, visible, missing, flags, answered, stateOf, dmy, shownAnswer, pick, STUDENT_REL, STATE_WORD, type Ctx, type Form, type L, type Q, type Sent } from '../forms';
+import { FORMS, neededFor, pdfMissing, W, visible, missing, flags, answered, stateOf, dmy, shownAnswer, pick, STUDENT_REL, STATE_WORD, type Ctx, type Form, type L, type Q, type Sent } from '../forms';
 
 
 const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
@@ -18,6 +18,8 @@ const S = {
   pdfOpen: l('Открыть PDF', 'לפתוח PDF', 'Open the PDF'),
   pdfUpload: l('Загрузить PDF', 'להעלות PDF', 'Upload the PDF'),
   pdfReplace: l('Заменить', 'להחליף', 'Replace'),
+  blank: l('🖨 Пустые анкеты для заполнения от руки', '🖨 טפסים ריקים למילוי בכתב יד', '🖨 Blank forms to fill in by hand'),
+  hobbyPdf: l('Хобби: приложений нет, все анкеты одним PDF', 'תחביב: אין נספחים, כל הטפסים בקובץ PDF אחד', 'Hobby: no appendices, all the forms as one PDF'),
   pdfOnly: l('Нужен файл PDF', 'נדרש קובץ PDF', 'A PDF file is needed'),
   title: l('Регистрация', 'רישום', 'Registration'),
   online: l('Семья зарегистрировалась онлайн и ждёт решения: впустить её или нет. Если эта семья уже есть в системе, соедините её с существующим клиентом (это тоже впускает).', 'המשפחה נרשמה באינטרנט וממתינה להחלטה אם לאשר אותה. אם המשפחה כבר קיימת במערכת, אחדו אותה עם הלקוח הקיים (גם זה מאשר).', 'This family registered online and is waiting for a decision: let it in or not. If it is already in the system, join it to the existing client (that lets it in too).'),
@@ -106,7 +108,8 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
 
   const studentBlock = (s: Row) => {
     const isAdult = adult(s.birth_date);
-    const needed = isAdult ? ['f1', 'f2', 'f4', 'f6', 'f7'] : ['f1', 'f2', 'f3', 'f4', 'f6', 'f7'];
+    const needed = neededFor(isAdult, s.kind);
+    const hobby = s.kind === 'hobby';
     const c: Ctx = { adult: isAdult, student: s, holder, groups: [], docs: {} };
     const mine = forms.filter((f) => f.student_id === s.id);
     const latest = (code: string) => mine.find((f) => f.form === code); // newest first
@@ -198,9 +201,11 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
         if (error) return flash(error.message, true);
         nav.refresh();
       }, { empty: tr(S.sameAs), ariaLabel: tr(S.sameAs) }),
-      paperBox,
+      hobby && h('p', { className: s.forms_pdf ? 'muted' : 'warn', textContent: tr(S.hobbyPdf) }),
+      !hobby && paperBox,
+      !hobby && h('p', {}, h('a', { className: 'btn', target: '_blank', rel: 'noopener', href: `${location.origin}/student/family/#/blank`, textContent: tr(S.blank) })),
       pdfBox,
-      ...rows,
+      ...(hobby ? [] : rows),
       h('h3', { textContent: tr(S.notes) }),
       ...notes.filter((n) => n.student_id === s.id).map((n) => h('p', {}, ltr(when(n.created_at)), ` — ${n.body} `,
         sureButton('×', async () => { if (await ok(db!.from('student_notes').delete().eq('id', n.id))) nav.refresh(); }, { className: 'x' }))),

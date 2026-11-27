@@ -249,6 +249,8 @@ body.embed .crm { max-width: none; }
 .pdf-form { break-inside: avoid-page; padding-block: 0.6rem; border-block-start: 1px solid var(--color-line); }
 .pdf-form h2 { font-size: 1.1rem; margin: 0.4rem 0; }
 .pdf-form h3 { font-size: 0.95rem; margin: 0.6rem 0 0.2rem; }
+.blank-line { min-height: 1.6rem; border-block-end: 1px solid var(--color-line); }
+.blank-line.tall { min-height: 4.5rem; }
 @media print {
   body.embed .crm-top, .pdf .noprint { display: none !important; }
   .pdf { padding: 10mm; }
