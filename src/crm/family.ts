@@ -615,8 +615,21 @@ function formView(token: string, page: Answers, f: Form) {
 
 /** All of a student's sent forms with every answer, laid out for paper; the browser saves it as PDF. */
 /** Every appendix blank, to print and fill in by hand (regular students). No data, no login. */
-function blankView() {
+async function blankView() {
   const c: Ctx = { adult: false, student: {}, holder: {}, groups: [], docs: {} };
+  // Links in the forms (the studio's documents, the schedule) print as QR codes with the address under them.
+  // @ts-expect-error qrcode ships no types (used the same way in src/lib/shareCard.ts)
+  const QRp = import('qrcode');
+  const [docs, QR] = await Promise.all([db!.rpc('public_docs').then((x) => (x.data ?? {}) as Record<string, unknown>), QRp.then((m: { default: { toDataURL: (u: string, o: object) => Promise<string> } }) => m.default)]);
+  const DOC_WORD = { doc_provider: 'docProvider', doc_offer: 'docOffer', doc_prices: 'docPrices', doc_terms: 'terms', doc_privacy: 'privacy' } as const;
+  const qr = async (title: string, url: string) => h('figure', { className: 'qr-link' },
+    h('img', { src: await QR.toDataURL(url, { margin: 1, width: 240 }), alt: '', width: 120, height: 120 }),
+    h('figcaption', {}, h('strong', { textContent: title }), h('br'), h('span', { dir: 'ltr', textContent: url })));
+  const links = async (d: string) => {
+    if (d === 'schedule') return qr(t('docSchedule'), `${location.origin}/${getLang()}/schedule/`);
+    const doc = docs[d] as { url?: string } | undefined;
+    return doc?.url ? qr(t(DOC_WORD[d as 'doc_offer']), doc.url) : null;
+  };
   const box = (x: string) => `☐ ${x}`;
   const answer = (q: Q) => {
     const opts = q.opts?.map(([, x]) => tr(x)) ?? q.dyn?.(c) ?? [];
@@ -632,16 +645,17 @@ function blankView() {
       h('button', { type: 'button', className: 'primary', textContent: t('blankPrint'), onclick: () => print() })),
     note(t('blankHint'), 'muted noprint'),
     h('header', {}, h('h1', {}, 'ETUDE — ', t('blankTitle'))),
-    ...FORMS.map((f) => h('section', { className: 'pdf-form' },
+    ...await Promise.all(FORMS.map(async (f) => h('section', { className: 'pdf-form' },
       h('h2', { textContent: `${tr(W.appendix)}${f.num} — ${tr(f.title)}${f.code === 'f3' ? ` (${t('blankMinor')})` : ''}` }),
       f.intro && note(tr(f.intro)),
-      ...f.sections.map((x) => h('div', {},
+      ...await Promise.all(f.sections.map(async (x) => h('div', {},
         x.title && h('h3', { textContent: tr(x.title) }),
         ...(x.text ?? []).map((p) => note(tr(p), 'doc-p')),
-        x.qs.length > 0 && h('dl', { className: 'answers' }, ...x.qs.flatMap((q) => [h('dt', { textContent: tr(q.label) }), answer(q)])))),
+        ...await Promise.all((x.docs ?? []).map(links)),
+        x.qs.length > 0 && h('dl', { className: 'answers' }, ...x.qs.flatMap((q) => [h('dt', { textContent: tr(q.label) }), answer(q)]))))),
       h('dl', { className: 'answers' },
         h('dt', { textContent: tr(W.signedBy) }), h('dd', { className: 'blank-line' }),
-        h('dt', { textContent: tr(W.signedOn) }), h('dd', { className: 'blank-line' })))));
+        h('dt', { textContent: tr(W.signedOn) }), h('dd', { className: 'blank-line' }))))));
 }
 
 function pdfView(token: string, page: Answers) {
@@ -701,7 +715,7 @@ async function render() {
   const [, route, token, code] = location.hash.split('/');
   try {
     if (route === 's' && token) return view.replaceChildren(await studentView(token, code));
-    if (route === 'blank') return view.replaceChildren(blankView());
+    if (route === 'blank') return view.replaceChildren(await blankView());
     if (route === 'receipt' && token && signedIn) return view.replaceChildren(await receiptPage(token));
     if (route === 'new') {
       editing = 'new';
