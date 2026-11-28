@@ -248,14 +248,14 @@ export function receiptParts(p: Row, biz: Row, L: Lang) {
   return { title, total, facts, lines, forWhat, sheet };
 }
 
-// ── The confirmation: printed (two per A4 sheet), saved as PDF or sent as a picture, in the client's language ──
+// ── The confirmation: printed (two per A4 sheet), saved as PDF or sent as a picture, in the CRM screen's language ──
 export async function receiptView(id?: string) {
   const [p, settings] = await Promise.all([
     get<Row>(db!.from('payments').select('*, clients(id, full_name, full_name_en, phone, lang), payment_lines(amount, charges(kind, description, month, day, comment, students(full_name, full_name_en)))').eq('id', id).single()),
     get<Row[]>(db!.from('settings').select('value').eq('id', 'business')),
   ]);
   const biz: Row = settings[0]?.value ?? {};
-  const L: Lang = p.clients?.lang ?? getLang(); // a guest's confirmation is in the language of the screen
+  const L = getLang() as Lang; // the whole confirmation (page, PDF, picture, till receipt) is in the CRM screen's language (owner, 2026-11-28)
   const { title, total, facts, lines, forWhat, sheet } = receiptParts(p, biz, L);
 
   // WhatsApp gets the confirmation as a picture. A web page can't drop a file
@@ -285,17 +285,12 @@ export async function receiptView(id?: string) {
       } }),
       h('button', { type: 'button', className: 'primary', textContent: t('print'), onclick: () => print() }),
       h('button', { type: 'button', textContent: t('sendWhatsApp'), onclick: send }),
-      // The till receipt is printed at the desk, in the language of the screen (owner's choice).
-      tillButton(() => {
-        const S = getLang() as Lang;
-        const r = receiptParts(p, biz, S);
-        return {
-          L: S, biz, title: r.title, voided: p.voided ? tIn(S, 'voided') : '', facts: r.facts.filter(([k]) => k !== tIn(S, 'date')),
-          when: `${dateText(S, p.paid_on)}${p.created_at ? ` ${new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' }).format(new Date(p.created_at))}` : ''}`,
-          lines: r.lines.map((l) => [r.forWhat(l), money(l.amount)]), total: [tIn(S, 'total'), r.total],
-          words: { businessNo: tIn(S, 'businessNo'), signature: tIn(S, 'rcSignature'), thanks: tIn(S, 'rcThanks') },
-        };
-      }, `etude-${p.number}.bin`)
+      tillButton(() => ({
+        L, biz, title, voided: p.voided ? tIn(L, 'voided') : '', facts: facts.filter(([k]) => k !== tIn(L, 'date')),
+        when: `${dateText(L, p.paid_on)}${p.created_at ? ` ${new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' }).format(new Date(p.created_at))}` : ''}`,
+        lines: lines.map((l) => [forWhat(l), money(l.amount)]), total: [tIn(L, 'total'), total],
+        words: { businessNo: tIn(L, 'businessNo'), signature: tIn(L, 'rcSignature'), thanks: tIn(L, 'rcThanks') },
+      }), `etude-${p.number}.bin`)
     ),
     sheet(false),
     sheet(true)
