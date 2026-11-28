@@ -1,7 +1,7 @@
 // The CRM shell: sign-in, password reset, language, navigation and routing
 // (location.hash → a view function that returns the screen).
 import { LANGS, getLang, setLang, storedLang, t, type Key, type Lang } from './i18n';
-import { db, h, nav, state, addTableTools, type Profile } from './ui';
+import { db, h, nav, state, addTableTools, skeleton, type SkeletonKind, type Profile } from './ui';
 import { signInView, newPasswordView } from './auth';
 import { clientsView, clientView } from './views/clients';
 import { monthView } from './views/month';
@@ -195,6 +195,9 @@ const scrolls = new Map<string, number>(); // where each screen was scrolled to,
 
 /** Each render's number: a screen that finishes loading after a newer one started is dropped, not drawn over it. */
 let renderSeq = 0;
+// The shape each screen shows while it loads.
+const SHAPE: Record<string, SkeletonKind> = { dashboard: 'tiles', lessons: 'grid', client: 'page', receipt: 'page', settings: 'page' };
+view.replaceChildren(skeleton('tiles')); // before the sign-in is known
 
 async function render() {
   const seq = ++renderSeq;
@@ -202,6 +205,12 @@ async function render() {
   const route = name in ROUTES ? name : 'dashboard';
   if (route === 'client' && state.me && (pop.open || (UNDER.has(drawn) && roomy()))) {
     const y = pop.scrollTop;
+    if (!pop.open) popBody.replaceChildren(skeleton('page'));
+    if (!pop.open) {
+      pop.showModal();
+      pop.append(status);
+      pop.scrollTop = 0;
+    }
     try {
       const el = await ROUTES.client(arg, sub, extra);
       if (seq !== renderSeq) return;
@@ -210,11 +219,7 @@ async function render() {
     } catch (e) {
       popBody.replaceChildren(h('p', { className: 'card msg bad', textContent: e instanceof Error ? e.message : String(e) }));
     }
-    if (!pop.open) {
-      pop.showModal();
-      pop.append(status);
-      pop.scrollTop = 0;
-    } else pop.scrollTop = y;
+    pop.scrollTop = y;
     return;
   }
   if (pop.open) {
@@ -227,8 +232,11 @@ async function render() {
   if (recovering) return view.replaceChildren(newPasswordView(() => { recovering = false; render(); }));
   if (!state.me) return view.replaceChildren(signInView());
   if (!staff) return view.replaceChildren(card('noAccess'));
+  // Another screen: its outline appears if loading takes a moment (a refresh of the same screen keeps what is shown).
+  const outline = location.hash !== drawnHash ? setTimeout(() => { if (seq === renderSeq) view.replaceChildren(skeleton(SHAPE[route] ?? 'list')); }, 120) : 0;
   try {
     const el = await ROUTES[route](arg, sub, extra);
+    clearTimeout(outline);
     if (seq !== renderSeq) return;
     view.replaceChildren(el);
     drawn = route;
@@ -237,6 +245,7 @@ async function render() {
     addTableTools(view);
     scrollTo(0, scrolls.get(location.hash) ?? 0);
   } catch (e) {
+    clearTimeout(outline);
     view.replaceChildren(h('p', { className: 'card msg bad', textContent: e instanceof Error ? e.message : String(e) }));
   }
 }

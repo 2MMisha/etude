@@ -118,6 +118,19 @@ export async function fillThisMonth() {
 export const money = (n: unknown) => (n == null ? '—' : `${Number(n)} ₪`);
 /** A formula or amount that must read left to right inside Hebrew text. */
 export const ltr = (text: string) => h('bdi', { dir: 'ltr', textContent: text });
+/** The outline of a screen while its data loads: grey shapes where the title, cards and rows will be (crm.css .sk). */
+export type SkeletonKind = 'list' | 'tiles' | 'grid' | 'page';
+export function skeleton(kind: SkeletonKind = 'list') {
+  const bar = (w: string, cls = '') => h('span', { className: `sk-bar ${cls}`, style: `inline-size:${w}` });
+  const rows = (n: number) => Array.from({ length: n }, (_, i) => h('div', { className: 'sk-row' }, bar(`${45 + ((i * 17) % 35)}%`, 'strong'), bar(`${25 + ((i * 11) % 30)}%`)));
+  const body =
+    kind === 'tiles' ? [h('div', { className: 'sk-tiles' }, ...Array.from({ length: 6 }, () => h('div', { className: 'sk-tile' }, bar('55%'), bar('40%', 'big'))))]
+    : kind === 'grid' ? [h('div', { className: 'sk-tools' }, bar('6rem', 'btn'), bar('10rem'), bar('6rem', 'btn')), h('div', { className: 'sk-grid' })]
+    : kind === 'page' ? [h('div', { className: 'sk-tools' }, bar('6rem', 'pill'), bar('6rem', 'pill'), bar('6rem', 'pill')), h('div', { className: 'sk-fields' }, ...Array.from({ length: 6 }, () => h('div', {}, bar('40%'), bar('100%', 'input'))))]
+    : [h('div', { className: 'sk-tools' }, bar('100%', 'input')), ...rows(6)];
+  return h('div', { className: 'sk', ariaBusy: 'true', ariaLabel: t('loading') }, h('div', { className: 'card' }, bar('35%', 'title'), ...body));
+}
+
 /** A phone number a phone can call with one tap. */
 export const telLink = (phone: string | null | undefined) =>
   phone ? h('a', { href: `tel:${phone.replace(/[^\d+]/g, '')}`, dir: 'ltr', className: 'tel', textContent: phone }) : '';

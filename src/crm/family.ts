@@ -6,7 +6,7 @@
 // own documents. Every call goes through database functions that work out
 // whose family it is (supabase/migrations/20261126000000_family_registration.sql).
 import { LANGS, getLang, setLang, t as crmT, type Lang } from './i18n';
-import { db, h, flash, today, money, nameIn } from './ui';
+import { db, h, flash, today, money, nameIn, skeleton } from './ui';
 import { receiptParts, chargeLabel, dateText, methodText } from './views/payments';
 import { signInView, newPasswordView } from './auth';
 import { FORMS, PRIVACY, W, STUDENT_REL, STATE_WORD, formOf, missing, stopped, flags, visible, stateOf, resigned, dmy, expired, shownAnswer, pick, type Answers, type Ctx, type Form, type L, type Q, type Sent } from './forms';
@@ -126,6 +126,7 @@ const HOLDER_REL: [string, L][] = [
   ['self', l('Я регистрирую себя', 'אני רושם/ת את עצמי', 'I am registering myself')], ['other', l('Другое', 'אחר', 'Other')],
 ];
 const view = document.getElementById('view')!;
+view.replaceChildren(skeleton('page')); // until the sign-in and the data are known
 const signOutBtn = document.getElementById('signOut') as HTMLButtonElement;
 let signedIn: string | null | undefined;
 let recovering = false;
@@ -731,7 +732,11 @@ async function render() {
 
 setLang(getLang());
 signOutBtn.onclick = () => db?.auth.signOut();
-addEventListener('hashchange', () => { editing = ''; render().then(() => scrollTo(0, 0)); });
+addEventListener('hashchange', () => {
+  editing = '';
+  const outline = setTimeout(() => view.replaceChildren(skeleton('page')), 120); // a slow screen shows its outline
+  render().then(() => { clearTimeout(outline); scrollTo(0, 0); });
+});
 db!.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY') recovering = true;
   const who = session?.user.id ?? null;

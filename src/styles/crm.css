@@ -379,3 +379,23 @@ body.embed .crm { max-width: none; }
   table.cards tfoot td::before { display: none; }
 }
 @media print { #nav { display: none !important; } }
+
+/* Loading outlines (skeleton() in src/crm/ui.ts): the screen's shape in grey, with a soft shimmer. */
+.sk .card { gap: 0.8rem; }
+.sk-bar { display: block; block-size: 0.85rem; border-radius: 6px; background: var(--color-silver-200); max-inline-size: 100%; }
+.sk-bar.strong { block-size: 1rem; }
+.sk-bar.title { block-size: 1.5rem; margin-block-end: 0.3rem; }
+.sk-bar.big { block-size: 1.8rem; }
+.sk-bar.input, .sk-bar.btn, .sk-bar.pill { block-size: 2.6rem; border-radius: var(--radius-sm); }
+.sk-bar.pill { border-radius: 999px; }
+.sk-tools { display: flex; gap: 0.6rem; align-items: center; }
+.sk-row { display: grid; gap: 0.45rem; padding: 0.8rem; border: 1px solid var(--color-line); border-radius: var(--radius-sm); }
+.sk-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.8rem; }
+.sk-tile { display: grid; gap: 0.7rem; padding: 1rem; border: 1px solid var(--color-line); border-radius: var(--radius-md); }
+.sk-grid { block-size: 60vh; border-radius: var(--radius-md); border: 1px solid var(--color-line);
+  background: repeating-linear-gradient(to bottom, transparent 0 59px, var(--color-silver-200) 59px 60px); }
+.sk-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.8rem; }
+.sk-fields > div { display: grid; gap: 0.35rem; }
+.sk-bar, .sk-tile, .sk-row, .sk-grid { animation: sk-pulse 1.4s ease-in-out infinite; }
+@keyframes sk-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .sk-bar, .sk-tile, .sk-row, .sk-grid { animation: none; } }

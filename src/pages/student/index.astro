@@ -563,7 +563,8 @@ const data = {
             : `<p class="hint">${t.noNext}</p>`;
         };
         // Only the family's own lessons, and only once signed in to the account.
-        $('next').innerHTML = ownOnly
+        const SK = `<div class="card sk" aria-busy="true"><span class="sk-bar" style="inline-size:40%"></span><span class="sk-bar big" style="inline-size:75%"></span><span class="sk-bar" style="inline-size:55%"></span></div>`;
+        $('next').innerHTML = !known ? SK : ownOnly
           ? `<div class="card"><h2>${t.myNext}</h2>${nextHtml(() => true)}</div>`
           : `<div class="card"><p class="hint">${t.signInFirst}</p><a class="btn" href="#family">${icon('user')}${t.register}</a></div>`;
         // Birthdays: today's, and the next 7 days.
@@ -637,7 +638,7 @@ const data = {
 
       function renderSchedule() {
         $('schedTitle').textContent = t.schedule;
-        $('schedMine').innerHTML = ownOnly ? esc(t.onlyYours) : `${esc(t.signInFirst)}<br><a class="btn" href="#family">${icon('user')}${t.register}</a>`;
+        $('schedMine').innerHTML = !known ? `<span class="sk" aria-busy="true">${'<span class="sk-bar big"></span><span class="sk-bar" style="inline-size:70%"></span>'.repeat(3)}</span>` : ownOnly ? esc(t.onlyYours) : `${esc(t.signInFirst)}<br><a class="btn" href="#family">${icon('user')}${t.register}</a>`;
         $('schedMine').hidden = false;
         for (const id of ['q', 'chips', 'mineRow', 'cal']) $(id).hidden = true;
         $('days').hidden = !ownOnly;
@@ -1085,6 +1086,7 @@ const data = {
       // lessons - its groups, its master classes, its private lessons.
       const crm = SUPABASE_URL && SUPABASE_KEY ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
       let ownOnly = false;
+      let known = !crm; // false until the account and its schedule have been asked for: until then, outlines instead of "sign in"
       let owes = 0; // what the signed-in family still has to pay (the payment banner shows only then)
       async function loadTimetable() {
         if (!crm) return;
@@ -1099,6 +1101,7 @@ const data = {
           if (ownOnly && store.get('etude-student') !== CODE) { store.set('etude-student', CODE); unlock(); }
           linkPush();
           if (!ownOnly) {
+            known = true;
             data.days = [];
             data.groups = [];
             data.names = [];
@@ -1139,8 +1142,11 @@ const data = {
           const titles = (kind: string) => [...new Set(rows.filter((r: any) => r.kind === kind && !r.cancelled && (!ownOnly || r.mine)).map((r: any) => r.title as string))].sort((a, b) => a.localeCompare(b));
           data.groups = titles('class');
           data.names = ownOnly ? titles('lesson') : [];
+          known = true;
           render();
         } catch {
+          known = true;
+          render();
           // offline or the database is unreachable: the Sheet's timetable stays
         }
       }
@@ -1319,6 +1325,12 @@ const data = {
         padding: 16px max(16px, calc((100% - 608px) / 2)) 24px; box-sizing: border-box;
       }
       .card { background: #fff; border: 1px solid var(--color-line); border-radius: 16px; padding: 14px; margin-block-end: 10px; }
+      /* Outlines while the account and schedule load. */
+      .sk { display: grid; gap: 10px; }
+      .sk-bar { display: block; block-size: 14px; border-radius: 6px; background: var(--color-silver-200); animation: sk-pulse 1.4s ease-in-out infinite; }
+      .sk-bar.big { block-size: 44px; border-radius: 12px; }
+      @keyframes sk-pulse { 50% { opacity: 0.45; } }
+      @media (prefers-reduced-motion: reduce) { .sk-bar { animation: none; } }
       details.card summary { font-weight: 700; cursor: pointer; color: var(--color-navy-900); min-block-size: 48px; display: flex; align-items: center; }
       details.card[open] summary { margin-block-end: 8px; }
       .btn {

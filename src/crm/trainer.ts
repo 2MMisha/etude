@@ -8,7 +8,7 @@
 // came. Every call goes through the trainer_* functions in the database, which
 // work out who is asking; this page cannot reach anyone else's data.
 import { LANGS, LOCALE, getLang, setLang, t, type Key } from './i18n';
-import { db, h, get, ok, nav, select, field, sureButton, flash, money, ltr, today, addTableTools, studentPicker, type Row } from './ui';
+import { db, h, get, ok, nav, select, field, sureButton, flash, money, ltr, today, addTableTools, studentPicker, skeleton, type Row } from './ui';
 import { signInView, newPasswordView } from './auth';
 import { hallNotice, quickAdd } from './quickLesson';
 import { weekGrid, fitCards } from '../lib/weekGrid';
@@ -17,6 +17,7 @@ import type { TimetableItem } from '../lib/timetable';
 const CHARGED = ['done', 'no_show', 'late_cancel'] as const;
 const MARK: Record<string, string> = { done: '✓ ', no_show: '✗ ', late_cancel: '✗ ', requested: '? ' };
 const view = document.getElementById('view')!;
+view.replaceChildren(skeleton('list')); // until the sign-in and the data are known
 const signOutBtn = document.getElementById('signOut') as HTMLButtonElement;
 let signedIn: string | null | undefined; // undefined = not heard from Supabase yet
 let recovering = false;

@@ -4,7 +4,7 @@ export const LANGS: Lang[] = ['he', 'ru', 'en'];
 export const LOCALE: Record<Lang, string> = { he: 'he-IL', ru: 'ru-RU', en: 'en-GB' };
 
 const en = {
-  more: 'More', filters: 'Filters', call: 'Call',
+  more: 'More', filters: 'Filters', call: 'Call', loading: 'Loading…',
   studentKind: 'Type', kindRegular: 'Regular', kindHobby: 'Hobby', allKinds: 'All types',
   statement: 'Statement', stOwed: 'What is still owed', stAll: 'Everything', stPayment: 'Payment', stCharge: 'To pay',
   close: "Close",
@@ -157,7 +157,7 @@ const en = {
 export type Key = keyof typeof en;
 
 const ru: Record<Key, string> = {
-  more: 'Ещё', filters: 'Фильтры', call: 'Позвонить',
+  more: 'Ещё', filters: 'Фильтры', call: 'Позвонить', loading: 'Загрузка…',
   studentKind: 'Тип', kindRegular: 'Обычный', kindHobby: 'Хобби', allKinds: 'Все типы',
   statement: 'Выписка', stOwed: 'Что ещё не оплачено', stAll: 'Всё', stPayment: 'Оплата', stCharge: 'К оплате',
   close: "Закрыть",
@@ -302,7 +302,7 @@ const ru: Record<Key, string> = {
 };
 
 const he: Record<Key, string> = {
-  more: 'עוד', filters: 'סינון', call: 'התקשרות',
+  more: 'עוד', filters: 'סינון', call: 'התקשרות', loading: 'טוען…',
   studentKind: 'סוג', kindRegular: 'רגיל', kindHobby: 'הובי', allKinds: 'כל הסוגים',
   statement: 'פירוט חשבון', stOwed: 'מה שעוד לא שולם', stAll: 'הכול', stPayment: 'תשלום', stCharge: 'לתשלום',
   close: "סגירה",
