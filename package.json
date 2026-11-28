@@ -10,7 +10,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "test:db": "node supabase/tests/access.test.mjs"
+    "test:db": "node supabase/tests/access.test.mjs",
+    "receipt:test": "node scripts/receipt-test.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.3",

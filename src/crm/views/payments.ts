@@ -2,6 +2,7 @@
 // void, refund), the printable confirmation, the Debts list and the monthly
 // report with its Excel export.
 import { getLang, t, tIn, LOCALE, type Key, type Lang } from '../i18n';
+import { tillCanvas, escposFromCanvas, sendToTill } from '../escpos';
 import { db, h, get, ok, nav, input, select, field, sureButton, flash, money, ltr, telLink, today, type Row, nameIn, addTableTools, discountText } from '../ui';
 
 const METHODS = ['cash', 'transfer', 'bit', 'cheque', 'standing_order'] as const;
@@ -283,11 +284,38 @@ export async function receiptView(id?: string) {
         reason.focus();
       } }),
       h('button', { type: 'button', className: 'primary', textContent: t('print'), onclick: () => print() }),
-      h('button', { type: 'button', textContent: t('sendWhatsApp'), onclick: send })
+      h('button', { type: 'button', textContent: t('sendWhatsApp'), onclick: send }),
+      tillButton(() => ({
+        L, biz, title, voided: p.voided ? tIn(L, 'voided') : '', facts: facts.filter(([k]) => k !== tIn(L, 'date')),
+        when: `${dateText(L, p.paid_on)}${p.created_at ? ` ${new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' }).format(new Date(p.created_at))}` : ''}`,
+        lines: lines.map((l) => [forWhat(l), money(l.amount)]), total: [tIn(L, 'total'), total],
+        words: { businessNo: tIn(L, 'businessNo'), signature: tIn(L, 'rcSignature'), thanks: tIn(L, 'rcThanks') },
+      }), `etude-${p.number}.bin`)
     ),
     sheet(false),
     sheet(true)
   );
+}
+
+/** "Receipt 58 mm" and how it goes to the printer (USB, Bluetooth or a .bin file); the choice is kept on this computer. */
+export function tillButton(make: () => Parameters<typeof tillCanvas>[0], file: string, label: Key = 'till') {
+  let kept = 'usb';
+  try { kept = localStorage.getItem('etude-till') ?? 'usb'; } catch { /* nothing kept */ }
+  const way = select([['usb', t('tillUsb')], ['serial', t('tillBt')], ['file', t('tillFile')]], kept, () => {});
+  way.ariaLabel = t(label);
+  const go = h('button', { type: 'button', textContent: t(label), onclick: async () => {
+    go.disabled = true;
+    try {
+      const done = await sendToTill(escposFromCanvas(await tillCanvas(make())), file, way.value as 'usb' | 'serial' | 'file');
+      way.value = done;
+      flash(done === 'file' ? t('tillFileHint') : t('tillSent'));
+    } catch (e) {
+      flash(e instanceof Error ? e.message : String(e), true);
+    } finally {
+      go.disabled = false;
+    }
+  } });
+  return h('span', { className: 'row' }, go, way);
 }
 
 interface ReceiptImage { L: Lang; biz: Row; title: string; voided: string; facts: [string, string][]; lines: [string, string][]; total: [string, string]; businessNo: string }

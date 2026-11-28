@@ -4,6 +4,7 @@ export const LANGS: Lang[] = ['he', 'ru', 'en'];
 export const LOCALE: Record<Lang, string> = { he: 'he-IL', ru: 'ru-RU', en: 'en-GB' };
 
 const en = {
+  till: '🧾 Receipt 58 mm', tillUsb: 'USB', tillBt: 'Bluetooth', tillFile: 'File (.bin)', tillSent: 'Sent to the receipt printer.', tillFileHint: 'The receipt was saved as a .bin file. On the Mac print it with:  lp -d GEZHI_micro_printer -o raw <file>', tillTest: '🧾 Test receipt', rcSignature: 'Signature', rcThanks: 'Thank you!',
   more: 'More', filters: 'Filters', call: 'Call', loading: 'Loading…',
   studentKind: 'Type', kindRegular: 'Regular', kindHobby: 'Hobby', allKinds: 'All types',
   statement: 'Statement', stOwed: 'What is still owed', stAll: 'Everything', stPayment: 'Payment', stCharge: 'To pay',
@@ -157,6 +158,7 @@ const en = {
 export type Key = keyof typeof en;
 
 const ru: Record<Key, string> = {
+  till: '🧾 Чек 58 мм', tillUsb: 'USB', tillBt: 'Bluetooth', tillFile: 'Файл (.bin)', tillSent: 'Чек отправлен на принтер.', tillFileHint: 'Чек сохранён файлом .bin. На Mac напечатайте его командой:  lp -d GEZHI_micro_printer -o raw <файл>', tillTest: '🧾 Пробный чек', rcSignature: 'Подпись', rcThanks: 'Спасибо!',
   more: 'Ещё', filters: 'Фильтры', call: 'Позвонить', loading: 'Загрузка…',
   studentKind: 'Тип', kindRegular: 'Обычный', kindHobby: 'Хобби', allKinds: 'Все типы',
   statement: 'Выписка', stOwed: 'Что ещё не оплачено', stAll: 'Всё', stPayment: 'Оплата', stCharge: 'К оплате',
@@ -302,6 +304,7 @@ const ru: Record<Key, string> = {
 };
 
 const he: Record<Key, string> = {
+  till: '🧾 קבלה 58 מ״מ', tillUsb: 'USB', tillBt: 'Bluetooth', tillFile: 'קובץ (.bin)', tillSent: 'הקבלה נשלחה למדפסת.', tillFileHint: 'הקבלה נשמרה כקובץ .bin. במק מדפיסים אותה כך:  lp -d GEZHI_micro_printer -o raw <קובץ>', tillTest: '🧾 קבלת ניסיון', rcSignature: 'חתימה', rcThanks: 'תודה!',
   more: 'עוד', filters: 'סינון', call: 'התקשרות', loading: 'טוען…',
   studentKind: 'סוג', kindRegular: 'רגיל', kindHobby: 'הובי', allKinds: 'כל הסוגים',
   statement: 'פירוט חשבון', stOwed: 'מה שעוד לא שולם', stAll: 'הכול', stPayment: 'תשלום', stCharge: 'לתשלום',

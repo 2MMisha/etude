@@ -3,6 +3,7 @@
 import { t, getLang } from '../i18n';
 import { pick, type L } from '../forms';
 import { WEEKDAY } from './schedule';
+import { tillButton } from './payments';
 import { db, h, get, ok, nav, input, number, checkbox, select, field, sureButton, flash, type Row, discountField } from '../ui';
 
 const PER_WEEK = [1, 2, 3];
@@ -134,7 +135,15 @@ export async function settingsView() {
     field(label, input(biz[key], (v) => { biz[key] = v; ok(db!.from('settings').upsert({ id: 'business', value: biz })); }));
   const business = h('section', { className: 'card' },
     h('h2', { textContent: t('business') }),
-    h('div', { className: 'grid' }, bizField('name', t('name')), bizField('address', t('address')), bizField('phone', t('phone')), bizField('number', t('bizNumber')))
+    h('div', { className: 'grid' }, bizField('name', t('name')), bizField('address', t('address')), bizField('phone', t('phone')), bizField('number', t('bizNumber'))),
+    // A test receipt for the 58 mm printer: Hebrew, Russian and English lines, nothing real.
+    tillButton(() => ({
+      L: getLang() as 'he' | 'ru' | 'en', biz, title: `${t('rcTitle')} № 0`, voided: '',
+      when: new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', dateStyle: 'short', timeStyle: 'short' }).format(new Date()),
+      facts: [[t('rcFrom'), 'בדיקה · Проверка · Test'], [t('method'), 'Bit']],
+      lines: [['שיעור ניסיון · Пробный урок', '1 ₪'], ['Test line ABC 123', '1 ₪']], total: [t('total'), '2 ₪'],
+      words: { businessNo: t('businessNo'), signature: t('rcSignature'), thanks: t('rcThanks') },
+    }), 'etude-test.bin', 'tillTest')
   );
 
   // Each trainer: the lesson lengths they give, what the client pays and what the trainer gets.
