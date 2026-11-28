@@ -118,6 +118,9 @@ export async function fillThisMonth() {
 export const money = (n: unknown) => (n == null ? '—' : `${Number(n)} ₪`);
 /** A formula or amount that must read left to right inside Hebrew text. */
 export const ltr = (text: string) => h('bdi', { dir: 'ltr', textContent: text });
+/** A phone number a phone can call with one tap. */
+export const telLink = (phone: string | null | undefined) =>
+  phone ? h('a', { href: `tel:${phone.replace(/[^\d+]/g, '')}`, dir: 'ltr', className: 'tel', textContent: phone }) : '';
 /** Sum of a charge's or quote's discount percentages (shekel discounts are kept under name + '_ils'). */
 export const pctOf = (discounts: Row | null | undefined) =>
   Object.entries(discounts ?? {}).reduce((a: number, [k, v]) => (k.endsWith('_ils') ? a : a + Number(v)), 0);

@@ -347,7 +347,12 @@ body.embed .crm { max-width: none; }
   .crm .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .crm .field.wide, .crm .field.full { grid-column: 1 / -1; }
   .crm .discount input { min-width: 0; }
-  .crm button, .crm a.btn, .crm select, .crm input:not([type='checkbox']):not([type='radio']) { min-block-size: 2.75rem; }
+  /* Tap targets of at least 48 px (Google's guidance); ticks big enough for a thumb. */
+  .crm button, .crm a.btn, .crm select, .crm input:not([type='checkbox']):not([type='radio']) { min-block-size: 3rem; }
+  .crm input[type='checkbox'], .crm input[type='radio'] { inline-size: 1.4rem; block-size: 1.4rem; }
+  .crm a.tel { display: inline-block; padding-block: 0.8rem; }
+  .crm a.btn { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+  .crm { font-size: 1rem; }
   .crm button.x, .crm .langs button { min-block-size: 0; }
   .crm h1 { font-size: 1.2rem; }
 

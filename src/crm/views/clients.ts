@@ -6,7 +6,7 @@ import { paymentsCard } from './payments';
 import { registrationCard, attention, regWord, formFacts } from './registration';
 import { exportCard } from './export';
 import { notifyCard, notifyMany } from './notify';
-import { db, h, get, ok, nav, input, number, checkbox, select, field, tick, sureButton, flash, money, ltr, pctOf, today, fillThisMonth, studentPicker, studentLabel, type Row, keep, nameIn, discountField, discountText } from '../ui';
+import { db, h, get, ok, nav, input, number, checkbox, select, field, tick, sureButton, flash, money, ltr, telLink, pctOf, today, fillThisMonth, studentPicker, studentLabel, type Row, keep, nameIn, discountField, discountText } from '../ui';
 
 const digits = (s: string) => s.replace(/\D/g, '').replace(/^972/, '0');
 /** The list's view (families or students) and sort order, kept while the CRM is open. */
@@ -101,7 +101,7 @@ export async function clientsView() {
   interface Col { label: string; key: (r: Row) => string | number; cell: (r: Row) => Node | string | (Node | string | false | null | undefined | '')[] }
   const famCols: Col[] = [
     { label: t('name'), key: (c) => nameIn(c), cell: (c) => [h('a', { href: `#/client/${c.id}${c.online ? '/reg' : ''}`, textContent: nameIn(c) + marks(c.id) })] },
-    { label: t('phone'), key: (c) => c.phone ?? '', cell: (c) => ltr(c.phone) },
+    { label: t('phone'), key: (c) => c.phone ?? '', cell: (c) => telLink(c.phone) },
     { label: t('students'), key: (c) => kids(c.id), cell: (c) => kids(c.id) },
     { label: fsay('Баланс', 'יתרה', 'Balance'), key: (c) => balance(c.id), cell: (c) => balanceCell(c.id) },
     { label: fsay('Статус', 'סטטוס', 'Status'), key: (c) => (c.online && !c.approved ? 0 : docsMissing(c) ? 1 : c.user_id ? 2 : 3), cell: (c) => status(c).filter((x): x is HTMLElement => !!x) },
@@ -233,7 +233,8 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
     h('div', { className: 'grid' },
       field(t('name'), nameInput('clients', client)),
       field(`${t('name')} (EN)`, input(client.full_name_en, (v) => set('clients', client, { full_name_en: v }), { dir: 'ltr' })),
-      field(t('phone'), input(client.phone, (v) => set('clients', client, { phone: v }, true), { type: 'tel' })),
+      field(t('phone'), h('div', { className: 'row' }, input(client.phone, (v) => set('clients', client, { phone: v }, true), { type: 'tel' }),
+        client.phone && h('a', { className: 'btn', href: `tel:${String(client.phone).replace(/[^\d+]/g, '')}`, textContent: t('call') }))),
       field(t('email'), input(client.email, (v) => set('clients', client, { email: v }), { type: 'email' })),
       field(t('address'), input(client.address, (v) => set('clients', client, { address: v }))),
       field(t('language'), select(LANGS.map((l) => [l, l.toUpperCase()]), client.lang, (v) => set('clients', client, { lang: v })))

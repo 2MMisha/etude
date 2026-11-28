@@ -2,7 +2,7 @@
 // void, refund), the printable confirmation, the Debts list and the monthly
 // report with its Excel export.
 import { getLang, t, tIn, LOCALE, type Key, type Lang } from '../i18n';
-import { db, h, get, ok, nav, input, select, field, sureButton, flash, money, ltr, today, type Row, nameIn, addTableTools, discountText } from '../ui';
+import { db, h, get, ok, nav, input, select, field, sureButton, flash, money, ltr, telLink, today, type Row, nameIn, addTableTools, discountText } from '../ui';
 
 const METHODS = ['cash', 'transfer', 'bit', 'cheque', 'standing_order'] as const;
 const monthName = (lang: Lang, iso: string) =>
@@ -402,7 +402,7 @@ export async function debtsView() {
           h('thead', {}, h('tr', {}, h('th', {}, t('name')), h('th', {}, t('phone')), h('th', {}, t('owes')), h('th'))),
           h('tbody', {}, ...rows.map((r) => h('tr', {},
             h('td', {}, h('a', { href: `#/client/${r.id}/pay`, textContent: nameIn(r) })),
-            h('td', {}, ltr(r.phone ?? '')),
+            h('td', {}, telLink(r.phone)),
             h('td', {}, ltr(money(r.owed))),
             h('td', { className: 'actions' }, r.phone && h('a', { className: 'btn', target: '_blank', rel: 'noopener', textContent: t('remind'),
               href: waLink(r.phone, tIn(r.lang as Lang, 'remindText').replace('{name}', nameIn(r, r.lang)).replace('{amount}', money(r.owed))) }))
