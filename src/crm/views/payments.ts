@@ -285,12 +285,17 @@ export async function receiptView(id?: string) {
       } }),
       h('button', { type: 'button', className: 'primary', textContent: t('print'), onclick: () => print() }),
       h('button', { type: 'button', textContent: t('sendWhatsApp'), onclick: send }),
-      tillButton(() => ({
-        L, biz, title, voided: p.voided ? tIn(L, 'voided') : '', facts: facts.filter(([k]) => k !== tIn(L, 'date')),
-        when: `${dateText(L, p.paid_on)}${p.created_at ? ` ${new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' }).format(new Date(p.created_at))}` : ''}`,
-        lines: lines.map((l) => [forWhat(l), money(l.amount)]), total: [tIn(L, 'total'), total],
-        words: { businessNo: tIn(L, 'businessNo'), signature: tIn(L, 'rcSignature'), thanks: tIn(L, 'rcThanks') },
-      }), `etude-${p.number}.bin`)
+      // The till receipt is printed at the desk, in the language of the screen (owner's choice).
+      tillButton(() => {
+        const S = getLang() as Lang;
+        const r = receiptParts(p, biz, S);
+        return {
+          L: S, biz, title: r.title, voided: p.voided ? tIn(S, 'voided') : '', facts: r.facts.filter(([k]) => k !== tIn(S, 'date')),
+          when: `${dateText(S, p.paid_on)}${p.created_at ? ` ${new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' }).format(new Date(p.created_at))}` : ''}`,
+          lines: r.lines.map((l) => [r.forWhat(l), money(l.amount)]), total: [tIn(S, 'total'), r.total],
+          words: { businessNo: tIn(S, 'businessNo'), signature: tIn(S, 'rcSignature'), thanks: tIn(S, 'rcThanks') },
+        };
+      }, `etude-${p.number}.bin`)
     ),
     sheet(false),
     sheet(true)
