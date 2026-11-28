@@ -597,20 +597,20 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
       .ts-langs { display: flex; gap: 4px; background: rgba(255, 255, 255, 0.1); border-radius: 999px; padding: 3px; }
       .ts-langs button {
         border: 0; background: none; color: #fff; font: inherit; font-size: 0.85rem; font-weight: 700;
-        padding: 6px 12px; border-radius: 999px; cursor: pointer; min-inline-size: 44px; min-block-size: 36px;
+        padding: 6px 12px; border-radius: 999px; cursor: pointer; min-inline-size: 44px; min-block-size: 44px;
       }
       .ts-langs button[aria-pressed='true'] { background: #fff; color: var(--color-navy-900); }
       .ts .ts-title {
         color: #fff; font-family: 'Heebo', 'Montserrat', sans-serif; font-weight: 800; line-height: 1.15;
         font-size: clamp(1.6rem, 1.2rem + 2vw, 2.6rem); margin: 18px 0 14px;
       }
-      .ts-me { margin-inline-start: auto; margin-inline-end: 10px; padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); text-decoration: none; font-size: 1.05rem; line-height: 1; }
+      .ts-me { display: grid; place-items: center; min-inline-size: 44px; min-block-size: 44px; box-sizing: border-box; margin-inline-start: auto; margin-inline-end: 10px; padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); text-decoration: none; font-size: 1.05rem; line-height: 1; }
       .ts-me:hover { background: rgba(255, 255, 255, 0.24); }
       .ts-trainers { display: flex; gap: 8px; overflow-x: auto; padding-block-end: 14px; scrollbar-width: none; }
       .ts-trainers::-webkit-scrollbar { display: none; }
       .ts-trainers a {
         display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
-        padding: 8px 16px; border-radius: 999px; color: #fff; font-weight: 600; font-size: 0.95rem;
+        padding: 8px 16px; min-block-size: 44px; box-sizing: border-box; border-radius: 999px; color: #fff; font-weight: 600; font-size: 0.95rem;
         background: rgba(255, 255, 255, 0.1); text-decoration: none; border: 1px solid transparent;
       }
       .ts-trainers a:hover { background: rgba(255, 255, 255, 0.18); }
@@ -663,7 +663,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
       .ts-cal__hint { font-size: 0.85rem; color: var(--color-ink-soft); }
 
       .ts-dname { text-transform: capitalize; font-size: 0.95rem; }
-      .ts-ddate { font-size: 0.75rem; opacity: 0.75; }
+      .ts-ddate { font-size: 0.8rem; opacity: 0.75; }
 
       .ts-dlg {
         inline-size: min(420px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px;
@@ -695,7 +695,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
       .ts-changes li { padding: 8px 10px; border-radius: 10px; background: var(--color-blue-100); font-weight: 600; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
       .ts-empty { margin-block-start: 16px; text-align: center; color: var(--color-ink-soft); }
       .ts-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-block: 8px 28px; font-size: 0.85rem; color: var(--color-ink-soft); }
-      .ts-foot a { color: var(--color-blue-600); }
+      .ts-foot a { color: var(--color-blue-600); display: inline-block; padding-block: 12px; }
     </style>
   </body>
 </html>

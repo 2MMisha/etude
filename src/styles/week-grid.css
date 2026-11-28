@@ -74,3 +74,9 @@
   --c: #ffb547; background: repeating-linear-gradient(135deg, #fff4e0 0 8px, #fffaf1 8px 16px);
 }
 .wg-ev.is-done { opacity: 0.45; }
+
+/* Phones: the grid's text a little larger (fitCards() still shrinks a card's text when it does not fit). */
+@media (max-width: 639px) {
+  .wg { font-size: 0.875rem; }
+  .wg-lanes-head span, .wg-axis span { font-size: 0.75rem; }
+}
