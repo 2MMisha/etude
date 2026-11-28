@@ -30,6 +30,33 @@ const ROUTES: Record<string, (arg?: string, sub?: string, extra?: string) => Pro
   accounts: accountsView,
 };
 const TABS: Key[] = ['dashboard', 'clients', 'month', 'lessons', 'debts', 'trainersTab', 'reports', 'settings', 'accounts', 'log'];
+// On a phone the tabs are a bar at the bottom: these four, and "More" for the rest (crm.css).
+const MAIN: Key[] = ['dashboard', 'clients', 'lessons', 'debts'];
+// Line icons (24×24, drawn with the text colour), in the style of the Lucide set.
+const CAL = 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM16 2v4M8 2v4M3 10h18';
+const ICON: Record<string, string> = {
+  dashboard: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
+  clients: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
+  month: CAL,
+  lessons: `${CAL}M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01`,
+  debts: 'M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4',
+  trainersTab: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  reports: 'M3 3v18h18M18 17V9M13 17V5M8 17v-3',
+  settings: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
+  accounts: 'M15.5 7.5 19 4M21 2l-2 2 3 3-3.5 3.5-3-3M11.4 11.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8z',
+  log: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  more: 'M4 6h16M4 12h16M4 18h16',
+};
+function icon(name: string) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('ico');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', ICON[name] ?? '');
+  svg.append(path);
+  return svg;
+}
 
 const view = document.getElementById('view')!;
 const tabs = document.getElementById('nav')!;
@@ -52,7 +79,18 @@ function drawChrome(current: string) {
     } }))
   );
   tabs.hidden = !staff || recovering;
-  tabs.replaceChildren(...TABS.map((k) => h('a', { href: `#/${k}`, textContent: t(k), ariaCurrent: k === current || (k === 'clients' && (current === 'client' || current === 'receipt')) ? 'page' : null })));
+  const here = (k: Key) => k === current || (k === 'clients' && (current === 'client' || current === 'receipt'));
+  const link = (k: Key) => h('a', { href: `#/${k}`, className: MAIN.includes(k) ? 'main' : 'extra', ariaCurrent: here(k) ? 'page' : null, onclick: () => tabs.classList.remove('open') },
+    icon(k), h('span', { textContent: t(k) }));
+  const more = h('button', { type: 'button', className: `more${TABS.some((k) => !MAIN.includes(k) && here(k)) ? ' here' : ''}`, ariaExpanded: 'false', onclick: () => {
+    more.ariaExpanded = String(tabs.classList.toggle('open'));
+  } }, icon('more'), h('span', { textContent: t('more') }));
+  // The "More" sheet also holds the languages and Sign out, which leave the top bar on a phone.
+  const extras = h('div', { className: 'sheet-tools' },
+    ...LANGS.map((l) => h('button', { type: 'button', textContent: l.toUpperCase(), ariaPressed: String(l === getLang()), onclick: () => { tabs.classList.remove('open'); setLang(l); if (me) db!.from('profiles').update({ lang: l }).eq('id', me.id).then(() => {}); render(); } })),
+    h('button', { type: 'button', textContent: t('signOut'), onclick: () => db?.auth.signOut() }));
+  tabs.classList.remove('open');
+  tabs.replaceChildren(...TABS.map(link), more, extras);
   return staff;
 }
 
@@ -215,6 +253,8 @@ if (import.meta.env.DEV) Object.assign(window, { crmDb: db });
 
 setLang(getLang());
 signOutBtn.onclick = () => db?.auth.signOut();
+// A tap outside the phone's "More" sheet closes it.
+document.addEventListener('click', (e) => { if (!tabs.contains(e.target as Node)) tabs.classList.remove('open'); });
 addEventListener('hashchange', render);
 if (db) {
   db.auth.onAuthStateChange((event, session) => {

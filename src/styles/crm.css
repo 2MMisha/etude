@@ -302,3 +302,75 @@ body.embed .crm { max-width: none; }
 .picker-list { position: absolute; z-index: 15; inset-block-start: 100%; inset-inline: 0; margin: 2px 0 0; padding: 0.25rem 0; list-style: none; max-block-size: 16rem; overflow-y: auto; background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-sm); box-shadow: 0 10px 28px rgba(23, 34, 74, 0.18); }
 .picker-list li { padding: 0.45rem 0.7rem; cursor: pointer; }
 .picker-list li[aria-selected='true'], .picker-list li:hover { background: var(--color-blue-100); }
+
+/* ── The phone (owner, 2026-11-28): an app, not a shrunk computer page ──────────
+   Tabs: a bar at the bottom (Dashboard, Clients, Schedule, Debts, More); "More" opens a
+   sheet with the other tabs, the languages and Sign out. Tables: every row a card,
+   each cell with its column's name (labelCells() in src/crm/ui.ts). Fields: two per
+   line at most, nothing wider than the screen, buttons big enough for a thumb. */
+.ico { display: none; }
+#nav .more, #nav .sheet-tools { display: none; }
+@media (max-width: 700px) {
+  .crm { padding-block-end: calc(5.2rem + env(safe-area-inset-bottom)); }
+  .crm-top { flex-wrap: nowrap; }
+  .crm-top .langs, .crm-top #signOut { display: none; }
+  #nav:not([hidden]) {
+    position: fixed; z-index: 30; inset-inline: 0; inset-block-end: 0; margin: 0;
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; overflow: visible;
+    padding-block-end: env(safe-area-inset-bottom);
+    background: var(--color-surface); border-block-start: 1px solid var(--color-line); border-block-end: 0;
+    box-shadow: 0 -6px 20px rgba(23, 34, 74, 0.08);
+  }
+  #nav a.main, #nav .more {
+    display: grid; justify-items: center; gap: 0.1rem; padding: 0.45rem 0.1rem 0.4rem; min-block-size: 3.4rem; box-sizing: border-box;
+    border: 0; border-radius: 0; background: none; font-size: 0.7rem; font-weight: 600; color: var(--color-ink-soft); text-align: center;
+  }
+  #nav a.main span:last-child, #nav .more span:last-child { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #nav .ico { display: block; inline-size: 1.45rem; block-size: 1.45rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #nav a.main[aria-current='page'], #nav .more.here { color: var(--color-navy-900); box-shadow: inset 0 3px 0 var(--color-blue-600); }
+  #nav a.extra { display: none; }
+  /* The "More" sheet, above the bar. */
+  #nav.open a.extra, #nav.open .sheet-tools { display: flex; }
+  #nav.open { box-shadow: 0 0 0 100vmax rgba(23, 34, 74, 0.35); }
+  #nav a.extra, #nav .sheet-tools { order: -1; grid-column: 1 / -1; }
+  #nav a.extra {
+    align-items: center; gap: 0.8rem; padding: 0.85rem 1.2rem; border: 0; border-block-end: 1px solid var(--color-line);
+    background: var(--color-surface); font-size: 1rem; color: var(--color-ink);
+  }
+  #nav a.extra .ico { color: var(--color-blue-600); }
+  #nav a.extra[aria-current='page'] { background: var(--color-blue-100); }
+  #nav .sheet-tools { flex-wrap: wrap; gap: 0.4rem; padding: 0.8rem 1.2rem; background: var(--color-ground); border-block-end: 1px solid var(--color-line); border-start-start-radius: var(--radius-md); border-start-end-radius: var(--radius-md); }
+  #nav .sheet-tools button:last-child { margin-inline-start: auto; }
+  #nav .more { cursor: pointer; }
+
+  /* Fields: at most two per line; a field that needs room takes the line. */
+  .crm .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .crm .field.wide, .crm .field.full { grid-column: 1 / -1; }
+  .crm .discount input { min-width: 0; }
+  .crm button, .crm a.btn, .crm select, .crm input:not([type='checkbox']):not([type='radio']) { min-block-size: 2.75rem; }
+  .crm button.x, .crm .langs button { min-block-size: 0; }
+  .crm h1 { font-size: 1.2rem; }
+
+  /* Filters fold under one line. */
+  .filters > summary { cursor: pointer; font-weight: 600; padding: 0.4rem 0; color: var(--color-navy-900); }
+  .filters[open] > summary { margin-block-end: 0.6rem; }
+
+  /* Tables: each row a card, each cell "column: value". */
+  .scroll:has(> table.cards) { overflow: visible; }
+  table.cards, table.cards tbody { display: block; inline-size: 100%; }
+  table.cards thead { display: none; }
+  table.cards tr { display: grid; gap: 0.15rem; padding: 0.65rem 0.75rem; margin-block-end: 0.5rem; border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface); }
+  table.cards :is(td, th) { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; padding: 0.15rem 0; border: 0; text-align: start; min-inline-size: 0; }
+  table.cards :is(td, th)::before { content: attr(data-label); flex: none; max-inline-size: 45%; font-size: 0.78rem; font-weight: 600; color: var(--color-ink-soft); }
+  table.cards :is(td, th):empty, table.cards :is(td, th):not([data-label])::before { display: none; }
+  /* The first cell is the row's title. */
+  table.cards :is(td, th):first-child { font-weight: 700; font-size: 1.02rem; }
+  table.cards :is(td, th):first-child::before { display: none; }
+  table.cards :is(td, th) > :only-child:is(input, select) { max-inline-size: 60%; }
+  table.cards tfoot { display: block; }
+  table.cards tfoot tr { display: flex; flex-wrap: wrap; justify-content: space-between; background: var(--color-ground); font-weight: 700; }
+  table.cards tfoot :is(td, th):empty { display: none; }
+  table.cards tfoot :is(td, th) { padding: 0.15rem 0; border: 0; }
+  table.cards tfoot td::before { display: none; }
+}
+@media print { #nav { display: none !important; } }

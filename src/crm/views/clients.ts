@@ -187,8 +187,10 @@ export async function clientsView() {
       h('h1', { textContent: t('clients') }),
       form,
       h('div', { className: 'row' }, search, tick(t('showArchived'), archived)),
+      // On a phone the filters fold away under one line; on a computer they stay open.
+      h('details', { className: 'filters', open: matchMedia('(min-width: 701px)').matches }, h('summary', { textContent: t('filters') }),
       h('div', { className: 'row' }, groupSel, tick(fsay('Должники', 'חייבים', 'Owe money'), owesBox), tick(fsay('Ждут подтверждения', 'ממתינים לאישור', 'Waiting to be let in'), waitingBox), tick(fsay('Нужно связаться', 'צריך ליצור קשר', 'To contact'), contactBox)),
-      h('div', { className: 'row' }, programSel, trainerSel, ageSel, kindSel, tick(fsay('Не хватает документов', 'חסרים מסמכים', 'Documents missing'), docsBox), tick(fsay('С приложением', 'עם האפליקציה', 'Have the app'), appBox)),
+      h('div', { className: 'row' }, programSel, trainerSel, ageSel, kindSel, tick(fsay('Не хватает документов', 'חסרים מסמכים', 'Documents missing'), docsBox), tick(fsay('С приложением', 'עם האפליקציה', 'Have the app'), appBox))),
       notifyMany(() => shown),
       h('div', { className: 'row' }, ...modeBtns, count),
       h('div', { className: 'scroll' }, h('table', {}, head, body))

@@ -170,6 +170,21 @@ function tableRows(table: HTMLTableElement): string[][] {
 }
 
 /** "Excel" and "Print" above every table with data on a screen (owner, 2026-11-14). */
+/** Each cell gets its column's heading (data-label), so on a phone a row shows as a card: "Phone: 050…" (crm.css). */
+export function labelCells(root: ParentNode) {
+  for (const table of root.querySelectorAll<HTMLTableElement>('table')) {
+    if (table.closest('.receipt, .no-cards')) continue;
+    const heads = [...(table.tHead?.rows[0]?.cells ?? [])].map((c) => c.textContent?.trim() ?? '');
+    if (!heads.length) continue;
+    table.classList.add('cards');
+    for (const body of table.tBodies) for (const row of body.rows) [...row.cells].forEach((c, i) => { if (heads[i] && !c.dataset.label) c.dataset.label = heads[i]; });
+  }
+}
+// Tables are drawn, redrawn and sorted all over the CRM: label them whenever they change.
+let labelling = 0;
+new MutationObserver(() => { cancelAnimationFrame(labelling); labelling = requestAnimationFrame(() => labelCells(document)); })
+  .observe(document.documentElement, { childList: true, subtree: true });
+
 export function addTableTools(root: HTMLElement) {
   for (const table of root.querySelectorAll<HTMLTableElement>('table')) {
     // Once per table (a view that redraws a table may call this again), and only for real lists.
