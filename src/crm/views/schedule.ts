@@ -90,7 +90,7 @@ export async function scheduleView(arg?: string) {
     // The grid draws a card as a rental when its "column" says so (t('rent') does, in all three languages).
     ...rentals.filter((r) => r.held_on === d).map((r): Entry => ({
       rental: r, key: `r:${r.id}`,
-      item: { start: hhmm(r.start_time), end: plus(r.start_time, r.minutes), title: r.who, column: t('rent'), hall: r.hall },
+      item: { start: hhmm(r.start_time), end: plus(r.start_time, r.minutes), title: `${r.full_hall ? '🔒 ' : ''}${r.who}`, column: t('rent'), hall: r.hall },
     })),
     ...events.filter((e) => e.held_on === d).map((e): Entry => ({
       event: e, key: `e:${e.id}`,
@@ -321,6 +321,7 @@ export async function scheduleView(arg?: string) {
         field(t('price'), text('price', 'number', { min: 0, step: 'any', className: 'num' })),
         field(t('comment'), text('note'), 'wide')
       ),
+      h('label', { className: 'row' }, h('input', { type: 'checkbox', checked: !!r.full_hall, onchange: (ev: Event) => save({ full_hall: (ev.target as HTMLInputElement).checked }) }), t('fullRental'), h('small', { className: 'muted', textContent: ` — ${t('fullRentalHint')}` })),
       r.price != null && (paid >= Number(r.price)
         ? h('p', { className: 'muted' }, `✓ ${t('paid')}: `, ltr(money(paid)))
         : h('div', { className: 'row' }, h('span', {}, `${t('owed')}: `, ltr(money(Number(r.price) - paid))),
@@ -429,17 +430,19 @@ export async function scheduleView(arg?: string) {
   const rWho = h('input', { type: 'text', required: true });
   const rPrice = h('input', { type: 'number', min: 0, step: 'any', className: 'num' });
   const rNote = h('input', { type: 'text' });
+  const rFull = h('input', { type: 'checkbox' });
   const rentalForm = h('form', { className: 'stack' },
     h('h2', { textContent: t('addRental') }),
     h('div', { className: 'grid' },
       field(t('date'), rDate), field(t('time'), rTime), field(t('minutes'), rMinutes), field(t('hall'), rHall),
       field(t('who'), rWho), field(t('price'), rPrice), field(t('comment'), rNote, 'wide')
     ),
+    h('label', { className: 'row' }, rFull, t('fullRental'), h('small', { className: 'muted', textContent: ` — ${t('fullRentalHint')}` })),
     h('div', {}, h('button', { className: 'primary', type: 'submit', textContent: t('addRental') }))
   );
   rentalForm.onsubmit = async (ev) => {
     ev.preventDefault();
-    const saved = await ok(db!.from('rentals').insert({ held_on: rDate.value, start_time: rTime.value, minutes: Number(rMinutes.value), hall: rHall.value, who: rWho.value.trim(), price: rPrice.value === '' ? null : Number(rPrice.value), note: rNote.value.trim() }));
+    const saved = await ok(db!.from('rentals').insert({ held_on: rDate.value, start_time: rTime.value, minutes: Number(rMinutes.value), hall: rHall.value, who: rWho.value.trim(), price: rPrice.value === '' ? null : Number(rPrice.value), note: rNote.value.trim(), full_hall: rFull.checked }));
     if (saved) goTo(rDate.value);
   };
 

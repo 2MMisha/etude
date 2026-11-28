@@ -1,6 +1,6 @@
 // Shared by the CRM's Schedule tab and the trainer's page:
 //   hallNotice() — what else is in a hall at a given time (hall_check in the
-//     database). A group class or a master class blocks a lesson there (the
+//     database). A group class, a master class or a full rental blocks a lesson there (the
 //     database refuses it too); another private lesson or a rental only warns.
 //   quickAdd() — one line, "18:30 Dana 45": finds the student by a first name
 //     or surname in Hebrew or English, asks "alone or with the partner" when
@@ -9,7 +9,7 @@
 import { getLang, t, LOCALE, type Key } from './i18n';
 import { db, h, get, flash, studentLabel, type Row } from './ui';
 
-const KIND: Record<string, Key> = { group: 'groupClass', event: 'masterClass', lesson: 'privateLesson', rental: 'rent' };
+const KIND: Record<string, Key> = { group: 'groupClass', event: 'masterClass', lesson: 'privateLesson', rental: 'rent', rental_full: 'fullRental' };
 
 export function hallNotice() {
   const el = h('div', { className: 'stack' });
@@ -20,7 +20,7 @@ export function hallNotice() {
     if (!date || !time || !(minutes > 0) || !hall) return (el.replaceChildren(), false);
     const items = await get<Row[]>(db!.rpc('hall_check', { d: date, t: time, mins: minutes, h: hall, skip: skip ?? null }));
     if (n !== asked) return false; // a newer question is on its way
-    const blocked = items.some((x) => x.kind === 'group' || x.kind === 'event');
+    const blocked = items.some((x) => ['group', 'event', 'rental_full'].includes(x.kind));
     el.replaceChildren(...(items.length ? [h('p', { className: 'warn' },
       blocked ? t('hallBlocked') : t('hallAlso'),
       ...items.map((x) => h('small', {}, `${t(KIND[x.kind])}${x.title ? ` ${x.title}` : ''}${x.trainer ? ` · ${x.trainer}` : ''} · `, h('span', { dir: 'ltr' }, `${x.start}–${x.end}`))))] : []));

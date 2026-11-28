@@ -893,6 +893,17 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   const bigHall = (await one('admin', `select public.hall_check($1, '19:30', 30, 'Big Hall') x`, [thu])).x;
   assert.ok(bigHall.some((x) => x.kind === 'group'), 'the group class there is listed');
   await denied(rpc('anon', 'hall_check', [thu, '19:30', 30, 'Big Hall']), /permission denied/);
+  // A rental only warns; a full rental refuses the lesson (owner, 2026-11-28).
+  const rent = (await one('admin', `insert into public.rentals (held_on, start_time, minutes, hall, who) values ('2027-03-05', '10:00', 120, 'Small Hall', 'Party') returning id`)).id;
+  const inRent = (await rec({ held_on: '2027-03-05', start_time: '10:30', hall: 'Small Hall', guest_name: 'G' })).id;
+  await as('admin', `update public.rentals set full_hall = true where id = $1`, [rent]);
+  assert.ok((await one('admin', `select public.hall_check('2027-03-05', '11:00', 30, 'Small Hall') x`)).x.some((x) => x.kind === 'rental_full'));
+  await denied(rec({ held_on: '2027-03-05', start_time: '11:00', hall: 'Small Hall', guest_name: 'G' }), /fully rented/);
+  await denied(as('admin', `update public.lessons set start_time = '11:30' where id = $1`, [inRent]), /fully rented/);
+  await as('admin', 'delete from public.lessons where id = $1', [inRent]);
+  await rec({ held_on: '2027-03-05', start_time: '10:30', hall: 'Big Hall', guest_name: 'G' }); // another hall is fine
+  await rec({ held_on: '2027-03-06', start_time: '12:00', hall: 'Small Hall', guest_name: 'G' }); // another day is fine
+  await rec({ held_on: '2027-03-05', start_time: '12:00', hall: 'Small Hall', guest_name: 'G' }).catch((e) => assert.match(e.message, /trainer already/)); // right after it ends: the hall is free
   // Only a move into the class refuses: confirming a lesson does not.
   await as('admin', `select public.set_lesson_status($1, 'done')`, [ok1]);
   // The trainer sets a lesson straight away, theirs, at their rate.
