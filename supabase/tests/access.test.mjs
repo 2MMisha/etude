@@ -620,6 +620,46 @@ await denied(as('anon', 'select * from public.student_forms'), /permission denie
   await as('admin', `update public.students set kind = 'regular', forms_pdf = '' where id = $1`, [kid]);
   assert.equal((await fam('client')).students.find((x) => x.id === kid).needed.length, 6);
 }
+
+// A student's own login, invited by the account holder (owner, 2026-11-28).
+{
+  const mem = '00000000-0000-0000-0000-00000000f0a1';
+  await db.query("insert into auth.users (id, email) values ($1, 'member@test')", [mem]);
+  const asMem = async (sql, params = []) => {
+    await db.exec(`set role authenticated; select set_config('request.jwt.claims', '${JSON.stringify({ sub: mem })}', false);`);
+    try { return await db.query(sql, params); } finally { await db.exec(`reset role; select set_config('request.jwt.claims', '', false);`); }
+  };
+  const inv = (await one('client', 'select public.family_invite($1) t', [kid])).t;
+  assert.ok(inv, 'an invitation');
+  assert.equal((await one('client', 'select public.family_invite($1) t', [kid])).t, inv, 'the same link until it is used');
+  await denied(as('client', 'select public.family_invite($1)', [grown]), /own record/);
+  await denied(as('nobody', 'select public.family_invite($1)', [kid]), /not a student of your family/);
+  await denied(as('anon', 'select public.family_invite($1)', [kid]), /permission denied/);
+  await denied(as('client', 'select public.accept_invite($1)', [inv]), /family account/);
+  assert.equal((await asMem('select public.member_me() m')).rows[0].m, null, 'nobody yet');
+  const me = (await asMem('select public.accept_invite($1) m', [inv])).rows[0].m;
+  assert.equal(me.id, kid);
+  assert.ok(!('balance' in me), 'no money');
+  await denied(asMem('select public.accept_invite($1)', [inv]), /already belongs|not valid/);
+  assert.equal((await asMem('select public.family_me() m')).rows[0].m, null, 'not the family account');
+  assert.equal((await asMem('select public.family_money() m')).rows[0].m, null, 'no payments');
+  assert.notEqual((await asMem('select public.family_studio() a')).rows[0].a, null, 'the app opens (prices)');
+  assert.equal((await asMem('select count(*)::int n from public.students')).rows[0].n, 0, 'reads no table');
+  const famSched = (await one('client', `select public.family_schedule('2026-11-01', '2026-12-31') x`)).x;
+  const memSched = (await asMem(`select public.family_schedule('2026-11-01', '2026-12-31') x`)).rows[0].x;
+  const mineOf = (rows) => rows.filter((r) => r.mine).length;
+  assert.ok(mineOf(memSched) <= mineOf(famSched), "the student's own part of the family's schedule");
+  assert.ok(!memSched.some((r) => r.kind === 'lesson' && /הורה/.test(r.title ?? '')), "not another family member's lessons");
+  assert.equal((await one('client', 'select public.family_me() m')).m.students.find((x) => x.id === kid).member, true, 'the holder sees the access');
+  // Lesson notifications reach the student's login too.
+  await db.query(`select public.push_families($1, $2)`, [[kid], JSON.stringify({ he: ['t', 'b'], ru: ['t', 'b'], en: ['t', 'b'] })]);
+  assert.ok((await db.query('select user_ids from public.push_log order by id desc limit 1')).rows[0].user_ids.includes(mem), 'pushed to the student');
+  await denied(as('nobody', 'select public.family_revoke($1)', [kid]), /not a student of your family/);
+  await as('client', 'select public.family_revoke($1)', [kid]);
+  assert.equal((await asMem('select public.member_me() m')).rows[0].m, null, 'switched off');
+  assert.equal((await asMem('select public.family_studio() a')).rows[0].a, null);
+}
+
 await denied(rpc('anon', 'family_me'), /permission denied/);
 // Refusing an online family removes it and switches its login off.
 const refused = (await one('admin', `select id from public.clients where user_id = $1`, [U.nobody])).id;

@@ -1095,9 +1095,11 @@ const data = {
         try {
           const signed = (await crm.auth.getSession()).data.session;
           const fam = signed ? (await crm.rpc('family_me')).data : null;
-          ownOnly = !!fam?.approved;
+          // A student's own login (invited by the family): their own schedule, no payments.
+          const member = signed && !fam ? (await crm.rpc('member_me')).data : null;
+          ownOnly = !!fam?.approved || !!member;
           familyUser = ownOnly ? signed!.user.id : null;
-          owes = ownOnly ? Number((await crm.rpc('family_money')).data?.balance ?? 0) : 0;
+          owes = fam?.approved ? Number((await crm.rpc('family_money')).data?.balance ?? 0) : 0;
           if (ownOnly && store.get('etude-student') !== CODE) { store.set('etude-student', CODE); unlock(); }
           linkPush();
           if (!ownOnly) {

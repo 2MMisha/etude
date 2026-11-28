@@ -322,6 +322,7 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
     };
 
     return h('section', { className: `card${s.archived ? ' off' : ''}`, id: `student-${s.id}` },
+      s.user_id && h('p', { className: 'muted', textContent: `📱 ${pick({ ru: 'Свой вход в приложение (дала семья)', he: 'כניסה משלו/ה לאפליקציה (מהמשפחה)', en: 'Own login to the app (given by the family)' }, getLang())}` }),
       h('div', { className: 'grid' },
         field(t('name'), nameInput('students', s)),
         field(`${t('name')} (EN)`, input(s.full_name_en, (v) => upd({ full_name_en: v }), { dir: 'ltr' })),

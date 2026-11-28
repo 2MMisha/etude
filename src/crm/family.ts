@@ -58,6 +58,20 @@ const T = {
   link: l('Ссылка для этого ученика', 'קישור לתלמיד/ה הזה/זו', "This student's link"),
   copy: l('Скопировать ссылку', 'העתקת הקישור', 'Copy the link'),
   copied: l('Ссылка скопирована.', 'הקישור הועתק.', 'Link copied.'),
+  access: l('Доступ к приложению', 'גישה לאפליקציה', 'Access to the app'),
+  accessGive: l('📱 Дать доступ к приложению', '📱 מתן גישה לאפליקציה', '📱 Give access to the app'),
+  accessHint: l('У ученика будет свой вход: своё расписание и уведомления о своих уроках. Оплаты он не видит.', 'לתלמיד/ה תהיה כניסה משלו/ה: מערכת השעות וההתראות על השיעורים שלו/ה. תשלומים לא יוצגו.', 'The student gets their own login: their own schedule and lesson notifications. They do not see payments.'),
+  accessSent: l('Отправьте эту ссылку ученику. Он откроет её и создаст свой вход.', 'שלחו את הקישור לתלמיד/ה. הוא/היא יפתח/תפתח אותו וייצור/תיצור כניסה משלו/ה.', 'Send this link to the student. They open it and create their own login.'),
+  accessHas: l('✓ У ученика есть свой вход в приложение', '✓ לתלמיד/ה יש כניסה משלו/ה לאפליקציה', '✓ The student has their own login to the app'),
+  accessOff: l('Отключить доступ', 'ביטול הגישה', 'Switch off access'),
+  accessCancel: l('Отменить приглашение', 'ביטול ההזמנה', 'Cancel the invitation'),
+  inviteWa: l('{name}, вот твой вход в приложение студии ETUDE: {url}', '{name}, זו הכניסה שלך לאפליקציה של סטודיו ETUDE: {url}', '{name}, here is your login to the ETUDE studio app: {url}'),
+  joinTitle: l('Вход в приложение ETUDE', 'כניסה לאפליקציה של ETUDE', 'Sign in to the ETUDE app'),
+  joinIntro: l('Вас пригласили в приложение студии. Создайте свой вход (email и пароль) или войдите, если он уже есть.', 'הוזמנתם לאפליקציה של הסטודיו. צרו כניסה משלכם (מייל וסיסמה) או היכנסו אם כבר יש לכם.', 'You have been invited to the studio app. Create your login (email and password), or sign in if you have one.'),
+  joinDone: l('Готово! Ваш вход привязан.', 'מוכן! הכניסה שלך מקושרת.', 'Done! Your login is linked.'),
+  memberFamily: l('Семья', 'משפחה', 'Family'),
+  memberApp: l('Открыть расписание', 'פתיחת מערכת השעות', 'Open the schedule'),
+  memberPdf: l('Анкеты этого ученика семья сдаёт одним PDF.', 'את הטפסים של תלמיד/ה זה המשפחה מגישה כקובץ PDF אחד.', "The family hands in this student's forms as one PDF."),
   sendWa: l('Отправить в WhatsApp', 'שליחה בוואטסאפ', 'Send on WhatsApp'),
   waText: l('Регистрация в студии ETUDE для {name}: {url}', 'רישום לסטודיו ETUDE עבור {name}: {url}', 'ETUDE studio registration for {name}: {url}'),
   adultSelf: l('{name} — совершеннолетний ученик и сам заполняет и подтверждает свои документы. Отправьте ему/ей эту ссылку.', '{name} בגיר/ה וממלא/ת ומאשר/ת את המסמכים בעצמו/ה. שלחו לו/ה את הקישור הזה.', '{name} is an adult and fills in and confirms their own documents. Send them this link.'),
@@ -129,6 +143,7 @@ const view = document.getElementById('view')!;
 view.replaceChildren(skeleton('page')); // until the sign-in and the data are known
 const signOutBtn = document.getElementById('signOut') as HTMLButtonElement;
 let signedIn: string | null | undefined;
+let joinToken = (() => { try { return localStorage.getItem('etude-join') ?? ''; } catch { return ''; } })();
 let recovering = false;
 let mode: 'create' | 'signin' = 'create';
 let editing = ''; // 'holder', a student's id, or ''
@@ -353,6 +368,40 @@ function hobbyBox(s: Answers) {
     h('label', { className: s.pdf ? 'btn' : 'btn primary big' }, s.pdf ? t('hobbyAgain') : t('hobbyUpload'), input));
 }
 
+const joinLink = (tok: string) => `${location.origin}/student/family/#/join/${tok}`;
+/** The holder gives a student of the family their own login to the app (or switches it off). */
+function accessBox(s: Answers) {
+  if (s.is_holder) return null;
+  const act = async (fn: string) => { await call(fn, { sid: s.id }); render(); };
+  if (s.member) return h('div', { className: 'stack' }, h('h3', { textContent: t('access') }), note(t('accessHas'), 'ok'),
+    h('div', {}, h('button', { type: 'button', textContent: t('accessOff'), onclick: () => confirm(`${t('accessOff')}?`) && act('family_revoke') })));
+  if (s.invite) {
+    const url = joinLink(s.invite);
+    return h('div', { className: 'stack' }, h('h3', { textContent: t('access') }), note(t('accessSent')),
+      h('div', { className: 'row' },
+        h('input', { type: 'text', value: url, readOnly: true, dir: 'ltr', ariaLabel: t('access'), onfocus: (e: Event) => (e.target as HTMLInputElement).select() }),
+        h('button', { type: 'button', textContent: t('copy'), onclick: async () => { await navigator.clipboard?.writeText(url); flash(t('copied')); } }),
+        h('a', { className: 'btn', target: '_blank', rel: 'noopener', href: `https://wa.me/?text=${encodeURIComponent(fill(t('inviteWa'), { name: nameIn(s), url }))}`, textContent: t('sendWa') })),
+      h('div', {}, h('button', { type: 'button', className: 'link', textContent: t('accessCancel'), onclick: () => act('family_revoke') })));
+  }
+  return h('div', { className: 'stack' }, h('h3', { textContent: t('access') }), note(t('accessHint')),
+    h('div', {}, h('button', { type: 'button', textContent: t('accessGive'), onclick: () => act('family_invite') })));
+}
+
+/** A student's own login: their card, their forms, the way to the app. No money, nothing of the family to change. */
+function memberView(m: Answers) {
+  return h('div', { className: 'stack' },
+    card(
+      h('h1', {}, nameIn(m), h('small', { textContent: ` ${otherName(m)}` })),
+      note(`${t('memberFamily')}: ${nameIn({ full_name: m.family, full_name_en: m.family_en })}`),
+      h('a', { className: 'btn primary big', href: '/student/', textContent: t('memberApp') })),
+    m.kind === 'hobby'
+      ? card(note(m.pdf ? `✓ ${t('hobbyDone')}` : t('memberPdf')))
+      : card(
+          nextFormOf(m) && h('a', { className: 'btn primary big', href: `#/s/${m.token}/${nextFormOf(m)!.code}`, textContent: fill(t('continueDocs'), { form: formName(nextFormOf(m)!) }) }),
+          formList(m, m.token)));
+}
+
 function shareRow(token: string, name: string) {
   const url = linkFor(token);
   return h('div', { className: 'row' },
@@ -365,6 +414,10 @@ function shareRow(token: string, name: string) {
 async function homeView() {
   const me = await call<Answers | null>('family_me');
   const email = (await db!.auth.getUser()).data.user?.email ?? '';
+  if (!me) {
+    const mine = await call<Answers | null>('member_me');
+    if (mine) return memberView(mine);
+  }
   if (!me || editing === 'holder') return holderForm(me?.holder ?? null, email);
   const { holder, students } = me as { holder: Answers; students: Answers[] };
   // A new family waits until the studio lets it in.
@@ -402,7 +455,8 @@ async function homeView() {
       s.kind !== 'hobby' && h('a', { className: 'btn', href: '#/blank', textContent: t('blank') }),
       Object.keys(s.forms ?? {}).length > 0 && h('a', { className: 'btn', href: `#/s/${s.token}/pdf`, textContent: t('pdf') }),
       s.kind !== 'hobby' && h('h3', { textContent: t('link') }),
-      s.kind !== 'hobby' && shareRow(s.token, s.full_name)
+      s.kind !== 'hobby' && shareRow(s.token, s.full_name),
+      accessBox(s)
     )),
     h('p', {}, h('button', { type: 'button', className: 'primary big', textContent: `+ ${t('addStudent')}`, onclick: () => { editing = 'new'; render(); } })),
     await moneyCard()
@@ -718,12 +772,25 @@ async function render() {
     if (route === 's' && token) return view.replaceChildren(await studentView(token, code));
     if (route === 'blank') return view.replaceChildren(await blankView());
     if (route === 'receipt' && token && signedIn) return view.replaceChildren(await receiptPage(token));
+    // An invitation: kept until the login exists, then taken once.
+    if (route === 'join' && token) {
+      try { localStorage.setItem('etude-join', token); } catch { /* private mode: taken now or not at all */ }
+      joinToken = token;
+      history.replaceState(null, '', '#/');
+    }
+    if (signedIn && joinToken) {
+      const tok = joinToken;
+      joinToken = '';
+      try { localStorage.removeItem('etude-join'); } catch { /* nothing kept */ }
+      const { error } = await db!.rpc('accept_invite', { tok });
+      flash(error ? error.message : t('joinDone'), !!error);
+    }
     if (route === 'new') {
       editing = 'new';
       history.replaceState(null, '', '#/'); // so Save and Cancel come back to the account
     }
     if (recovering) return view.replaceChildren(newPasswordView(() => { recovering = false; render(); }));
-    if (!signedIn) return view.replaceChildren(await createView());
+    if (!signedIn) return view.replaceChildren(joinToken ? h('div', { className: 'stack' }, card(h('h1', { textContent: t('joinTitle') }), note(t('joinIntro'))), await createView()) : await createView());
     view.replaceChildren(await homeView());
   } catch (e) {
     view.replaceChildren(card(note(e instanceof Error ? e.message : t('error'), 'warn')));
