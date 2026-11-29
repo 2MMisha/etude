@@ -1034,6 +1034,11 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   // A charge changed by hand counts as changed.
   await as('admin', `update public.charges set amount = 30, manual = true, comment = 'x' where lesson_id = $1 and student_id = $2`, [lid, a.id]);
   assert.equal(await earn(), 20);
+  // The "trainer gets the full amount" tick: the full rate whatever is charged.
+  await as('admin', 'update public.lessons set trainer_full = true where id = $1', [lid]);
+  assert.equal(await earn(), 100, 'full pay with the tick');
+  await as('admin', 'update public.lessons set trainer_full = false where id = $1', [lid]);
+  assert.equal(await earn(), 20);
   // No discount: the full rate.
   await as('admin', 'update public.lesson_students set discount_pct = 0 where lesson_id = $1', [lid]);
   await as('admin', `update public.charges set amount = list_amount where lesson_id = $1`, [lid]);

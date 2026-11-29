@@ -4,7 +4,7 @@
 // hall rentals — by day, time and hall. Click anything on the grid to change
 // it; the forms under the grid add a private lesson or a rental.
 import { getLang, t, LOCALE, type Key } from '../i18n';
-import { db, h, get, ok, nav, select, field, sureButton, flash, money, ltr, today, studentPicker, type Row, nameIn, discountField } from '../ui';
+import { db, h, get, ok, nav, select, field, sureButton, flash, money, ltr, today, studentPicker, type Row, nameIn, discountField, checkbox } from '../ui';
 import { weekGrid, fitCards } from '../../lib/weekGrid';
 import type { TimetableItem } from '../../lib/timetable';
 import { SITE } from '../../lib/site';
@@ -266,7 +266,9 @@ export async function scheduleView(arg?: string) {
               (p, i) => done(ok(db!.from('lesson_students').update({ discount_pct: p, discount_ils: i }).eq('id', x.id))),
               { ariaLabel: `${t('discount')}: ${nameIn(x.students)}`, onInput: show }),
             pays);
-        })),
+        }),
+        // Free lessons (the directors' sons): the trainer is still paid the full rate.
+        h('label', { className: 'tick' }, checkbox(!!l.trainer_full, (v) => move({ trainer_full: v })), t('trainerFull'))),
       l.guest_name && (CHARGED as readonly string[]).includes(l.status) && (guestOwes > 0
         ? h('div', { className: 'row' }, h('span', {}, `${t('guestPays')} (${l.guest_name}): `, ltr(money(guestOwes))),
             guestPay(l.guest_name, `${t('privateLesson')}, ${l.trainers.full_name} ${l.minutes}′, ${dayText(l.held_on)}`, guestOwes, { lesson_id: l.id }))
