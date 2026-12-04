@@ -152,7 +152,7 @@ const en = {
   voidReason: "Reason for voiding", voided: "Voided", refund: "Refund", refundReason: "Reason for the refund",
   noPayments: "No payments yet.", rcTitle: "Payment confirmation", rcRefund: "Refund confirmation", rcFrom: "Received from",
   rcTo: "Returned to", rcFor: "For", businessNo: "Business no.", print: "Print / save as PDF",
-  sendWhatsApp: "Send by WhatsApp", debtsTitle: "Who owes", noDebts: "Nobody owes anything.", remind: "Remind on WhatsApp",
+  sendWhatsApp: "Send by WhatsApp", debtsTitle: "Who owes", guestDebts: "Not clients: still to pay", what: "What", noDebts: "Nobody owes anything.", remind: "Remind on WhatsApp",
   remindText: "Hello {name}! A reminder from ETUDE Dance School: the balance to pay is {amount}. Thank you!", received: "Received", charged: "To pay for the month", stillOwed: "Still owed for the month",
   exportExcel: "Export to Excel", business: "School details on confirmations", bizNumber: "Business number",
 };
@@ -300,7 +300,7 @@ const ru: Record<Key, string> = {
   voidReason: "Причина аннулирования", voided: "Аннулировано", refund: "Возврат", refundReason: "Причина возврата",
   noPayments: "Оплат пока нет.", rcTitle: "Подтверждение оплаты", rcRefund: "Подтверждение возврата", rcFrom: "Получено от",
   rcTo: "Возвращено", rcFor: "За что", businessNo: "Номер бизнеса", print: "Печать / сохранить PDF",
-  sendWhatsApp: "Отправить в WhatsApp", debtsTitle: "Кто должен", noDebts: "Никто ничего не должен.", remind: "Напомнить в WhatsApp",
+  sendWhatsApp: "Отправить в WhatsApp", debtsTitle: "Кто должен", guestDebts: "Не клиенты: ещё не оплатили", what: "Что", noDebts: "Никто ничего не должен.", remind: "Напомнить в WhatsApp",
   remindText: "Здравствуйте, {name}! Напоминание от школы танцев ETUDE: к оплате {amount}. Спасибо!", received: "Получено", charged: "К оплате за месяц", stillOwed: "Не оплачено за месяц",
   exportExcel: "Выгрузить в Excel", business: "Данные школы на подтверждениях", bizNumber: "Номер бизнеса",
 };
@@ -447,7 +447,7 @@ const he: Record<Key, string> = {
   voidReason: "סיבת הביטול", voided: "בוטל", refund: "החזר", refundReason: "סיבת ההחזר",
   noPayments: "עדיין אין תשלומים.", rcTitle: "אישור תשלום", rcRefund: "אישור החזר", rcFrom: "התקבל מאת",
   rcTo: "הוחזר ל", rcFor: "עבור", businessNo: "ע.מ", print: "הדפסה / שמירה כ-PDF",
-  sendWhatsApp: "שליחה בוואטסאפ", debtsTitle: "מי חייב", noDebts: "אף אחד לא חייב.", remind: "תזכורת בוואטסאפ",
+  sendWhatsApp: "שליחה בוואטסאפ", debtsTitle: "מי חייב", guestDebts: "לא לקוחות: עוד לא שילמו", what: "מה", noDebts: "אף אחד לא חייב.", remind: "תזכורת בוואטסאפ",
   remindText: "שלום {name}! תזכורת מסטודיו ETUDE: היתרה לתשלום היא {amount}. תודה!", received: "התקבל", charged: "לתשלום עבור החודש", stillOwed: "טרם שולם עבור החודש",
   exportExcel: "ייצוא לאקסל", business: "פרטי בית הספר על האישורים", bizNumber: "מספר עוסק",
 };

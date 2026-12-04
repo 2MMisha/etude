@@ -9,9 +9,9 @@ import { weekGrid, fitCards } from '../../lib/weekGrid';
 import type { TimetableItem } from '../../lib/timetable';
 import { SITE } from '../../lib/site';
 import { hallNotice, quickAdd } from '../quickLesson';
+import { guestPay } from './payments';
 
 const CHARGED = ['done', 'no_show', 'late_cancel'] as const;
-const METHODS = ['cash', 'transfer', 'bit', 'cheque', 'standing_order'] as const;
 /** What was open before the last change, so the panel comes back after the redraw. */
 let picked = '';
 /** The quick-add line's date, trainer and hall, kept across redraws. */
@@ -125,15 +125,6 @@ export async function scheduleView(arg?: string) {
 
   // ── Money from someone who is not a client: a method, an amount, and straight to the confirmation ──
   const paidFor = (key: 'entry_id' | 'rental_id' | 'lesson_id', id: string) => guestPaid.filter((p) => p[key] === id).reduce((s, p) => s + Number(p.amount), 0);
-  const guestPay = (payer: string, what: string, amount: number, ref: Row) => {
-    const method = select(METHODS.map((m): [string, string] => [m, t(m)]), 'cash', () => {});
-    const sum = h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: amount, ariaLabel: t('amount') });
-    return h('span', { className: 'row' }, method, sum, h('button', { type: 'button', className: 'primary', textContent: t('recordPayment'), onclick: async () => {
-      if (!(Number(sum.value) > 0)) return flash(t('needAmount'), true);
-      const id = await get<string>(db!.rpc('record_payment', { p: { payer_name: payer, what, amount: Number(sum.value), method: method.value, ...ref }, lines: [] }));
-      location.hash = `#/receipt/${id}`;
-    } }));
-  };
 
   // ── One-time entries, to a one-time group or to a regular class on a date ──
   // A client's student gets it on their account; a guest is a name and pays here.

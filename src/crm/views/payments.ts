@@ -413,12 +413,24 @@ async function receiptImage(d: ReceiptImage): Promise<Blob> {
   return new Promise((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error('could not draw the confirmation'))), 'image/png'));
 }
 
+/** Money from someone who is not a client: a method, an amount, and straight to the confirmation. */
+export const guestPay = (payer: string, what: string, amount: number, ref: Row) => {
+  const method = select(METHODS.map((m): [string, string] => [m, t(m)]), 'cash', () => {});
+  const sum = h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: amount, ariaLabel: t('amount') });
+  return h('span', { className: 'row' }, method, sum, h('button', { type: 'button', className: 'primary', textContent: t('recordPayment'), onclick: async () => {
+    if (!(Number(sum.value) > 0)) return flash(t('needAmount'), true);
+    const id = await get<string>(db!.rpc('record_payment', { p: { payer_name: payer, what, amount: Number(sum.value), method: method.value, ...ref }, lines: [] }));
+    location.hash = `#/receipt/${id}`;
+  } }));
+};
+
 // ── Debts: every family that owes, with a ready WhatsApp reminder ────────────
 export async function debtsView() {
   const [balances, clients] = await Promise.all([
     get<Row[]>(db!.from('client_balances').select('client_id, balance').gt('balance', 0)),
     get<Row[]>(db!.from('clients').select('id, full_name, full_name_en, phone, lang')),
   ]);
+  const guests = await guestDebts();
   const rows: Row[] = balances
     .map((b): Row => ({ ...clients.find((c) => c.id === b.client_id), owed: Number(b.balance) }))
     .filter((r) => r.id)
@@ -437,8 +449,40 @@ export async function debtsView() {
           ))),
           h('tfoot', {}, h('tr', {}, h('th', { colSpan: 2 }, t('total')), h('th', {}, ltr(money(sum(rows, 'owed')))), h('th')))
         ))
-      : h('p', { className: 'muted', textContent: t('noDebts') })
+      : h('p', { className: 'muted', textContent: t('noDebts') }),
+    guests.length > 0 && h('h2', { textContent: t('guestDebts') }),
+    guests.length > 0 && h('div', { className: 'scroll' }, h('table', {},
+      h('thead', {}, h('tr', {}, h('th', {}, t('name')), h('th', {}, t('phone')), h('th', {}, t('what')), h('th', {}, t('owes')), h('th'))),
+      h('tbody', {}, ...guests.map((g) => h('tr', {},
+        h('td', {}, g.payer),
+        h('td', {}, g.phone ? telLink(g.phone) : ''),
+        h('td', {}, h('a', { href: `#/lessons/${g.day}`, textContent: g.what })),
+        h('td', {}, ltr(money(g.owed))),
+        h('td', { className: 'actions' }, guestPay(g.payer, g.what, g.owed, g.ref))
+      ))),
+      h('tfoot', {}, h('tr', {}, h('th', { colSpan: 3 }, t('total')), h('th', {}, ltr(money(sum(guests, 'owed')))), h('th')))
+    ))
   );
+}
+
+/** What people who are not clients still owe for things already held: one-time entries, hall rentals, their share of a private lesson. */
+async function guestDebts(): Promise<Row[]> {
+  const now = today();
+  const [entries, rentals, lessons, paid] = await Promise.all([
+    get<Row[]>(db!.from('entries').select('id, held_on, guest_name, phone, amount, events(title), groups(name)').is('student_id', null).gt('amount', 0).lte('held_on', now)),
+    get<Row[]>(db!.from('rentals').select('id, held_on, start_time, hall, who, price').gt('price', 0).lte('held_on', now)),
+    get<Row[]>(db!.from('lessons').select('id, held_on, minutes, price, guest_name, trainers(full_name), lesson_students(id)').neq('guest_name', '').in('status', ['done', 'no_show', 'late_cancel']).gt('price', 0)),
+    get<Row[]>(db!.from('payments').select('amount, entry_id, rental_id, lesson_id').eq('voided', false).or('entry_id.not.is.null,rental_id.not.is.null,lesson_id.not.is.null')),
+  ]);
+  const paidFor = (key: string, id: string) => sum(paid.filter((p) => p[key] === id));
+  const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(LOCALE[getLang()], { timeZone: 'UTC', day: 'numeric', month: 'numeric', year: '2-digit' });
+  const out: Row[] = [
+    ...entries.map((e) => ({ payer: e.guest_name, phone: e.phone, day: e.held_on, what: `${t('oneTimeEntry')}: ${e.events?.title ?? e.groups?.name ?? ''}, ${day(e.held_on)}`, owed: Number(e.amount) - paidFor('entry_id', e.id), ref: { entry_id: e.id } })),
+    ...rentals.map((r) => ({ payer: r.who, phone: '', day: r.held_on, what: `${t('rentals')}${r.hall ? `, ${r.hall}` : ''}, ${day(r.held_on)} ${String(r.start_time).slice(0, 5)}`, owed: Number(r.price) - paidFor('rental_id', r.id), ref: { rental_id: r.id } })),
+    ...lessons.map((l) => ({ payer: l.guest_name, phone: '', day: l.held_on, what: `${t('privateLesson')}, ${l.trainers?.full_name ?? ''} ${l.minutes}′, ${day(l.held_on)}`,
+      owed: Math.round((Number(l.price) / (l.lesson_students.length + 1)) * 100) / 100 - paidFor('lesson_id', l.id), ref: { lesson_id: l.id } })),
+  ];
+  return out.filter((g) => g.owed > 0.004).map((g): Row => ({ ...g, owed: Math.round(g.owed * 100) / 100 })).sort((a, b) => a.day.localeCompare(b.day));
 }
 
 // ── Reports: one month of money, and the Excel file for the accountant ───────
