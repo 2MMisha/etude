@@ -20,10 +20,11 @@ export const methodText = (lang: Lang, p: Row) =>
 
 // ── The payments card on a client's page ─────────────────────────────────────
 export async function paymentsCard(client: Row, students: Row[], charges: Row[]) {
-  const [balances, payments, perCharge] = await Promise.all([
+  const [balances, payments, perCharge, bizRow] = await Promise.all([
     get<Row[]>(db!.from('client_balances').select('*').eq('client_id', client.id)),
     get<Row[]>(db!.from('payments').select('*, payment_lines(charge_id, amount)').eq('client_id', client.id).order('number', { ascending: false })),
     get<Row[]>(db!.from('charge_balances').select('charge_id, owed').in('student_id', students.map((s) => s.id))),
+    get<Row[]>(db!.from('settings').select('value').eq('id', 'business')),
   ]);
   const bal = balances[0] ?? { balance: 0, credit: 0 };
   const chargeText = (id: string) => {
@@ -154,6 +155,8 @@ export async function paymentsCard(client: Row, students: Row[], charges: Row[])
   const stEmpty = h('p', { className: 'muted', textContent: t('emptyList') });
   const stBox = h('div', { className: 'stack' }, stScroll, stEmpty);
   const scope = select([['owed', t('stOwed')], ['all', t('stAll')], ...months.map((m): [string, string] => [m, monthName(lang, `${m}-01`)])], 'owed', () => drawStatement(), { ariaLabel: t('statement') });
+  let tillLines: [string, string][] = [];
+  let tillTotal = 0;
   const drawStatement = () => {
     const v = scope.value;
     const inScope = (ym: string) => v === 'all' || v === ym;
@@ -164,6 +167,14 @@ export async function paymentsCard(client: Row, students: Row[], charges: Row[])
     stHead.textContent = `${t('statement')}: ${nameIn(client)} — ${scope.selectedOptions[0]?.textContent ?? ''}`;
     const cell = (x: unknown) => h('td', {}, x === '' ? '' : ltr(money(x)));
     const totals = rows.reduce((s, c) => [s[0] + Number(c.amount), s[1] + Number(c.amount) - owedOf(c.id), s[2] + owedOf(c.id)], [0, 0, 0]);
+    // The same rows for the 58 mm receipt: charges (what is still owed when that is the choice), then payments.
+    tillLines = [
+      ...rows.map((c): [string, string] => [
+        `${c.month ? monthName(lang, c.month) : c.day ? dateText(lang, c.day) : ''} · ${nameIn(students.find((s) => s.id === c.student_id))}: ${chargeLabel(lang, c)}`,
+        money(v === 'owed' ? owedOf(c.id) : c.amount)]),
+      ...pays.map((p): [string, string] => [`${dateText(lang, p.paid_on)} · ${t('stPayment')} № ${p.number}`, `−${money(p.amount)}`]),
+    ];
+    tillTotal = totals[2];
     stBody.replaceChildren(
       ...rows.map((c) => h('tr', {},
         h('td', {}, ltr(c.month ? monthName(lang, c.month) : c.day ? dateText(lang, c.day) : '')),
@@ -188,7 +199,13 @@ export async function paymentsCard(client: Row, students: Row[], charges: Row[])
     h('h2', { textContent: t('payments') }),
     headline,
     form,
-    h('div', { className: 'stack' }, stHead, h('div', { className: 'row' }, scope), stBox),
+    h('div', { className: 'stack' }, stHead, h('div', { className: 'row' }, scope, tillButton(() => ({
+      L: lang, biz: bizRow[0]?.value ?? {}, title: t('statement'), voided: '',
+      when: `${dateText(lang, today())} ${new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' }).format(new Date())}`,
+      facts: [[t('client'), nameIn(client)], [t('statement'), scope.selectedOptions[0]?.textContent ?? '']],
+      lines: tillLines, total: [t('owed'), money(tillTotal)],
+      words: { businessNo: t('businessNo'), signature: t('rcSignature'), thanks: t('rcThanks') },
+    }), `etude-statement-${today()}.bin`)), stBox),
     payments.length
       ? h('div', { className: 'scroll' }, h('table', {},
           h('thead', {}, h('tr', {}, ...['№', t('date'), t('method'), t('amount'), t('covers'), t('paperDoc'), ''].map((x) => h('th', {}, x)))),
