@@ -5,7 +5,7 @@ Read this first; it replaces re-auditing the repo. Deeper docs: `info.md` (how t
 ## Hard rules
 
 - **This repo is public.** Never commit prices, client or student data, trainer rates, passwords, secret keys, database URLs. Prices live only in the database (typed in `/crm/` → Settings, or seeded by SQL the owner pastes). The Supabase URL and publishable key in `src/lib/crmConfig.ts` are public by design.
-- **`main` is the live site.** Every push to `main` deploys etude.ristar.co in ~2 minutes. Work on the `crm` branch, push only when the owner says so.
+- **`main` is the live site.** Every push to `main` deploys etude.ristar.co in ~2 minutes. **All work is done and committed on `main`; there are no other branches** (owner, 2026-12-04: the `crm` branch was deleted). The owner pushes with GitHub Desktop when he says so.
 - **Preserve what works.** The public site, `/admin/`, `/student/`, `/trainers/`, `/display/` and the Google Sheet timetable stay as they are until the owner says otherwise (PRD §2).
 - **Ask before each stage.** After a stage: explain, demo, list what is untested, get approval (PRD §9).
 - Don't claim something works without testing it; say what could not be tested.
@@ -64,10 +64,9 @@ Brand tokens are in `src/styles/global.css` (`--color-navy-900 #17224a`, `--colo
 ## How to work here
 
 - `npm run dev` (port 4321, launch config `etude-dev`), `npm run build`, `npm run test:db`. There is no `astro check` installed; the build is the type gate.
-- The work branch `crm` has **no upstream on purpose** (`git branch --unset-upstream crm`): it is rebased onto `main` all the time, so a published copy always looks "diverged" in GitHub Desktop and invites a pull that conflicts (on 2026-11-12 that left conflict markers committed in this file). Only `main` is ever pushed.
-- **Check `git branch --show-current` before every piece of work and every commit.** The owner uses GitHub Desktop, which can switch the branch and commits *everything* in the working tree, then pushes. On 2026-11-12 the repo was on `main` with half-wired stage 3a screens uncommitted; the owner committed and pushed them, and the live CRM ran against a database without the new tables. So: work on `crm`, commit small and often, never leave `main` checked out with unfinished changes, and apply a migration to the database before the code that needs it can reach `main`.
-- **Start by `git fetch`** — the admin panel commits to `main` many times a day, so local `main` is usually behind. Rebase `crm` on `origin/main` before pushing.
-- **Pushing:** this shell has no GitHub credentials and no `gh`. Fast-forward local `main`, then the owner presses "Push origin" in GitHub Desktop. GitHub Desktop pushes whichever branch is checked out, so **leave the repo on `main` before asking for the push** (on 2026-11-12 it was left on `crm`, the owner pushed `crm`, and the live site did not change). Afterwards verify with `git fetch` that `origin/main` moved, then switch back to `crm`.
+- **Only `main`, always (owner, 2026-12-04).** Don't create branches or worktrees. The owner uses GitHub Desktop, which commits *everything* in the working tree and pushes: so commit small and often, never leave unfinished changes uncommitted, and apply a migration to the database before committing the code that needs it (on 2026-11-12 half-wired screens were pushed and the live CRM ran against a database without the new tables).
+- **Start by `git fetch` and `git merge --ff-only origin/main`** — the admin panel commits to `main` many times a day. If local commits exist, `git pull --rebase` instead.
+- **Pushing:** this shell has no GitHub credentials and no `gh`. The owner presses "Push origin" in GitHub Desktop; afterwards verify with `git fetch` that `origin/main` moved.
 - **Applying a migration:** the owner pastes it into Supabase → SQL Editor (copy it to the clipboard with `LC_ALL=en_US.UTF-8 pbcopy`; plain `pbcopy` mangles non-ASCII such as the multiplication sign, so keep SQL that matters ASCII, using `U&'\00D7'` escapes). Run `npm run test:db` first. Never edit a migration that has been applied; add a new one.
 - **Testing the CRM for real** needs the owner's session: they sign in at `http://localhost:4321/crm/` in the browser pane (Claude may not type passwords). Without it only the sign-in form is visible.
 - GitHub Actions logs and artifacts need the owner's login; the run summary pages are public.
