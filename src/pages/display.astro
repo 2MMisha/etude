@@ -79,6 +79,7 @@ const promo = {
         <div class="top__day">
           <p class="top__label"></p>
           <p class="top__date" id="date"></p>
+          <p class="top__hol" id="hol" aria-hidden="true"></p>
         </div>
         <p class="top__clock" id="clock" dir="ltr"></p>
       </header>
@@ -108,6 +109,8 @@ const promo = {
       import { dayFor, timeToMinutes, weekOf, RENTAL_COLUMN, type Timetable, type TimetableItem } from '../lib/timetable';
       import { fitCards, weekGrid } from '../lib/weekGrid';
       import { SITE } from '../lib/site';
+      import { holidaysOn, type HolidayToday } from '../lib/holidays';
+      import { iconSvg } from '../lib/holidayIcons';
 
       type Lang = 'he' | 'en' | 'ru';
       const L = {
@@ -140,6 +143,12 @@ const promo = {
         },
       } as const;
 
+      const HOL = {
+        he: { eve: 'ערב החג', day: (n: number) => `יום ${n}`, from: 'מאחלים לכם צוות אטיוד' },
+        en: { eve: 'Holiday eve', day: (n: number) => `Day ${n}`, from: 'The ETUDE team' },
+        ru: { eve: 'Канун праздника', day: (n: number) => `День ${n}`, from: 'Команда «Этюд»' },
+      } as const;
+
       const params = new URLSearchParams(location.search);
       const ROTATION: Lang[] = ['he', 'en', 'ru'];
       const pinnedLang = ROTATION.find((l) => l === params.get('lang'));
@@ -162,11 +171,11 @@ const promo = {
         instagram: { qr: string; handle: string };
         review: { qr: string };
       };
-      type Slide = { lang: Lang } & ({ kind: 'today' | 'week' | 'instagram' | 'review' } | { kind: 'video'; src: string } | { kind: 'news'; n: number });
+      type Slide = { lang: Lang } & ({ kind: 'today' | 'week' | 'instagram' | 'review' } | { kind: 'video'; src: string } | { kind: 'news'; n: number } | { kind: 'holiday'; n: number });
       const PROMO = JSON.parse(document.getElementById('promoData')!.textContent || '{}') as Promo;
       const BLOCK_ORDER: Lang[] = ['he', 'ru', 'en'];
       const PER_BLOCK = { videos: 1, news: 1, qr: 1 };
-      const MS = { today: 60 * 1000, week: 60 * 1000, news: 15 * 1000, instagram: 15 * 1000, review: 15 * 1000, video: 10 * 60 * 1000 }; // video: safety net only
+      const MS = { today: 60 * 1000, week: 60 * 1000, news: 15 * 1000, instagram: 15 * 1000, review: 15 * 1000, holiday: 20 * 1000, video: 10 * 60 * 1000 }; // video: safety net only
       const videoLang = (src: string) => BLOCK_ORDER.find((l) => new RegExp(`[-_.]${l}[-_.]`, 'i').test(src));
 
       let slides: Slide[] = [];
@@ -177,18 +186,29 @@ const promo = {
         list.length ? Array.from({ length: Math.min(n, list.length) }, (_, i) => list[(round * n + i) % list.length]) : [];
       const isPromo = (slide?: Slide) => !!slide && slide.kind !== 'today' && slide.kind !== 'week';
 
+      // Today's holidays (src/lib/holidays.ts), looked up again with every playlist.
+      let hols: HolidayToday[] = [];
+      const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
       function buildPlaylist(): Slide[] {
         const langs = pinnedLang ? [pinnedLang] : BLOCK_ORDER;
+        hols = holidaysOn(ymd(now()));
+        // A memorial day: the memorial slide only, black screen with white blobs.
+        const memorial = hols.some((h) => h.holiday.mood === 'memorial');
+        document.body.classList.toggle('is-memorial', memorial);
         return langs.flatMap((lang): Slide[] => {
           if (pinnedView === 'today' || pinnedView === 'week') return [{ kind: pinnedView, lang }];
           const videos = PROMO.videos.filter((src) => (videoLang(src) ?? lang) === lang).map((src): Slide => ({ kind: 'video', src, lang }));
           const news = PROMO.news.map((_, n): Slide => ({ kind: 'news', n, lang }));
           const qr: Slide[] = [{ kind: 'instagram', lang }, { kind: 'review', lang }];
+          const holiday = hols.map((_, n): Slide => ({ kind: 'holiday', n, lang }));
           // ?view=promo: every promo slide, for checking layouts.
-          if (pinnedView === 'promo') return [...videos, ...news, ...qr];
+          if (pinnedView === 'promo') return [...holiday, ...videos, ...news, ...qr];
           const schedule: Slide[] = [{ kind: 'today', lang }, { kind: 'week', lang }];
-          if (promoOff) return schedule;
-          return [...schedule, ...take(videos, PER_BLOCK.videos), ...take(news, PER_BLOCK.news), ...take(qr, PER_BLOCK.qr)];
+          // A memorial day: only its slide, no schedule (owner, 2026-12-04); ?view=today|week still pins those.
+          if (memorial) return holiday.filter((sl) => sl.kind === 'holiday' && hols[sl.n].holiday.mood === 'memorial');
+          if (promoOff) return [...schedule, ...holiday];
+          return [...schedule, ...holiday, ...take(videos, PER_BLOCK.videos), ...take(news, PER_BLOCK.news), ...take(qr, PER_BLOCK.qr)];
         });
       }
 
@@ -201,7 +221,7 @@ const promo = {
           slideAt = !round && pinnedView === 'promo' ? Math.min(Number(params.get('slide')) || 0, slides.length - 1) : 0;
         }
         // During a rental-only stretch, skip the promo slides.
-        if (isPromo(slides[slideAt]) && pinnedView !== 'promo' && rentalsNow(now()).length) return nextSlide();
+        if (isPromo(slides[slideAt]) && slides[slideAt].kind !== 'holiday' && pinnedView !== 'promo' && rentalsNow(now()).length) return nextSlide();
         // A video moves on when it ends; its timer is only a safety net.
         slideTimer = window.setTimeout(nextSlide, MS[slides[slideAt].kind]);
         render();
@@ -423,6 +443,8 @@ const promo = {
         $('promoView').hidden = view !== 'promo';
         $('screen').classList.toggle('is-rent', view === 'rent');
         $('screen').classList.toggle('is-video', view === 'promo' && slides[slideAt]?.kind === 'video');
+        // The holiday's icons under the date (not on a memorial day).
+        setHTML($('hol'), hols.filter((h) => h.holiday.mood !== 'memorial').flatMap((h) => h.holiday.icons).map((i) => iconSvg(i)).join(''));
         if (view !== 'promo') setHTML($('promoView'), ''); // stop any video
         if (view === 'promo') return renderPromo(date);
         if (view === 'week') return renderWeek(date);
@@ -596,6 +618,22 @@ const promo = {
           video.play().catch((e) => ['NotAllowedError', 'NotSupportedError'].includes(e?.name) && nextSlide());
           return;
         }
+        if (slide.kind === 'holiday') {
+          const { holiday: h, eve, day } = hols[slide.n];
+          document.querySelector<HTMLElement>('.top__label')!.textContent = SITE.tagline[lang];
+          const when = eve ? HOL[lang].eve : h.days > 1 ? HOL[lang].day(day) : '';
+          setHTML(
+            $('promoView'),
+            `<div class="holiday holiday--${h.mood}">
+              <p class="holiday__icons">${h.icons.map((i) => iconSvg(i)).join('')}</p>
+              <h2 class="holiday__name">${esc(h.name[slide.lang])}</h2>
+              ${when ? `<p class="holiday__when">${when}</p>` : ''}
+              <p class="holiday__wish">${esc(h.wish[slide.lang])}</p>
+              <p class="holiday__from">${HOL[lang].from}</p>
+            </div>`
+          );
+          return;
+        }
         const qrBox = (svg: string, caption: string) => `<figure class="qr"><div class="qr__code">${svg}</div><figcaption>${caption}</figcaption></figure>`;
         if (slide.kind === 'news') {
           const post = PROMO.news[slide.n];
@@ -756,6 +794,23 @@ const promo = {
         padding: 2.4rem 3rem 1.6rem;
       }
 
+      /* Holidays: icons under the date, a slide of their own (src/lib/holidays.ts). */
+      .top__hol { margin: 0.3rem 0 0; display: flex; justify-content: center; gap: 0.6rem; color: #e7c86e; }
+      .top__hol:empty { display: none; }
+      .top__hol .hol-icon { inline-size: 2rem; block-size: 2rem; }
+      .holiday { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1.2rem; block-size: 100%; }
+      .holiday__icons { margin: 0; display: flex; gap: 3rem; color: #e7c86e; }
+      .holiday__icons .hol-icon { inline-size: 9rem; block-size: 9rem; }
+      .display .holiday__name { margin: 1rem 0 0; font-size: 5rem; font-weight: 800; line-height: 1.1; letter-spacing: normal; }
+      .holiday__when { margin: 0; font-size: 1.8rem; color: var(--color-silver-300); }
+      .holiday__wish { margin: 0.5rem 0 0; font-size: 3.2rem; font-weight: 700; color: #e7c86e; }
+      .holiday__from { margin: 1rem 0 0; font-size: 1.5rem; opacity: 0.7; }
+      .holiday--quiet .holiday__icons, .holiday--quiet .holiday__wish,
+      .holiday--memorial .holiday__icons, .holiday--memorial .holiday__wish { color: #e4e6ec; }
+      .holiday--memorial .holiday__from { display: none; }
+      body.display.is-memorial { background: #000; }
+      body.is-memorial .blobs span { --blob: rgba(255, 255, 255, 0.16); }
+      body.is-memorial .top, body.is-memorial .bottom { visibility: hidden; }
       .top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 2rem; }
       .top__logo { block-size: 4.6rem; inline-size: auto; justify-self: start; }
       .top__day { text-align: center; }

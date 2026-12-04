@@ -1,6 +1,8 @@
 // Line icons for the holidays (src/lib/holidays.ts): 48×48, drawn with
 // currentColor, so they take the colour of the text around them.
-// iconSvg(name) gives the whole <svg>.
+// iconSvg(name) gives the whole <svg>; holidayCards(lang) today's holidays as cards for the apps.
+import { holidaysOn, israelToday, type Lang } from './holidays';
+
 export const HOLIDAY_ICONS: Record<string, string> = {
   shofar:
     '<path d="M6 29 Q21 33 32 20 Q37 14 41 8"/><path d="M6 39 Q25 42 36 24 Q39 18 43 10"/><path d="M6 29 C3 31 3 37 6 39"/><path d="M41 8 L43 10"/><path d="M15 31 Q16 36 16 40 M25 27 Q27 31 28 35"/>',
@@ -88,3 +90,13 @@ export const HOLIDAY_ICONS: Record<string, string> = {
 
 export const iconSvg = (name: string, cls = 'hol-icon') =>
   `<svg class="${cls}" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${HOLIDAY_ICONS[name] ?? ''}</svg>`;
+
+const EVE: Record<Lang, string> = { he: 'ערב החג', ru: 'Канун праздника', en: 'Holiday eve' };
+
+/** Today's holidays as `.hol` cards (styled by the page), '' on an ordinary day. */
+export const holidayCards = (lang: Lang, ymd = israelToday()) =>
+  holidaysOn(ymd)
+    .map(({ holiday: h, eve }) =>
+      `<div class="hol hol--${h.mood}"><span class="hol__icons">${h.icons.map((i) => iconSvg(i)).join('')}</span>` +
+      `<span class="hol__text"><b>${h.name[lang]}${eve ? ` · ${EVE[lang]}` : ''}</b><span>${h.wish[lang]}</span></span></div>`)
+    .join('');

@@ -5,12 +5,14 @@
 //     src/data/student-app.json with the commit before the push (BEFORE);
 //   - the payment day (from 9:00);
 //   - today's birthdays (from 9:00), one notification for all of them;
-//   - a message typed in /admin/ (src/data/push.json).
+//   - a message typed in /admin/ (src/data/push.json);
+//   - a holiday greeting (src/lib/holidays.ts) on its eve, or its first day, to both apps.
 // Each notification has a fixed idempotency key, so OneSignal sends it once
 // however many runs see it. No ONESIGNAL_REST_API_KEY → only prints what it would send.
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
+import { holidaysOn } from '../src/lib/holidays.ts';
 
 const STUDENTS = { app: '064969bd-2602-4775-b49a-7b60231111d5', url: 'https://etude.ristar.co/student/', key: process.env.ONESIGNAL_REST_API_KEY, secret: 'ONESIGNAL_REST_API_KEY' };
 // The trainers' app (/trainers/) has its own OneSignal app — only admin messages addressed to it go there.
@@ -125,3 +127,10 @@ void payDay;
 
 // Today's birthdays: sent by the database every morning from the students in the CRM
 // (birthday_push, supabase/migrations/20261131000000_birthdays.sql), no longer from here.
+
+// Holidays: a greeting the morning of the eve (or of the first day when it has no eve),
+// to the students' and the trainers' apps; none on a memorial day.
+if (morning)
+  for (const { holiday: h, eve, day } of holidaysOn(today))
+    if (h.mood !== 'memorial' && (eve || (day === 1 && !h.eve)))
+      for (const to of [STUDENTS, TRAINERS]) await send(`holiday-${h.id}-${today}-${to.app}`, h.name, h.wish, '', to);

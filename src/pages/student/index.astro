@@ -187,6 +187,7 @@ const data = {
         <h1 id="hello"></h1>
         <div id="important"></div>
         <div id="push"></div>
+        <div id="holiday"></div>
         <div id="bday"></div>
         <div id="next"></div>
         <div id="eventsHome"></div>
@@ -303,6 +304,7 @@ const data = {
       import { weekOf, type TimetableItem } from '../../lib/timetable';
       import { fitCards, weekGrid } from '../../lib/weekGrid';
       import { icon } from '../../lib/icons';
+      import { holidayCards } from '../../lib/holidayIcons';
       import { googleCalendarUrl } from '../../lib/calendar';
       import { createClient } from '@supabase/supabase-js';
       import { SUPABASE_URL, SUPABASE_KEY } from '../../lib/crmConfig';
@@ -567,6 +569,7 @@ const data = {
         $('next').innerHTML = !known ? SK : ownOnly
           ? `<div class="card"><h2>${t.myNext}</h2>${nextHtml(() => true)}</div>`
           : `<div class="card"><p class="hint">${t.signInFirst}</p><a class="btn" href="#family">${icon('user')}${t.register}</a></div>`;
+        $('holiday').innerHTML = holidayCards(lang);
         // Birthdays: today's, and the next 7 days.
         const now = new Date();
         const inDays = (n: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
@@ -1465,6 +1468,14 @@ const data = {
       .sa-pay .hint .ic { margin-inline-end: 4px; }
 
       /* Birthdays, events, music, invite */
+      /* Today's holiday (src/lib/holidays.ts). */
+      .hol { display: flex; gap: 14px; align-items: center; margin-block-end: 14px; padding: 16px; border-radius: 18px; background: linear-gradient(135deg, var(--color-navy-900), var(--color-blue-600)); color: #fff; }
+      .hol__icons { display: flex; gap: 6px; flex: none; color: #e7c86e; }
+      .hol__icons .hol-icon { inline-size: 34px; block-size: 34px; }
+      .hol__text { display: flex; flex-direction: column; gap: 2px; }
+      .hol__text b { font-size: 1.1rem; }
+      .hol--memorial { background: #3a3e48; }
+      .hol--memorial .hol__icons, .hol--quiet .hol__icons { color: #e4e6ec; }
       .sa-bday { display: flex; gap: 14px; align-items: center; background: linear-gradient(135deg, #fff4dc, #fde8f0); border-color: #f0c674; }
       .sa-bday > .ic { inline-size: 48px; block-size: 48px; color: #c2185b; }
       .sa-bday h2 { margin: 0 0 4px; }

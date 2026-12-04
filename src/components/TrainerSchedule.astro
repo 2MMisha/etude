@@ -75,6 +75,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
       </div>
       <div class="ts-wrap">
         <h1 class="ts-title" id="title"></h1>
+        <div id="holiday"></div>
         <nav class="ts-trainers" id="trainers" aria-label="Trainers"></nav>
       </div>
     </header>
@@ -167,6 +168,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
       import { RENTAL_COLUMN, weekOf, type TimetableItem } from '../lib/timetable';
       import { fitCards, weekGrid } from '../lib/weekGrid';
       import { scheduleChanges } from '../lib/scheduleDiff';
+      import { holidayCards } from '../lib/holidayIcons';
 
       type Lang = 'he' | 'en' | 'ru';
       const SHARE = '<svg class="share" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M7 10H5v11h14V10h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -292,6 +294,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
             ? t.rentals
             : (isHall ? t.hall : t.trainer).replace('{name}', data.name);
         $('title').textContent = title;
+        $('holiday').innerHTML = holidayCards(lang);
         document.title = `${title} — ETUDE`;
 
         $('trainers').innerHTML = [`<a href="/trainers/" ${isAll ? 'aria-current="page"' : ''}>${t.all}</a>`]
@@ -604,6 +607,12 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
         color: #fff; font-family: 'Heebo', 'Montserrat', sans-serif; font-weight: 800; line-height: 1.15;
         font-size: clamp(1.6rem, 1.2rem + 2vw, 2.6rem); margin: 18px 0 14px;
       }
+      /* Today's holiday (src/lib/holidays.ts). */
+      .hol { display: flex; gap: 12px; align-items: center; margin: -4px 0 14px; padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.1); color: #fff; }
+      .hol__icons { display: flex; gap: 6px; flex: none; color: #e7c86e; }
+      .hol__icons .hol-icon { inline-size: 28px; block-size: 28px; }
+      .hol__text { display: flex; flex-direction: column; gap: 2px; font-size: 0.95rem; }
+      .hol--memorial .hol__icons, .hol--quiet .hol__icons { color: #e4e6ec; }
       .ts-me { display: grid; place-items: center; min-inline-size: 44px; min-block-size: 44px; box-sizing: border-box; margin-inline-start: auto; margin-inline-end: 10px; padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); text-decoration: none; font-size: 1.05rem; line-height: 1; }
       .ts-me:hover { background: rgba(255, 255, 255, 0.24); }
       .ts-trainers { display: flex; gap: 8px; overflow-x: auto; padding-block-end: 14px; scrollbar-width: none; }
