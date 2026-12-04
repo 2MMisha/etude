@@ -3,7 +3,7 @@
 // report with its Excel export.
 import { getLang, t, tIn, LOCALE, type Key, type Lang } from '../i18n';
 import { tillCanvas, escposFromCanvas, sendToTill } from '../escpos';
-import { db, h, get, ok, nav, input, select, field, sureButton, flash, money, ltr, telLink, today, type Row, nameIn, addTableTools, discountText } from '../ui';
+import { db, h, get, ok, nav, input, select, field, sureButton, flash, money, ltr, telLink, today, type Row, nameIn, keep, addTableTools, discountText } from '../ui';
 
 const METHODS = ['cash', 'transfer', 'bit', 'cheque', 'standing_order'] as const;
 const monthName = (lang: Lang, iso: string) =>
@@ -443,42 +443,106 @@ export const guestPay = (payer: string, what: string, amount: number, ref: Row) 
 
 // ── Debts: every family that owes, with a ready WhatsApp reminder ────────────
 export async function debtsView() {
-  const [balances, clients] = await Promise.all([
+  const [balances, clients, students, enrollments, groups] = await Promise.all([
     get<Row[]>(db!.from('client_balances').select('client_id, balance').gt('balance', 0)),
-    get<Row[]>(db!.from('clients').select('id, full_name, full_name_en, phone, lang')),
+    get<Row[]>(db!.from('clients').select('id, full_name, full_name_en, phone, email, lang')),
+    get<Row[]>(db!.from('students').select('id, client_id, full_name, full_name_en, phone, archived')),
+    get<Row[]>(db!.from('enrollments').select('student_id, group_id')),
+    get<Row[]>(db!.from('groups').select('id, name, includes, archived').order('name')),
   ]);
   const guests = await guestDebts();
-  const rows: Row[] = balances
-    .map((b): Row => ({ ...clients.find((c) => c.id === b.client_id), owed: Number(b.balance) }))
-    .filter((r) => r.id)
-    .sort((a, b) => b.owed - a.owed);
+  const groupName = (id: string) => groups.find((g) => g.id === id)?.name ?? '';
+  // A student's groups, and the groups a combined group of theirs includes (as on the Clients list).
+  const groupsOf = (sid: string) => enrollments.filter((e) => e.student_id === sid).flatMap((e) => [e.group_id, ...(groups.find((g) => g.id === e.group_id)?.includes ?? [])]);
+  const families: Row[] = balances
+    .map((b): Row => {
+      const c = clients.find((x) => x.id === b.client_id);
+      const kids = students.filter((x) => x.client_id === b.client_id && !x.archived);
+      const gids = [...new Set(kids.flatMap((x) => groupsOf(x.id)))];
+      return { ...c, owed: Number(b.balance), kids, gids, kidsText: kids.map((x) => nameIn(x)).join(', '),
+        groupsText: [...new Set(kids.flatMap((x) => enrollments.filter((e) => e.student_id === x.id).map((e) => groupName(e.group_id))))].filter(Boolean).join(', ') };
+    })
+    .filter((r) => r.id);
+
+  // Filters, as on the Clients list, kept while the CRM is open.
+  const say = (ru: string, he: string, en: string) => ({ ru, he, en })[getLang()];
+  const search = keep('debts.search', h('input', { type: 'search', placeholder: say('Поиск: имя, телефон, ученик, группа, за что', 'חיפוש: שם, טלפון, תלמיד/ה, קבוצה, על מה', 'Search: name, phone, student, group, what for') }));
+  const groupSel = keep('debts.group', h('select', { ariaLabel: say('Группа', 'קבוצה', 'Group') }, h('option', { value: '', textContent: say('Все группы', 'כל הקבוצות', 'All groups') }),
+    ...groups.filter((g) => !g.archived).map((g) => h('option', { value: g.id, textContent: g.name }))));
+  const minSum = keep('debts.min', h('input', { type: 'number', min: 0, step: 'any', className: 'num', placeholder: say('от ₪', 'מ-₪', 'from ₪'), ariaLabel: say('Сумма от', 'סכום מ-', 'Amount from') }));
+  const whoSel = keep('debts.who', h('select', { ariaLabel: say('Кто', 'מי', 'Who') },
+    ...([['', say('Клиенты и не клиенты', 'לקוחות ולא לקוחות', 'Clients and non-clients')], ['clients', say('Только клиенты', 'רק לקוחות', 'Clients only')], ['guests', say('Только не клиенты', 'רק לא לקוחות', 'Non-clients only')]] as [string, string][])
+      .map(([v, l]) => h('option', { value: v, textContent: l }))));
+  const digits = (x: unknown) => String(x ?? '').replace(/\D/g, '');
+  const found = (words: unknown[]) => {
+    const q = search.value.trim().toLowerCase();
+    if (!q) return true;
+    const text = words.map((w) => String(w ?? '')).join(' ').toLowerCase();
+    return text.includes(q) || (digits(q).length >= 3 && words.map(digits).join(' ').includes(digits(q)));
+  };
+  const enough = (n: number) => !(Number(minSum.value) > 0) || n >= Number(minSum.value);
+
+  type Col = { label: string; key: (r: Row) => string | number; cell: (r: Row) => Node | string | false | null | undefined; num?: boolean };
+  /** A table whose headings sort it (click again for the other way), with a total line. */
+  const sortable = (cols: Col[]) => {
+    const head = h('thead'), body = h('tbody'), foot = h('tfoot');
+    let by = '', desc = true;
+    const draw = (rows: Row[]) => {
+      const col = cols.find((c) => c.label === by);
+      const list = [...rows].sort((a, b) => {
+        if (!col) return b.owed - a.owed;
+        const x = col.key(a), y = col.key(b);
+        const r = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), getLang());
+        return desc ? -r : r;
+      });
+      head.replaceChildren(h('tr', {}, ...cols.map((c) => h('th', {}, c.label && h('button', { type: 'button', className: 'link sort', textContent: `${c.label}${by === c.label ? (desc ? ' ▼' : ' ▲') : ''}`,
+        onclick: () => { desc = by === c.label ? !desc : !!c.num; by = c.label; draw(rows); } })))));
+      body.replaceChildren(...list.map((r) => h('tr', {}, ...cols.map((c) => h('td', c.label ? {} : { className: 'actions' }, c.cell(r) || '')))));
+      if (!list.length) body.append(h('tr', {}, h('td', { colSpan: cols.length, className: 'muted', textContent: t('emptyList') })));
+      const at = cols.findIndex((c) => c.label === t('owes'));
+      foot.replaceChildren(h('tr', {}, h('th', { colSpan: at }, `${t('total')} (${list.length})`), h('th', {}, ltr(money(sum(list, 'owed')))), h('th', { colSpan: cols.length - at - 1 })));
+    };
+    return { table: h('div', { className: 'scroll' }, h('table', {}, head, body, foot)), draw };
+  };
+
+  const famTable = sortable([
+    { label: t('name'), key: (r) => nameIn(r), cell: (r) => h('a', { href: `#/client/${r.id}/pay`, textContent: nameIn(r) }) },
+    { label: t('students'), key: (r) => r.kidsText, cell: (r) => r.kidsText },
+    { label: say('Группы', 'קבוצות', 'Groups'), key: (r) => r.groupsText, cell: (r) => r.groupsText },
+    { label: t('phone'), key: (r) => r.phone ?? '', cell: (r) => telLink(r.phone) },
+    { label: t('owes'), key: (r) => r.owed, cell: (r) => ltr(money(r.owed)), num: true },
+    { label: '', key: () => '', cell: (r) => r.phone && h('a', { className: 'btn', target: '_blank', rel: 'noopener', textContent: t('remind'),
+      href: waLink(r.phone, tIn(r.lang as Lang, 'remindText').replace('{name}', nameIn(r, r.lang)).replace('{amount}', money(r.owed))) }) },
+  ]);
+  const guestTable = sortable([
+    { label: t('name'), key: (g) => g.payer, cell: (g) => g.payer },
+    { label: t('phone'), key: (g) => g.phone ?? '', cell: (g) => g.phone && telLink(g.phone) },
+    { label: t('what'), key: (g) => g.day, cell: (g) => h('a', { href: `#/lessons/${g.day}`, textContent: g.what }) },
+    { label: t('owes'), key: (g) => g.owed, cell: (g) => ltr(money(g.owed)), num: true },
+    { label: '', key: () => '', cell: (g) => guestPay(g.payer, g.what, g.owed, g.ref) },
+  ]);
+
+  const famBox = h('div', { className: 'stack' }, h('h2', { textContent: t('debtsTitle') }), famTable.table);
+  const guestBox = h('div', { className: 'stack' }, h('h2', { textContent: t('guestDebts') }), guestTable.table);
+  const draw = () => {
+    const g = groupSel.value;
+    famTable.draw(families.filter((r) => (!g || r.gids.includes(g)) && enough(r.owed)
+      && found([r.full_name, r.full_name_en, r.phone, r.email, r.groupsText, ...r.kids.flatMap((x: Row) => [x.full_name, x.full_name_en, x.phone])])));
+    // A group filter keeps only guests' entries to that group's classes.
+    guestTable.draw(guests.filter((x) => (!g || x.gid === g) && enough(x.owed) && found([x.payer, x.phone, x.what])));
+    famBox.hidden = whoSel.value === 'guests';
+    guestBox.hidden = whoSel.value === 'clients' || !guests.length;
+    addTableTools(famBox);
+    addTableTools(guestBox);
+  };
+  for (const el of [search, groupSel, minSum, whoSel]) el.addEventListener('input', draw);
+  draw();
+
   return h('section', { className: 'card' },
     h('h1', { textContent: t('debtsTitle') }),
-    rows.length
-      ? h('div', { className: 'scroll' }, h('table', {},
-          h('thead', {}, h('tr', {}, h('th', {}, t('name')), h('th', {}, t('phone')), h('th', {}, t('owes')), h('th'))),
-          h('tbody', {}, ...rows.map((r) => h('tr', {},
-            h('td', {}, h('a', { href: `#/client/${r.id}/pay`, textContent: nameIn(r) })),
-            h('td', {}, telLink(r.phone)),
-            h('td', {}, ltr(money(r.owed))),
-            h('td', { className: 'actions' }, r.phone && h('a', { className: 'btn', target: '_blank', rel: 'noopener', textContent: t('remind'),
-              href: waLink(r.phone, tIn(r.lang as Lang, 'remindText').replace('{name}', nameIn(r, r.lang)).replace('{amount}', money(r.owed))) }))
-          ))),
-          h('tfoot', {}, h('tr', {}, h('th', { colSpan: 2 }, t('total')), h('th', {}, ltr(money(sum(rows, 'owed')))), h('th')))
-        ))
-      : h('p', { className: 'muted', textContent: t('noDebts') }),
-    guests.length > 0 && h('h2', { textContent: t('guestDebts') }),
-    guests.length > 0 && h('div', { className: 'scroll' }, h('table', {},
-      h('thead', {}, h('tr', {}, h('th', {}, t('name')), h('th', {}, t('phone')), h('th', {}, t('what')), h('th', {}, t('owes')), h('th'))),
-      h('tbody', {}, ...guests.map((g) => h('tr', {},
-        h('td', {}, g.payer),
-        h('td', {}, g.phone ? telLink(g.phone) : ''),
-        h('td', {}, h('a', { href: `#/lessons/${g.day}`, textContent: g.what })),
-        h('td', {}, ltr(money(g.owed))),
-        h('td', { className: 'actions' }, guestPay(g.payer, g.what, g.owed, g.ref))
-      ))),
-      h('tfoot', {}, h('tr', {}, h('th', { colSpan: 3 }, t('total')), h('th', {}, ltr(money(sum(guests, 'owed')))), h('th')))
-    ))
+    families.length || guests.length
+      ? h('div', { className: 'stack' }, h('div', { className: 'row' }, search, groupSel, whoSel, minSum), famBox, guestBox)
+      : h('p', { className: 'muted', textContent: t('noDebts') })
   );
 }
 
@@ -486,7 +550,7 @@ export async function debtsView() {
 async function guestDebts(): Promise<Row[]> {
   const now = today();
   const [entries, rentals, lessons, paid] = await Promise.all([
-    get<Row[]>(db!.from('entries').select('id, held_on, guest_name, phone, amount, events(title), groups(name)').is('student_id', null).gt('amount', 0).lte('held_on', now)),
+    get<Row[]>(db!.from('entries').select('id, held_on, group_id, guest_name, phone, amount, events(title), groups(name)').is('student_id', null).gt('amount', 0).lte('held_on', now)),
     get<Row[]>(db!.from('rentals').select('id, held_on, start_time, hall, who, price').gt('price', 0).lte('held_on', now)),
     get<Row[]>(db!.from('lessons').select('id, held_on, minutes, price, guest_name, trainers(full_name), lesson_students(id)').neq('guest_name', '').in('status', ['done', 'no_show', 'late_cancel']).gt('price', 0)),
     get<Row[]>(db!.from('payments').select('amount, entry_id, rental_id, lesson_id').eq('voided', false).or('entry_id.not.is.null,rental_id.not.is.null,lesson_id.not.is.null')),
@@ -494,7 +558,7 @@ async function guestDebts(): Promise<Row[]> {
   const paidFor = (key: string, id: string) => sum(paid.filter((p) => p[key] === id));
   const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(LOCALE[getLang()], { timeZone: 'UTC', day: 'numeric', month: 'numeric', year: '2-digit' });
   const out: Row[] = [
-    ...entries.map((e) => ({ payer: e.guest_name, phone: e.phone, day: e.held_on, what: `${t('oneTimeEntry')}: ${e.events?.title ?? e.groups?.name ?? ''}, ${day(e.held_on)}`, owed: Number(e.amount) - paidFor('entry_id', e.id), ref: { entry_id: e.id } })),
+    ...entries.map((e) => ({ payer: e.guest_name, phone: e.phone, day: e.held_on, what: `${t('oneTimeEntry')}: ${e.events?.title ?? e.groups?.name ?? ''}, ${day(e.held_on)}`, owed: Number(e.amount) - paidFor('entry_id', e.id), gid: e.group_id, ref: { entry_id: e.id } })),
     ...rentals.map((r) => ({ payer: r.who, phone: '', day: r.held_on, what: `${t('rentals')}${r.hall ? `, ${r.hall}` : ''}, ${day(r.held_on)} ${String(r.start_time).slice(0, 5)}`, owed: Number(r.price) - paidFor('rental_id', r.id), ref: { rental_id: r.id } })),
     ...lessons.map((l) => ({ payer: l.guest_name, phone: '', day: l.held_on, what: `${t('privateLesson')}, ${l.trainers?.full_name ?? ''} ${l.minutes}′, ${day(l.held_on)}`,
       owed: Math.round((Number(l.price) / (l.lesson_students.length + 1)) * 100) / 100 - paidFor('lesson_id', l.id), ref: { lesson_id: l.id } })),
