@@ -73,13 +73,13 @@ const promo = {
   </head>
   <body class="display">
     <div class="blobs" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <div class="floaters" id="floaters" aria-hidden="true"></div>
     <div class="screen" id="screen">
       <header class="top">
         <img class="top__logo" src="/images/brand/logo-full-white.svg" alt="ETUDE" />
         <div class="top__day">
           <p class="top__label"></p>
           <p class="top__date" id="date"></p>
-          <p class="top__hol" id="hol" aria-hidden="true"></p>
         </div>
         <p class="top__clock" id="clock" dir="ltr"></p>
       </header>
@@ -188,6 +188,12 @@ const promo = {
 
       // The holidays now (src/lib/holidays.ts; Jewish ones from sunset), looked up again with every playlist.
       let hols: HolidayToday[] = [];
+      // 16 floating icons: column, size, speed, start (a negative delay, so the screen is full at once), sway, turn, strength.
+      const FLOAT = Array.from({ length: 16 }, (_, i) => {
+        const rnd = (n: number) => ((Math.sin(i * 12.9898 + n * 78.233) * 43758.5453) % 1 + 1) % 1;
+        const dur = 28 + rnd(2) * 26;
+        return `--x:${((i + rnd(1)) / 16) * 100}vw;--s:${3 + rnd(3) * 4.5}rem;--dur:${dur}s;--delay:${-rnd(4) * dur}s;--dx:${(rnd(5) - 0.5) * 30}vw;--rot:${(rnd(6) - 0.5) * 120}deg;--o:${0.18 + rnd(7) * 0.22}`;
+      });
       const holKey = (list: HolidayToday[]) => list.map((h) => `${h.holiday.id}${h.day}`).join();
 
       function buildPlaylist(): Slide[] {
@@ -445,8 +451,9 @@ const promo = {
         $('promoView').hidden = view !== 'promo';
         $('screen').classList.toggle('is-rent', view === 'rent');
         $('screen').classList.toggle('is-video', view === 'promo' && slides[slideAt]?.kind === 'video');
-        // The holiday's icons under the date (not on a memorial day).
-        setHTML($('hol'), hols.filter((h) => h.holiday.mood !== 'memorial').flatMap((h) => h.holiday.icons).map((i) => iconSvg(i)).join(''));
+        // The holiday's icons float up across the whole background (not on a memorial day).
+        const icons = hols.filter((h) => h.holiday.mood !== 'memorial').flatMap((h) => h.holiday.icons);
+        setHTML($('floaters'), icons.length ? FLOAT.map((f, i) => `<span style="${f}">${iconSvg(icons[i % icons.length])}</span>`).join('') : '');
         if (view !== 'promo') setHTML($('promoView'), ''); // stop any video
         if (view === 'promo') return renderPromo(date);
         if (view === 'week') return renderWeek(date);
@@ -797,9 +804,14 @@ const promo = {
       }
 
       /* Holidays: icons under the date, a slide of their own (src/lib/holidays.ts). */
-      .top__hol { margin: 0.3rem 0 0; display: flex; justify-content: center; gap: 0.6rem; color: #e7c86e; }
-      .top__hol:empty { display: none; }
-      .top__hol .hol-icon { inline-size: 2rem; block-size: 2rem; }
+      .floaters { position: fixed; inset: 0; overflow: hidden; z-index: 0; pointer-events: none; color: #e7c86e; }
+      .floaters span { position: absolute; inset-block-start: 0; left: var(--x); opacity: var(--o); animation: float-up var(--dur) linear var(--delay) infinite; }
+      .floaters .hol-icon { display: block; inline-size: var(--s); block-size: var(--s); }
+      @keyframes float-up {
+        from { transform: translate(0, 105vh) rotate(0deg); }
+        50% { transform: translate(calc(var(--dx) * -0.5), 45vh) rotate(calc(var(--rot) * 0.5)); }
+        to { transform: translate(var(--dx), -15vh) rotate(var(--rot)); }
+      }
       .holiday { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1.2rem; block-size: 100%; }
       .holiday__icons { margin: 0; display: flex; gap: 3rem; color: #e7c86e; }
       .holiday__icons .hol-icon { inline-size: 9rem; block-size: 9rem; }
