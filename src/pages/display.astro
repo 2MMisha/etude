@@ -109,7 +109,7 @@ const promo = {
       import { dayFor, timeToMinutes, weekOf, RENTAL_COLUMN, type Timetable, type TimetableItem } from '../lib/timetable';
       import { fitCards, weekGrid } from '../lib/weekGrid';
       import { SITE } from '../lib/site';
-      import { holidaysOn, type HolidayToday } from '../lib/holidays';
+      import { holidaysAt, type HolidayToday } from '../lib/holidays';
       import { iconSvg } from '../lib/holidayIcons';
 
       type Lang = 'he' | 'en' | 'ru';
@@ -186,13 +186,13 @@ const promo = {
         list.length ? Array.from({ length: Math.min(n, list.length) }, (_, i) => list[(round * n + i) % list.length]) : [];
       const isPromo = (slide?: Slide) => !!slide && slide.kind !== 'today' && slide.kind !== 'week';
 
-      // Today's holidays (src/lib/holidays.ts), looked up again with every playlist.
+      // The holidays now (src/lib/holidays.ts; Jewish ones from sunset), looked up again with every playlist.
       let hols: HolidayToday[] = [];
-      const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const holKey = (list: HolidayToday[]) => list.map((h) => `${h.holiday.id}${h.day}`).join();
 
       function buildPlaylist(): Slide[] {
         const langs = pinnedLang ? [pinnedLang] : BLOCK_ORDER;
-        hols = holidaysOn(ymd(now()));
+        hols = holidaysAt(now());
         // A memorial day: the memorial slide only, black screen with white blobs.
         const memorial = hols.some((h) => h.holiday.mood === 'memorial');
         document.body.classList.toggle('is-memorial', memorial);
@@ -205,7 +205,7 @@ const promo = {
           // ?view=promo: every promo slide, for checking layouts.
           if (pinnedView === 'promo') return [...holiday, ...videos, ...news, ...qr];
           const schedule: Slide[] = [{ kind: 'today', lang }, { kind: 'week', lang }];
-          // A memorial day: only its slide, no schedule (owner, 2026-12-04); ?view=today|week still pins those.
+          // A memorial day: only its slide (logo, date and clock stay), no schedule (owner, 2026-12-04); ?view=today|week still pins those.
           if (memorial) return holiday.filter((sl) => sl.kind === 'holiday' && hols[sl.n].holiday.mood === 'memorial');
           if (promoOff) return [...schedule, ...holiday];
           return [...schedule, ...holiday, ...take(videos, PER_BLOCK.videos), ...take(news, PER_BLOCK.news), ...take(qr, PER_BLOCK.qr)];
@@ -215,6 +215,8 @@ const promo = {
       function nextSlide() {
         clearTimeout(slideTimer);
         slideAt++;
+        // A holiday starting or ending (at sunset) starts a new playlist at once.
+        if (slides.length && holKey(holidaysAt(now())) !== holKey(hols)) slideAt = slides.length;
         if (slideAt >= slides.length) {
           if (slides.length) round++;
           slides = buildPlaylist();
@@ -810,7 +812,7 @@ const promo = {
       .holiday--memorial .holiday__from { display: none; }
       body.display.is-memorial { background: #000; }
       body.is-memorial .blobs span { --blob: rgba(255, 255, 255, 0.16); }
-      body.is-memorial .top, body.is-memorial .bottom { visibility: hidden; }
+      body.is-memorial .bottom { visibility: hidden; }
       .top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 2rem; }
       .top__logo { block-size: 4.6rem; inline-size: auto; justify-self: start; }
       .top__day { text-align: center; }

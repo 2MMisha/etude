@@ -125,6 +125,27 @@ export function holidaysOn(ymd: string): HolidayToday[] {
   return out;
 }
 
+/** Sunset in Rishon LeZion on a date, as minutes after UTC midnight (NOAA's short formula, within a few minutes). */
+export function sunsetUtc(ymd: string): number {
+  const rad = Math.PI / 180, lat = 31.96 * rad, lng = 34.8;
+  const n = (ms(ymd) - Date.UTC(Number(ymd.slice(0, 4)), 0, 1)) / DAY;
+  const g = ((2 * Math.PI) / 365) * n;
+  const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const ha = Math.acos(Math.cos(90.833 * rad) / (Math.cos(lat) * Math.cos(decl)) - Math.tan(lat) * Math.tan(decl)) / rad;
+  return 720 - 4 * lng - eqt + 4 * ha;
+}
+
+/** The holidays at a moment: a Hebrew date starts at sunset, so after sunset the
+ *  Jewish holidays are those of tomorrow (the eve becomes day 1, the last day ends);
+ *  31.12, 8 March and the other civil dates go by the calendar day. */
+export function holidaysAt(now = new Date()): HolidayToday[] {
+  const ymd = israelToday(now);
+  const night = now.getTime() >= ms(ymd) + sunsetUtc(ymd) * 60e3;
+  const heb = night ? new Date(ms(ymd) + DAY).toISOString().slice(0, 10) : ymd;
+  return [...holidaysOn(heb).filter((x) => !x.holiday.greg), ...holidaysOn(ymd).filter((x) => x.holiday.greg)];
+}
+
 /** Today's date in Israel, YYYY-MM-DD. */
 export const israelToday = (now = new Date()) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(now);

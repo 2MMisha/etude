@@ -1,7 +1,7 @@
 // Line icons for the holidays (src/lib/holidays.ts): 48×48, drawn with
 // currentColor, so they take the colour of the text around them.
 // iconSvg(name) gives the whole <svg>; holidayCards(lang) today's holidays as cards for the apps.
-import { holidaysOn, israelToday, type Lang } from './holidays';
+import { holidaysAt, type Lang } from './holidays';
 
 export const HOLIDAY_ICONS: Record<string, string> = {
   shofar:
@@ -93,9 +93,9 @@ export const iconSvg = (name: string, cls = 'hol-icon') =>
 
 const EVE: Record<Lang, string> = { he: 'ערב החג', ru: 'Канун праздника', en: 'Holiday eve' };
 
-/** Today's holidays as `.hol` cards (styled by the page), '' on an ordinary day. */
-export const holidayCards = (lang: Lang, ymd = israelToday()) =>
-  holidaysOn(ymd)
+/** The holidays now (from sunset for Jewish ones) as `.hol` cards (styled by the page), '' on an ordinary day. */
+export const holidayCards = (lang: Lang, now = new Date()) =>
+  holidaysAt(now)
     .map(({ holiday: h, eve }) =>
       `<div class="hol hol--${h.mood}"><span class="hol__icons">${h.icons.map((i) => iconSvg(i)).join('')}</span>` +
       `<span class="hol__text"><b>${h.name[lang]}${eve ? ` · ${EVE[lang]}` : ''}</b><span>${h.wish[lang]}</span></span></div>`)
