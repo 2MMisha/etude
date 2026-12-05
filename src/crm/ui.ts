@@ -248,9 +248,20 @@ export function addTableTools(root: HTMLElement) {
       w.focus();
       w.print();
     };
-    box.before(h('div', { className: 'row table-tools noprint' },
+    const tools = h('div', { className: 'row table-tools noprint' },
       h('button', { type: 'button', textContent: '⬇ Excel', title: t('exportExcel'), onclick: excel }),
-      h('button', { type: 'button', textContent: `🖨 ${t('printShort')}`, title: t('print'), onclick: printIt })));
+      h('button', { type: 'button', textContent: `🖨 ${t('printShort')}`, title: t('print'), onclick: printIt }));
+    // The buttons go on the line of the table's own heading (one above it in the same block,
+    // no other table between), so the heading stays close to its table; else just above it.
+    let head: Element | null = box.previousElementSibling;
+    while (head && !head.matches('h1, h2, h3') && !head.matches('table, .scroll, .card-head')) head = head.previousElementSibling;
+    if (head?.matches('.card-head')) {
+      if (!head.querySelector('.table-tools')) head.append(tools); else box.before(tools);
+    } else if (head?.matches('h1, h2, h3') && !head.parentElement?.matches('.card-head')) {
+      const line = h('div', { className: 'card-head' });
+      head.before(line);
+      line.append(head, tools);
+    } else box.before(tools);
   }
 }
 

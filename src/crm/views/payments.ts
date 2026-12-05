@@ -71,7 +71,6 @@ export async function paymentsCard(client: Row, students: Row[], charges: Row[])
     return { id: b.charge_id as string, box, part, row: h('label', { className: 'row pick' }, box, h('span', { className: 'grow' }, chargeText(b.charge_id)), part) };
   });
   const form = h('form', { className: 'stack' },
-    h('h3', { textContent: t('recordPayment') }),
     ...picks.map((p) => p.row),
     h('div', { className: 'grid' }, field(t('date'), date), field(t('method'), method), field(t('amount'), amount), field(t('paperDoc'), paperDoc)),
     cheque,
@@ -148,14 +147,14 @@ export async function paymentsCard(client: Row, students: Row[], charges: Row[])
   const monthOf = (c: Row) => String(c.month ?? c.day ?? '').slice(0, 7);
   const owedOf = (id: string) => Number(perCharge.find((b) => b.charge_id === id)?.owed ?? 0);
   const months = [...new Set([...charges.map(monthOf), ...payments.map((p) => String(p.paid_on).slice(0, 7))].filter(Boolean))].sort().reverse();
-  const stHead = h('h3');
+  const stHead = h('h2');
   const stBody = h('tbody');
   const stTable = h('table', {},
     h('thead', {}, h('tr', {}, ...[t('date'), t('student'), t('whatFor'), t('stCharge'), t('paid'), t('owed')].map((x) => h('th', {}, x)))),
     stBody);
   const stScroll = h('div', { className: 'scroll' }, stTable);
   const stEmpty = h('p', { className: 'muted', textContent: t('emptyList') });
-  const stBox = h('div', { className: 'stack' }, stScroll, stEmpty);
+  const stBox = h('section', { className: 'card' });
   const scope = select([['owed', t('stOwed')], ['all', t('stAll')], ...months.map((m): [string, string] => [m, monthName(lang, `${m}-01`)])], 'owed', () => drawStatement(), { ariaLabel: t('statement') });
   let tillLines: [string, string][] = [];
   let tillTotal = 0;
@@ -195,26 +194,31 @@ export async function paymentsCard(client: Row, students: Row[], charges: Row[])
     stEmpty.hidden = !stScroll.hidden;
     addTableTools(stBox);
   };
-  drawStatement();
-
-  return h('section', { className: 'card' },
-    h('h2', { textContent: t('payments') }),
-    headline,
-    clientServiceBox(client, students, serviceItems),
-    form,
-    h('div', { className: 'stack' }, stHead, h('div', { className: 'row' }, scope, tillButton(() => ({
+  // Each part is its own block with its own title, so it is clear what belongs to what.
+  stBox.append(h('div', { className: 'card-head' }, stHead, h('div', { className: 'row' }, scope, tillButton(() => ({
       L: lang, biz: bizRow[0]?.value ?? {}, title: t('statement'), voided: '',
       when: `${dateText(lang, today())} ${new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' }).format(new Date())}`,
       facts: [[t('client'), nameIn(client)], [t('statement'), scope.selectedOptions[0]?.textContent ?? '']],
       lines: tillLines, total: [t('owed'), money(tillTotal)],
       words: { businessNo: t('businessNo'), signature: t('rcSignature'), thanks: t('rcThanks') },
-    }), `etude-statement-${today()}.bin`)), stBox),
-    payments.length
-      ? h('div', { className: 'scroll' }, h('table', {},
-          h('thead', {}, h('tr', {}, ...['№', t('date'), t('method'), t('amount'), t('covers'), t('paperDoc'), ''].map((x) => h('th', {}, x)))),
-          h('tbody', {}, ...payments.map(payRow))
-        ))
-      : h('p', { className: 'muted', textContent: t('noPayments') })
+    }), `etude-statement-${today()}.bin`))), stScroll, stEmpty);
+  drawStatement();
+
+  return h('div', { className: 'stack' },
+    h('section', { className: 'card' },
+      h('h2', { textContent: t('recordPayment') }),
+      headline,
+      form),
+    h('section', { className: 'card' }, clientServiceBox(client, students, serviceItems)),
+    stBox,
+    h('section', { className: 'card' },
+      h('h2', { textContent: t('payments') }),
+      payments.length
+        ? h('div', { className: 'scroll' }, h('table', {},
+            h('thead', {}, h('tr', {}, ...['№', t('date'), t('method'), t('amount'), t('covers'), t('paperDoc'), ''].map((x) => h('th', {}, x)))),
+            h('tbody', {}, ...payments.map(payRow))
+          ))
+        : h('p', { className: 'muted', textContent: t('noPayments') }))
   );
 }
 
