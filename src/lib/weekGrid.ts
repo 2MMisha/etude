@@ -110,7 +110,7 @@ function grid(o: WeekGridOptions, dates: string[]): string {
   };
 
   const lines =
-    hours.map((h) => `<i class="wg-hr" style="top:${top.get(h)}px"></i>`).join('') +
+    hours.map((h) => `<i class="wg-hr" data-h="${h}" style="top:${top.get(h)}px"></i>`).join('') +
     gaps.map((g) => `<i class="wg-gap" style="top:${g}px;height:${GAP}px"></i>`).join('');
   const axis =
     hours.map((h) => `<span style="top:${top.get(h)}px">${hh(h)}</span>`).join('') +
@@ -154,10 +154,11 @@ function grid(o: WeekGridOptions, dates: string[]): string {
             </button>`;
           })
           .join('');
-        return `<div class="wg-lane" style="flex:${laneW(d)[k]}">${evs}</div>`;
+        return `<div class="wg-lane" data-hall="${esc(lanes[k])}" style="flex:${laneW(d)[k]}">${evs}</div>`;
       })
       .join('');
-    return `<div class="wg-body${today ? ' is-today' : ''}" style="height:${height}px">${lines}${now}<div class="wg-lanes">${laneHtml}</div></div>`;
+    // data-date / data-hpx (and data-h on the hour lines, data-hall on the lanes) let a page tell where a point falls.
+    return `<div class="wg-body${today ? ' is-today' : ''}" data-date="${d}" data-hpx="${HOUR}" style="height:${height}px">${lines}${now}<div class="wg-lanes">${laneHtml}</div></div>`;
   };
 
   if (!hours.length)

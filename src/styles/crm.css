@@ -399,3 +399,10 @@ body.embed .crm { max-width: none; }
 .sk-bar, .sk-tile, .sk-row, .sk-grid { animation: sk-pulse 1.4s ease-in-out infinite; }
 @keyframes sk-pulse { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .sk-bar, .sk-tile, .sk-row, .sk-grid { animation: none; } }
+/* The Schedule: add forms in windows, and a card held and dragged to another day or time (src/crm/dragMove.ts). */
+dialog.sched-pop { width: min(820px, 94vw); }
+.week .wg-ev { -webkit-touch-callout: none; user-select: none; }
+.wg-ev.is-dragging { opacity: 0.3; }
+.wg-ghost { z-index: 1000; pointer-events: none; opacity: 0.92; box-shadow: 0 10px 28px rgb(23 34 74 / 0.35); }
+.wg-ghost.is-nowhere { opacity: 0.45; }
+body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; }

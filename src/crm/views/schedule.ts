@@ -10,6 +10,7 @@ import type { TimetableItem } from '../../lib/timetable';
 import { SITE } from '../../lib/site';
 import { hallNotice, quickAdd } from '../quickLesson';
 import { guestPay } from './payments';
+import { dragCards } from '../dragMove';
 
 const CHARGED = ['done', 'no_show', 'late_cancel'] as const;
 /** What was open before the last change, so the panel comes back after the redraw. */
@@ -112,16 +113,9 @@ export async function scheduleView(arg?: string) {
     now: { date: today(), min: nowParts[0] * 60 + nowParts[1] },
     perDay: matchMedia('(max-width: 760px)').matches,
     hourPx: 100, // room for a couple's names in a 45-minute lesson
-    cardMin: 115, // several lessons at once in a hall: the week scrolls sideways instead of squeezing them
     noClasses: t('emptyList'),
   }) || `<p class="muted">${t('emptyList')}</p>`;
-  setTimeout(() => {
-    fitCards(grid); // once it is on the page and has a size
-    // A busy week is wider than the window: start scrolled to today (or the day asked for).
-    const box = grid.closest<HTMLElement>('.scroll');
-    const head = grid.querySelector<HTMLElement>('.wg-head.is-today') ?? grid.querySelectorAll<HTMLElement>('.wg-head')[weekdayOf(day)];
-    if (box && head && box.scrollWidth > box.clientWidth) box.scrollLeft += head.getBoundingClientRect().left - box.getBoundingClientRect().left - 40;
-  });
+  setTimeout(() => fitCards(grid)); // once it is on the page and has a size
 
   // ── Money from someone who is not a client: a method, an amount, and straight to the confirmation ──
   const paidFor = (key: 'entry_id' | 'rental_id' | 'lesson_id', id: string) => guestPaid.filter((p) => p[key] === id).reduce((s, p) => s + Number(p.amount), 0);
@@ -341,6 +335,20 @@ export async function scheduleView(arg?: string) {
     detail.replaceChildren(...parts.filter((x): x is HTMLElement => !!x));
     if (scroll) detail.scrollIntoView({ block: 'nearest' });
   };
+  // Hold a planned lesson or a rental and drag it to another day, time or hall (the database still refuses clashes).
+  const entryOf = (ev: string) => { const [d, n] = ev.split('|'); return onGrid.get(d)?.[Number(n)]; };
+  dragCards(grid, (ev) => {
+    const e = entryOf(ev);
+    if (e?.lesson && ['planned', 'requested'].includes(e.lesson.status)) return e.lesson.minutes;
+    return e?.rental ? e.rental.minutes : null;
+  }, (ev, to) => {
+    const e = entryOf(ev)!;
+    const row = e.lesson ?? e.rental!;
+    const patch: Row = { held_on: to.date, start_time: to.time };
+    if (to.hall !== (row.hall ?? '')) patch.hall = to.hall;
+    if (row.held_on === to.date && hhmm(row.start_time) === to.time && !patch.hall) return;
+    done(ok(db!.from(e.lesson ? 'lessons' : 'rentals').update(patch).eq('id', row.id)));
+  });
   grid.onclick = (ev) => {
     const card = (ev.target as Element).closest<HTMLElement>('[data-ev]');
     if (!card) return;
@@ -377,6 +385,7 @@ export async function scheduleView(arg?: string) {
   const recheck = () => notice.check(date.value, time.value, Number(minutes.value), hall.value);
   for (const x of [date, time, minutes, hall]) x.addEventListener('change', recheck);
   const goTo = (iso: string) => {
+    for (const d of document.querySelectorAll<HTMLDialogElement>('dialog.sched-pop[open]')) d.close();
     flash(t('saved'));
     // Show the week it landed in: a new address redraws by itself, the same one needs a nudge.
     const target = `#/lessons/${iso}`;
@@ -487,6 +496,20 @@ export async function scheduleView(arg?: string) {
     ))
   );
 
+  // The add forms open in windows over the week, from the buttons beside its dates.
+  const popup = (label: Key, form: HTMLElement) => {
+    const status = () => document.getElementById('status')!;
+    const dlg = h('dialog', { className: 'popup sched-pop' },
+      h('button', { type: 'button', className: 'popup-close', textContent: '×', ariaLabel: t('close'), onclick: () => dlg.close() }), form);
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // the dimmed area outside
+    dlg.addEventListener('close', () => document.getElementById('view')!.after(status())); // messages show over the page again
+    const btn = h('button', { type: 'button', className: 'primary', textContent: t(label), onclick: () => { dlg.append(status()); dlg.showModal(); } });
+    return { dlg, btn };
+  };
+  const lessonPop = popup('btnLesson', lessonForm);
+  const eventPop = popup('btnEvent', eventForm);
+  const rentalPop = popup('btnRental', rentalForm);
+
   // Under the grid: what is not on it — cancelled lessons and classes, lessons without a time.
   const offLessons = lessons.filter((l) => !l.start_time || l.status === 'cancelled');
   const offClasses = classes.filter((c) => c.cancelled);
@@ -499,7 +522,9 @@ export async function scheduleView(arg?: string) {
         h('a', { href: `#/lessons/${addDays(start, -7)}`, className: 'btn', textContent: '‹', ariaLabel: addDays(start, -7) }),
         h('h1', {}, ltr(`${fmt(start, { day: 'numeric', month: 'short' })} – ${fmt(end, { day: 'numeric', month: 'short', year: 'numeric' })}`)),
         h('a', { href: `#/lessons/${addDays(start, 7)}`, className: 'btn', textContent: '›', ariaLabel: addDays(start, 7) }),
-        !dates.includes(today()) && h('a', { href: '#/lessons', className: 'btn', textContent: t('thisWeek') })
+        !dates.includes(today()) && h('a', { href: '#/lessons', className: 'btn', textContent: t('thisWeek') }),
+        h('span', { className: 'grow' }),
+        lessonPop.btn, eventPop.btn, rentalPop.btn
       ),
       overdue.length > 0 && h('p', { className: 'warn' }, `${t('needsConfirming')} `,
         ...overdue.flatMap((w, i) => [i > 0 && ', ', h('a', { href: `#/lessons/${w}`, textContent: fmt(w, { day: 'numeric', month: 'short' }) })])),
@@ -518,8 +543,6 @@ export async function scheduleView(arg?: string) {
         ))
       )
     ),
-    h('section', { className: 'card' }, lessonForm),
-    h('section', { className: 'card' }, eventForm),
-    h('section', { className: 'card' }, rentalForm)
+    lessonPop.dlg, eventPop.dlg, rentalPop.dlg
   );
 }
