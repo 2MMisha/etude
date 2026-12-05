@@ -41,7 +41,8 @@ const signupLink = (eventId: string) => `${SITE.siteUrl}/signup/?e=${eventId}`;
 interface Entry { key: string; item: TimetableItem; lesson?: Row; group?: Row; rental?: Row; event?: Row }
 type Part = HTMLElement | false | null | undefined | '';
 
-export async function scheduleView(arg?: string) {
+export async function scheduleView(arg?: string, focus?: string) {
+  if (focus) picked = focus; // #/lessons/<date>/<card key>: open that lesson or class (links from payouts)
   const day = /^\d{4}-\d{2}-\d{2}$/.test(arg ?? '') ? (arg as string) : today();
   const start = addDays(day, -weekdayOf(day));
   const end = addDays(start, 6);
@@ -359,6 +360,7 @@ export async function scheduleView(arg?: string) {
   for (const [d, list] of onGrid) {
     const n = list.findIndex((e) => e.key === picked);
     if (n >= 0) open(d, n, false);
+    if (n >= 0 && focus) setTimeout(() => detail.scrollIntoView({ block: 'center' }));
   }
 
   // ── Add a private lesson ──

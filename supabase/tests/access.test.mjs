@@ -439,6 +439,7 @@ await denied(as('admin', 'update public.students set partner_id = id where id = 
 
 // Payouts bring down what is owed to the trainer; an expense must say what it was for.
 await ins('trainer_payouts', { trainer_id: misha.id, amount: 200 });
+await denied(ins('trainer_payouts', { trainer_id: misha.id, amount: 1, period_from: '2026-12-10', period_to: '2026-12-01' }), /payout_period/);
 assert.deepEqual(await earned(misha), { earned: 280, paid: 200, owed: 80 });
 await denied(ins('expenses', { amount: 50, comment: ' ' }), /check/);
 await ins('expenses', { amount: 50, comment: 'floor wax' });
