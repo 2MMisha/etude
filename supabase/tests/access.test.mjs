@@ -385,6 +385,31 @@ for (const who of ['trainer', 'client', 'nobody']) {
   await denied(one(who, 'select public.record_payment($1::jsonb, $2::jsonb)', [JSON.stringify({ method: 'cash', payer_name: 'x', amount: 1 }), '[]']), /row-level security/);
 }
 
+// Services: one sale puts one charge on each chosen student, in the family's language; it is paid like any line.
+const sell = (who, s, ids) => one(who, 'select public.sell_service($1::jsonb, $2::uuid[]) id', [JSON.stringify(s), ids]);
+await as('admin', `update public.clients set lang = 'ru' where id = $1`, [family.id]);
+const owedBefore = (await balance()).balance;
+const sale = (await sell('admin', { name: { he: 'ביטוח', ru: 'Страховка', en: 'Insurance' }, amount: 50, sold_on: '2026-12-05', comment: 'season' }, [a.id, b.id])).id;
+assert.deepEqual((await as('admin', `select kind, description, day::text, amount::float, comment from public.charges where sale_id = $1 order by student_id`, [sale])).rows,
+  [a, b].map(() => ({ kind: 'service', description: 'Страховка', day: '2026-12-05', amount: 50, comment: 'season' })));
+assert.equal((await balance()).balance, owedBefore + 100);
+await denied(sell('admin', { name: { he: '', ru: '', en: '' }, amount: 10 }, [a.id]), /service_named/);
+await denied(sell('admin', { name: { he: 'x' }, amount: 10 }, []), /at least one/);
+for (const who of ['trainer', 'client', 'nobody']) {
+  await denied(sell(who, { name: { he: 'x' }, amount: 1 }, [a.id]), /staff only/);
+  assert.equal(await count(who, 'service_sales'), 0, `${who} reads no sales`);
+}
+await denied(as('anon', 'select * from public.service_sales'), /permission denied/);
+// Paid in part: the sale can no longer be deleted; unpaid, it goes with its charges.
+const saleLine = (await one('admin', 'select id from public.charges where sale_id = $1 and student_id = $2', [sale, a.id])).id;
+const salePay = (await pay('admin', { amount: 50 }, [{ charge_id: saleLine, amount: 50 }])).id;
+await denied(as('admin', 'delete from public.service_sales where id = $1', [sale]), /foreign key/);
+const sale2 = (await sell('admin', { name: { he: 'נזק', ru: 'Ущерб', en: 'Damage' }, amount: 30 }, [b.id])).id;
+await as('admin', 'delete from public.service_sales where id = $1', [sale2]);
+assert.equal((await as('admin', 'select 1 from public.charges where sale_id = $1', [sale2])).rows.length, 0);
+await as('admin', `update public.payments set voided = true, void_reason = 'test' where id = $1`, [salePay]);
+await as('admin', `update public.clients set lang = 'he' where id = $1`, [family.id]);
+
 // Dance partners always point at each other, and changing one side lets the old partner go.
 const partnerOf = async (s) => (await one('admin', 'select partner_id from public.students where id = $1', [s.id])).partner_id;
 await as('admin', 'update public.students set partner_id = $1 where id = $2', [partner.id, b.id]);

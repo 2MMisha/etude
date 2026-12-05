@@ -13,6 +13,7 @@ import { scheduleView } from './views/schedule';
 import { homeView } from './views/home';
 import { dashboardView } from './views/dashboard';
 import { logView } from './views/log';
+import { servicesView } from './views/services';
 
 const ROUTES: Record<string, (arg?: string, sub?: string, extra?: string) => Promise<HTMLElement>> = {
   home: homeView,
@@ -24,12 +25,13 @@ const ROUTES: Record<string, (arg?: string, sub?: string, extra?: string) => Pro
   lessons: scheduleView,
   trainersTab: trainersView,
   debts: debtsView,
+  services: servicesView,
   reports: reportsView,
   receipt: receiptView,
   settings: settingsView,
   accounts: accountsView,
 };
-const TABS: Key[] = ['dashboard', 'clients', 'month', 'lessons', 'debts', 'trainersTab', 'reports', 'settings', 'accounts', 'log'];
+const TABS: Key[] = ['dashboard', 'clients', 'month', 'lessons', 'debts', 'services', 'trainersTab', 'reports', 'settings', 'accounts', 'log'];
 // On a phone the tabs are a bar at the bottom: these four, and "More" for the rest (crm.css).
 const MAIN: Key[] = ['dashboard', 'clients', 'lessons', 'debts'];
 // Line icons (24×24, drawn with the text colour), in the style of the Lucide set.
@@ -40,6 +42,7 @@ const ICON: Record<string, string> = {
   month: CAL,
   lessons: `${CAL}M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01`,
   debts: 'M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4',
+  services: 'M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8zM7 7h.01',
   trainersTab: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   reports: 'M3 3v18h18M18 17V9M13 17V5M8 17v-3',
   settings: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
@@ -167,7 +170,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/crm/sw.js',
 // On a computer a client opens in a window over the list it was chosen from;
 // closing it (×, Esc, a click outside, or Back) returns to that list as it was.
 // On a phone the client is its own screen, as before.
-const UNDER = new Set(['dashboard', 'clients', 'month', 'lessons', 'debts', 'trainersTab', 'reports', 'log', 'home', 'accounts', 'settings']);
+const UNDER = new Set(['dashboard', 'clients', 'month', 'lessons', 'debts', 'services', 'trainersTab', 'reports', 'log', 'home', 'accounts', 'settings']);
 const roomy = () => matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)').matches;
 const status = document.getElementById('status')!;
 const popBody = h('div', {});

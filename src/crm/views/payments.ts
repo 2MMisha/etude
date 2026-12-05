@@ -3,6 +3,7 @@
 // report with its Excel export.
 import { getLang, t, tIn, LOCALE, type Key, type Lang } from '../i18n';
 import { tillCanvas, escposFromCanvas, sendToTill } from '../escpos';
+import { serviceList, clientServiceBox } from './services';
 import { db, h, get, ok, nav, input, select, field, sureButton, flash, money, ltr, telLink, today, type Row, nameIn, keep, addTableTools, discountText } from '../ui';
 
 const METHODS = ['cash', 'transfer', 'bit', 'cheque', 'standing_order'] as const;
@@ -20,11 +21,12 @@ export const methodText = (lang: Lang, p: Row) =>
 
 // ── The payments card on a client's page ─────────────────────────────────────
 export async function paymentsCard(client: Row, students: Row[], charges: Row[]) {
-  const [balances, payments, perCharge, bizRow] = await Promise.all([
+  const [balances, payments, perCharge, bizRow, serviceItems] = await Promise.all([
     get<Row[]>(db!.from('client_balances').select('*').eq('client_id', client.id)),
     get<Row[]>(db!.from('payments').select('*, payment_lines(charge_id, amount)').eq('client_id', client.id).order('number', { ascending: false })),
     get<Row[]>(db!.from('charge_balances').select('charge_id, owed').in('student_id', students.map((s) => s.id))),
     get<Row[]>(db!.from('settings').select('value').eq('id', 'business')),
+    serviceList(),
   ]);
   const bal = balances[0] ?? { balance: 0, credit: 0 };
   const chargeText = (id: string) => {
@@ -198,6 +200,7 @@ export async function paymentsCard(client: Row, students: Row[], charges: Row[])
   return h('section', { className: 'card' },
     h('h2', { textContent: t('payments') }),
     headline,
+    clientServiceBox(client, students, serviceItems),
     form,
     h('div', { className: 'stack' }, stHead, h('div', { className: 'row' }, scope, tillButton(() => ({
       L: lang, biz: bizRow[0]?.value ?? {}, title: t('statement'), voided: '',

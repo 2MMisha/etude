@@ -4,6 +4,7 @@ import { t, getLang } from '../i18n';
 import { pick, type L } from '../forms';
 import { WEEKDAY } from './schedule';
 import { tillButton } from './payments';
+import { servicesSettings } from './services';
 import { db, h, get, ok, nav, input, number, checkbox, select, field, sureButton, flash, type Row, discountField } from '../ui';
 
 const PER_WEEK = [1, 2, 3];
@@ -281,5 +282,5 @@ export async function settingsView() {
     h('p', { className: 'muted' }, say('Ссылка на регистрацию для всех семей: ', 'קישור ההרשמה לכל המשפחות: ', 'Registration link for every family: '), h('bdi', { dir: 'ltr', textContent: `${location.origin}/student/family/` }))
   );
 
-  return h('div', { className: 'stack' }, h('h1', { textContent: t('settings') }), programmes, trainersCard, others, groupsCard, slotsCard, discounts, business, docs);
+  return h('div', { className: 'stack' }, h('h1', { textContent: t('settings') }), programmes, trainersCard, others, groupsCard, slotsCard, discounts, servicesSettings(settings.find((x) => x.id === 'services')?.value), business, docs);
 }
