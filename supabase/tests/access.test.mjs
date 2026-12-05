@@ -439,6 +439,16 @@ await denied(as('admin', 'update public.students set partner_id = id where id = 
 
 // Payouts bring down what is owed to the trainer; an expense must say what it was for.
 await ins('trainer_payouts', { trainer_id: misha.id, amount: 200 });
+// ...and tells the trainer's app (no key here, so it is only logged, not sent).
+{
+  const log = await one('admin', 'select body, sent, note from public.push_log order by id desc limit 1');
+  assert.match(log.body, /200/);
+  assert.equal(log.sent, false);
+  assert.match(log.note, /^trainer page \S+/);
+  await ins('trainer_payouts', { trainer_id: misha.id, amount: 0.5, comment: 'bonus for the show' });
+  assert.match((await one('admin', 'select body from public.push_log order by id desc limit 1')).body, /0\.50 .*\n bonus for the show$|bonus for the show$/s);
+  await as('admin', 'delete from public.trainer_payouts where amount = 0.5');
+}
 await denied(ins('trainer_payouts', { trainer_id: misha.id, amount: 1, period_from: '2026-12-10', period_to: '2026-12-01' }), /payout_period/);
 assert.deepEqual(await earned(misha), { earned: 280, paid: 200, owed: 80 });
 await denied(ins('expenses', { amount: 50, comment: ' ' }), /check/);
