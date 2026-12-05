@@ -13,7 +13,7 @@ export const dateText = (lang: Lang, iso: string) => new Date(`${iso}T12:00:00Z`
 const sum = (rows: Row[], key = 'amount') => rows.reduce((s, r) => s + Number(r[key]), 0);
 /** What a charge is for, in a given language: "Kids 2×45, November 2026". */
 export const chargeLabel = (lang: Lang, c: Row) =>
-  [c.kind === 'private' ? `${tIn(lang, 'privateLesson')}: ${c.description}` : c.kind === 'entry' ? `${tIn(lang, 'oneTimeEntry')}: ${c.description}` : c.description, c.month ? monthName(lang, c.month) : c.day && dateText(lang, c.day)].filter(Boolean).join(', ') || c.comment || '';
+  [c.kind === 'private' ? `${tIn(lang, 'privateLesson')}: ${c.description}` : c.kind === 'entry' ? `${tIn(lang, 'oneTimeEntry')}: ${c.description}` : c.kind === 'rental' ? `${tIn(lang, 'rentals')}: ${c.description}` : c.description, c.month ? monthName(lang, c.month) : c.day && dateText(lang, c.day)].filter(Boolean).join(', ') || c.comment || '';
 /** A WhatsApp chat with the text ready. Israeli numbers are typed 05x…, WhatsApp wants 9725x…. */
 const waLink = (phone: string, text: string) => `https://wa.me/${phone.replace(/\D/g, '').replace(/^0/, '972')}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 export const methodText = (lang: Lang, p: Row) =>
@@ -554,7 +554,7 @@ async function guestDebts(): Promise<Row[]> {
   const now = today();
   const [entries, rentals, lessons, paid] = await Promise.all([
     get<Row[]>(db!.from('entries').select('id, held_on, group_id, guest_name, phone, amount, events(title), groups(name)').is('student_id', null).gt('amount', 0).lte('held_on', now)),
-    get<Row[]>(db!.from('rentals').select('id, held_on, start_time, hall, who, price').gt('price', 0).lte('held_on', now)),
+    get<Row[]>(db!.from('rentals').select('id, held_on, start_time, hall, who, price').is('student_id', null).gt('price', 0).lte('held_on', now)),
     get<Row[]>(db!.from('lessons').select('id, held_on, minutes, price, guest_name, trainers(full_name), lesson_students(id)').neq('guest_name', '').in('status', ['done', 'no_show', 'late_cancel']).gt('price', 0)),
     get<Row[]>(db!.from('payments').select('amount, entry_id, rental_id, lesson_id').eq('voided', false).or('entry_id.not.is.null,rental_id.not.is.null,lesson_id.not.is.null')),
   ]);

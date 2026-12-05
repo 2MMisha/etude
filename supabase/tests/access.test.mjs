@@ -385,6 +385,23 @@ for (const who of ['trainer', 'client', 'nobody']) {
   await denied(one(who, 'select public.record_payment($1::jsonb, $2::jsonb)', [JSON.stringify({ method: 'cash', payer_name: 'x', amount: 1 }), '[]']), /row-level security/);
 }
 
+// A rental can be a client's student: the price is owed on their account and follows the rental.
+const owedAtRent = (await balance()).balance;
+const clientRent = await ins('rentals', { held_on: '2026-12-09', start_time: '20:00', minutes: 60, hall: 'Small Hall', who: 'Child A', student_id: a.id, price: 90 });
+const rentLine = async () => (await as('admin', 'select kind, amount::float, description from public.charges where rental_id = $1', [clientRent.id])).rows;
+assert.deepEqual(await rentLine(), [{ kind: 'rental', amount: 90, description: 'Small Hall 20:00' }]);
+assert.equal((await balance()).balance, owedAtRent + 90);
+await as('admin', 'update public.rentals set price = 100 where id = $1', [clientRent.id]);
+assert.deepEqual((await rentLine()).map((r) => r.amount), [100]);
+await as('admin', 'update public.rentals set price = null where id = $1', [clientRent.id]);
+assert.deepEqual(await rentLine(), []);
+await as('admin', 'update public.rentals set price = 100 where id = $1', [clientRent.id]);
+const rentCharge = (await one('admin', 'select id from public.charges where rental_id = $1', [clientRent.id])).id;
+const rentPay = (await pay('admin', { amount: 100 }, [{ charge_id: rentCharge, amount: 100 }])).id;
+await denied(as('admin', 'delete from public.rentals where id = $1', [clientRent.id]), /foreign key/);
+await denied(as('admin', 'update public.rentals set student_id = $1 where id = $2', [b.id, clientRent.id]), /foreign key/);
+await as('admin', `update public.payments set voided = true, void_reason = 'test' where id = $1`, [rentPay]);
+
 // Services: one sale puts one charge on each chosen student, in the family's language; it is paid like any line.
 const sell = (who, s, ids) => one(who, 'select public.sell_service($1::jsonb, $2::uuid[]) id', [JSON.stringify(s), ids]);
 await as('admin', `update public.clients set lang = 'ru' where id = $1`, [family.id]);

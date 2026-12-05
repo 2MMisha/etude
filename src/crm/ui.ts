@@ -267,14 +267,15 @@ export const studentLabel = (s: Row) => nameIn(s);
  * and Enter), × clears it. Behaves like a <select> for the code around it: it has
  * .value (the student id, '' for none) and calls onchange(id) on a choice.
  * `empty` names the "nobody" choice (e.g. "Guest"); `required` refuses the form without a choice.
+ * `free`: a name that matches nobody may stay typed (a guest); it is .text, and .value is ''.
  */
-export function studentPicker(students: Row[], value: string, onchange: (id: string) => void = () => {}, opts: { empty?: string; required?: boolean; ariaLabel?: string } = {}) {
+export function studentPicker(students: Row[], value: string, onchange: (id: string) => void = () => {}, opts: { empty?: string; required?: boolean; ariaLabel?: string; free?: boolean; text?: string } = {}) {
   let current = value;
   const labelOf = (id: string) => { const s = students.find((x) => x.id === id); return s ? studentLabel(s) : ''; };
-  const field = h('input', { type: 'text', autocomplete: 'off', placeholder: opts.empty ?? '—', required: !!opts.required, ariaLabel: opts.ariaLabel ?? '', value: labelOf(current) });
+  const field = h('input', { type: 'text', autocomplete: 'off', placeholder: opts.empty ?? '—', required: !!opts.required, ariaLabel: opts.ariaLabel ?? '', value: labelOf(current) || (opts.free ? opts.text ?? '' : '') });
   const list = h('ul', { className: 'picker-list', role: 'listbox', hidden: true });
   const clear = h('button', { type: 'button', className: 'x', textContent: '×', title: opts.empty ?? '—', ariaLabel: opts.empty ?? '—', hidden: !current });
-  const box = h('div', { className: 'picker' }, field, clear, list) as HTMLDivElement & { value: string };
+  const box = h('div', { className: 'picker' }, field, clear, list) as HTMLDivElement & { value: string; text: string };
   let shown: Row[] = [];
   let active = 0;
   const choose = (id: string) => {
@@ -296,7 +297,11 @@ export function studentPicker(students: Row[], value: string, onchange: (id: str
     list.hidden = !shown.length;
   };
   field.onfocus = () => { field.select(); draw(); };
-  field.oninput = () => { active = 0; draw(); };
+  field.oninput = () => {
+    if (opts.free && current) { current = ''; clear.hidden = true; onchange(''); } // typing again: a guest until a student is chosen
+    active = 0;
+    draw();
+  };
   field.onkeydown = (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
@@ -308,11 +313,12 @@ export function studentPicker(students: Row[], value: string, onchange: (id: str
     } else if (e.key === 'Escape') list.hidden = true;
   };
   // Leaving the field without a choice puts back what was chosen (or nothing).
-  field.onblur = () => { list.hidden = true; field.value = labelOf(current); };
+  field.onblur = () => { list.hidden = true; if (!opts.free || current) field.value = labelOf(current); };
   clear.onclick = () => choose('');
   Object.defineProperty(box, 'value', {
     get: () => current,
     set: (id: string) => { current = id ?? ''; field.value = labelOf(current); clear.hidden = !current; },
   });
+  Object.defineProperty(box, 'text', { get: () => (current ? labelOf(current) : field.value.trim()) });
   return box;
 }

@@ -52,7 +52,7 @@ export async function scheduleView(arg?: string) {
     get<Row[]>(db!.from('rentals').select('*').gte('held_on', start).lte('held_on', end)),
     get<Row[]>(db!.from('trainers').select('id, full_name').eq('archived', false).order('full_name')),
     get<Row[]>(db!.from('trainer_rates').select('*').order('minutes')),
-    get<Row[]>(db!.from('students').select('id, full_name, full_name_en, partner_id').eq('archived', false).order('full_name')),
+    get<Row[]>(db!.from('students').select('id, client_id, full_name, full_name_en, partner_id').eq('archived', false).order('full_name')),
     get<Row[]>(db!.from('settings').select('value').eq('id', 'halls')),
     get<Row[]>(db!.from('lessons').select('held_on').eq('status', 'planned').lt('held_on', today()).order('held_on').limit(100)),
     get<Row[]>(db!.from('events').select('*').gte('held_on', start).lte('held_on', end)),
@@ -304,10 +304,16 @@ export async function scheduleView(arg?: string) {
     const text = (key: string, type = 'text', props: Row = {}) =>
       h('input', { type, value: r[key] ?? '', ...props, onchange: (ev: Event) => { const v = (ev.target as HTMLInputElement).value.trim(); if (v || key === 'price' || key === 'note') save({ [key]: key === 'price' ? (v === '' ? null : Number(v)) : key === 'minutes' ? Number(v) : v }); } });
     const paid = paidFor('rental_id', r.id);
+    // Who: a client's student (the price goes on their account) or a guest by name (pays here).
+    const who = studentPicker(students, r.student_id ?? '', (id) => { if (id) save({ student_id: id, who: who.text }); }, { free: true, text: r.who, ariaLabel: t('who'), empty: t('whoOrGuest') });
+    who.addEventListener('focusout', () => setTimeout(() => {
+      if (!who.value && who.text && (r.student_id || who.text !== r.who)) save({ student_id: null, who: who.text });
+    }, 0));
+    const client = students.find((s) => s.id === r.student_id)?.client_id;
     return [
       h('p', { className: 'quote' }, `🔑 ${r.who} · `, ltr(`${dayText(r.held_on)} ${hhmm(r.start_time)}–${plus(r.start_time, r.minutes)}`), ` · ${r.hall || '—'}`, r.price != null && ' · ', r.price != null && ltr(money(r.price))),
       h('div', { className: 'grid' },
-        field(t('who'), text('who')), field(t('date'), text('held_on', 'date')),
+        field(t('who'), who), field(t('date'), text('held_on', 'date')),
         field(t('time'), h('input', { type: 'time', step: 300, value: hhmm(r.start_time), onchange: (ev: Event) => { const v = (ev.target as HTMLInputElement).value; if (v) save({ start_time: v }); } })),
         field(t('minutes'), text('minutes', 'number', { min: 1, className: 'num' })),
         field(t('hall'), select(hallOptions, r.hall, (v) => save({ hall: v }))),
@@ -315,7 +321,8 @@ export async function scheduleView(arg?: string) {
         field(t('comment'), text('note'), 'wide')
       ),
       h('label', { className: 'row' }, h('input', { type: 'checkbox', checked: !!r.full_hall, onchange: (ev: Event) => save({ full_hall: (ev.target as HTMLInputElement).checked }) }), t('fullRental'), h('small', { className: 'muted', textContent: ` — ${t('fullRentalHint')}` })),
-      r.price != null && (paid >= Number(r.price)
+      r.student_id && r.price != null && h('p', { className: 'muted' }, `${t('onAccount')}: `, client ? h('a', { href: `#/client/${client}/pay`, textContent: r.who }) : r.who),
+      !r.student_id && r.price != null && (paid >= Number(r.price)
         ? h('p', { className: 'muted' }, `✓ ${t('paid')}: `, ltr(money(paid)))
         : h('div', { className: 'row' }, h('span', {}, `${t('owed')}: `, ltr(money(Number(r.price) - paid))),
             guestPay(r.who, `${t('rentals')}${r.hall ? `, ${r.hall}` : ''}, ${dayText(r.held_on)} ${hhmm(r.start_time)}–${plus(r.start_time, r.minutes)}`, Number(r.price) - paid, { rental_id: r.id }))),
@@ -420,7 +427,7 @@ export async function scheduleView(arg?: string) {
   const rTime = h('input', { type: 'time', step: 300, required: true });
   const rMinutes = h('input', { type: 'number', min: 1, value: 60, className: 'num', required: true });
   const rHall = select(halls.map((x): [string, string] => [x, x]), halls[0] ?? '', () => {});
-  const rWho = h('input', { type: 'text', required: true });
+  const rWho = studentPicker(students, '', () => {}, { free: true, ariaLabel: t('who'), empty: t('whoOrGuest') });
   const rPrice = h('input', { type: 'number', min: 0, step: 'any', className: 'num' });
   const rNote = h('input', { type: 'text' });
   const rFull = h('input', { type: 'checkbox' });
@@ -435,7 +442,8 @@ export async function scheduleView(arg?: string) {
   );
   rentalForm.onsubmit = async (ev) => {
     ev.preventDefault();
-    const saved = await ok(db!.from('rentals').insert({ held_on: rDate.value, start_time: rTime.value, minutes: Number(rMinutes.value), hall: rHall.value, who: rWho.value.trim(), price: rPrice.value === '' ? null : Number(rPrice.value), note: rNote.value.trim(), full_hall: rFull.checked }));
+    if (!rWho.text) return flash(t('needName'), true);
+    const saved = await ok(db!.from('rentals').insert({ held_on: rDate.value, start_time: rTime.value, minutes: Number(rMinutes.value), hall: rHall.value, who: rWho.text, student_id: rWho.value || null, price: rPrice.value === '' ? null : Number(rPrice.value), note: rNote.value.trim(), full_hall: rFull.checked }));
     if (saved) goTo(rDate.value);
   };
 
