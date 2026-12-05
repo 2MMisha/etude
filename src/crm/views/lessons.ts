@@ -47,13 +47,11 @@ export async function trainersView() {
   const row = (x: Row) => {
     const b = balances.find((y) => y.trainer_id === x.id) ?? { earned: 0, paid: 0, owed: 0 };
     const amount = h('input', { type: 'number', step: 'any', className: 'num', value: Number(b.owed) > 0 ? Number(b.owed) : '', ariaLabel: t('amount') });
+    // No dates to type: a payout covers everything since the trainer's last one, up to today.
     const last = lastTo(x.id);
-    const from = h('input', { type: 'date', value: last ? addDays(last, 1) : PAY_FROM, ariaLabel: say('С', 'מ-', 'From') });
-    const to = h('input', { type: 'date', value: today(), ariaLabel: say('По', 'עד', 'To') });
-    const covers = h('small', { className: 'muted' });
-    const show = () => { covers.textContent = from.value && to.value ? summary(workOf(x.id, from.value, to.value)) : ''; };
-    from.onchange = to.onchange = show;
-    show();
+    const to = today();
+    const from = last && last < to ? addDays(last, 1) : last ?? PAY_FROM;
+    const covers = h('small', { className: 'muted', textContent: summary(workOf(x.id, from, to)) });
     const note = h('input', { type: 'text', placeholder: t('comment') });
     return h('tr', { className: x.archived ? 'off' : '' },
       h('td', {}, x.full_name),
@@ -61,11 +59,9 @@ export async function trainersView() {
       h('td', {}, ltr(money(b.paid))),
       h('td', { className: Number(b.owed) > 0 ? 'owes' : '' }, ltr(money(b.owed))),
       h('td', { className: 'actions' }, h('div', { className: 'stack' },
-        h('div', { className: 'row' }, amount, from, '–', to),
-        h('div', { className: 'row' }, note, h('button', { type: 'button', textContent: t('recordPayout'), onclick: async () => {
+        h('div', { className: 'row' }, amount, note, h('button', { type: 'button', textContent: t('recordPayout'), onclick: async () => {
           if (!(Number(amount.value) > 0)) return flash(t('needAmount'), true);
-          if (!from.value || !to.value || from.value > to.value) return flash(say('Проверьте период: «с» не позже «по».', 'יש לבדוק את התקופה: "מ-" לא אחרי "עד".', 'Check the period: "from" not after "to".'), true);
-          if (await ok(db!.from('trainer_payouts').insert({ trainer_id: x.id, amount: Number(amount.value), comment: note.value.trim(), period_from: from.value, period_to: to.value }))) nav.refresh();
+          if (await ok(db!.from('trainer_payouts').insert({ trainer_id: x.id, amount: Number(amount.value), comment: note.value.trim(), period_from: from, period_to: to }))) nav.refresh();
         } })),
         covers))
     );
