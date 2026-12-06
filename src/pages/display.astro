@@ -99,7 +99,7 @@ const promo = {
       <main class="promoview" id="promoView" hidden></main>
 
       <footer class="bottom">
-        <span>etude.ristar.co</span>
+        <span class="bottom__site">etude.ristar.co</span>
         <div class="ticker" id="ticker"></div>
         <span id="note"></span>
       </footer>
@@ -465,7 +465,6 @@ const promo = {
       function renderTicker(date: Date) {
         const box = $('ticker');
         const parts: string[] = [];
-        const nowMin = minuteOf(date);
         const bdays = birthdays.filter((b) => b.day === date.getDate() && b.month === date.getMonth() + 1);
         if (bdays.length)
           parts.push(`${iconSvg('fireworks')}<b>${t.bday}, ${bdays.map((b) => esc((lang === 'he' ? b.he : b.en || b.he) || b.he)).join(', ')}!</b>`);
@@ -475,10 +474,11 @@ const promo = {
           return d;
         };
         const whenOf = (d: Date, k: number) => (k ? d.toLocaleDateString(t.locale, { weekday: 'short', day: 'numeric', month: 'numeric' }) : t.today2);
-        for (let k = 0; k < 14; k++) {
+        // From tomorrow: today's classes are on the screen already (owner, 2026-12-06).
+        for (let k = 1; k < 14; k++) {
           const d = day(k);
           for (const i of itemsOf(d).items)
-            if (i.title.startsWith('★') && (k || timeToMinutes(i.end) > nowMin))
+            if (i.title.startsWith('★'))
               parts.push(`<b dir="auto">${esc(i.title)}</b><bdi>${whenOf(d, k)}</bdi><bdi dir="ltr">${i.start}</bdi>`);
         }
         for (let k = 1; k <= 30; k++) {
@@ -523,6 +523,15 @@ const promo = {
         const { data } = await crm.rpc('school_birthdays');
         if (Array.isArray(data)) birthdays = data;
       }
+      // Owner or admin. Offline (the check cannot be made) a saved sign-in is enough,
+      // so the TV keeps showing after a power cut without the internet.
+      async function allowed() {
+        const { data: { session } } = await crm.auth.getSession();
+        if (!session) return false;
+        const { data, error } = await crm.from('profiles').select('roles').eq('id', session.user.id).maybeSingle();
+        if (error) return true;
+        return (data?.roles ?? []).some((r: string) => r === 'owner' || r === 'admin');
+      }
       async function showLogin() {
         const { data: { session } } = await crm.auth.getSession();
         const form = document.createElement('form');
@@ -543,10 +552,13 @@ const promo = {
           const f = new FormData(form);
           const { error } = await crm.auth.signInWithPassword({ email: String(f.get('email')), password: String(f.get('password')) });
           if (error) return void ($('loginMsg').textContent = '✕');
+          if (!(await allowed())) {
+            await crm.auth.signOut();
+            return void ($('loginMsg').textContent = 'Нужен вход владельца или администратора · נדרשת כניסת מנהל · Owner or admin only');
+          }
           location.href = location.pathname; // back to the show, signed in
         };
       }
-      if (params.has('login')) showLogin();
 
       // Only touch the DOM when the content actually changed, so running
       // scroll animations aren't restarted by the 5-second refresh.
@@ -858,25 +870,35 @@ const promo = {
         render();
       }
 
-      load();
-      const loadExtras = () => Promise.all([loadHeadlines(), loadBirthdays()]).then(render);
-      loadExtras();
-      setInterval(loadExtras, 30 * 60 * 1000);
-      // Re-fit once the web fonts arrive (they change text widths/heights).
-      document.fonts?.ready.then(() => render());
-      setInterval(load, 2 * 60 * 1000);
-      setInterval(render, 5 * 1000);
-      // Reload a few times a day so the TV also picks up changes to this page itself.
-      setTimeout(() => location.reload(), 6 * 60 * 60 * 1000);
+      // The show starts only on a TV signed in with an owner's or admin's login (owner, 2026-12-06).
+      function start() {
+        load();
+        const loadExtras = () => Promise.all([loadHeadlines(), loadBirthdays()]).then(render);
+        loadExtras();
+        setInterval(loadExtras, 30 * 60 * 1000);
+        // Re-fit once the web fonts arrive (they change text widths/heights).
+        document.fonts?.ready.then(() => render());
+        setInterval(load, 2 * 60 * 1000);
+        setInterval(render, 5 * 1000);
+        // Reload a few times a day so the TV also picks up changes to this page itself.
+        setTimeout(() => location.reload(), 6 * 60 * 60 * 1000);
 
-      // Keep the TV/monitor from sleeping where the browser allows it.
-      const wakeLock = () => (navigator as any).wakeLock?.request('screen').catch(() => {});
-      wakeLock();
-      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wakeLock());
-      // Click/tap anywhere to go full-screen.
-      document.addEventListener('click', () => {
-        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
-      });
+        // Keep the TV/monitor from sleeping where the browser allows it.
+        const wakeLock = () => (navigator as any).wakeLock?.request('screen').catch(() => {});
+        wakeLock();
+        document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wakeLock());
+        // Click/tap anywhere to go full-screen.
+        document.addEventListener('click', () => {
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+        });
+      }
+      if (params.has('login')) showLogin();
+      else
+        allowed().then((ok) => {
+          if (ok) return start();
+          $('screen').hidden = true;
+          showLogin();
+        });
     </script>
 
     <style is:global>
@@ -1161,6 +1183,7 @@ const promo = {
       .rentside__later { font-size: 1.5rem; font-weight: 600; color: var(--color-silver-300); }
 
       .bottom { display: flex; justify-content: space-between; align-items: center; gap: 2rem; font-size: 1.05rem; color: var(--color-silver-300); }
+      .bottom__site { font-size: 0.75rem; opacity: 0.7; white-space: nowrap; }
       .ticker {
         flex: 1 1 0; inline-size: 0; min-inline-size: 0; overflow: hidden; font-size: 1.3rem; color: #fff; /* width 0: its long line never widens the page */
         -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
