@@ -40,7 +40,6 @@ const news = await Promise.all(
   (await getPublishedNews())
     .filter((post) => !post.data.hideOnDisplay)
     .sort((a, b) => b.data.date.localeCompare(a.data.date))
-    .slice(0, 3)
     .map(async (post) => ({
       image: post.data.image || '',
       title: post.data.title,
@@ -546,6 +545,8 @@ const promo = {
           dates,
           byDate,
           fitHeight: avail,
+          hideEmptyLanes: true,
+          startOnly: true,
           minHourPx: HOUR_REM * rem, // big enough to read; what does not fit scrolls (scrollWeek)
           now: { date: todayIso, min: minutes },
           noClasses: '—',
@@ -553,15 +554,14 @@ const promo = {
           dayHead: (iso) =>
             iso < todayIso
               ? `<b>${new Date(`${iso}T12:00:00`).toLocaleDateString(t.locale, { weekday: 'short' })}</b><small>${all.get(iso)!.length ? `✓ ${all.get(iso)!.length}` : '—'}</small>`
-              : `<b>${new Date(`${iso}T12:00:00`).toLocaleDateString(t.locale, { weekday: 'long' })}</b>
+              : `<b>${new Date(`${iso}T12:00:00`).toLocaleDateString(t.locale, { weekday: all.get(iso)!.length ? 'long' : 'short' })}</b>
                 <small>${iso === todayIso ? `${t.today2} · ` : ''}${dm(iso)}</small>`,
           who: (i) => (isRent(i) ? t.rental : i.column),
           colorClass: (i) => `c${colorOf(i.column)}`,
           isDone: (iso, i) => iso < todayIso || (iso === todayIso && timeToMinutes(i.end) <= minutes),
         }));
-        const grid = $('weekView').querySelector<HTMLElement>('.wg');
-        if (grid) grid.style.gridTemplateColumns = ['3.8rem', ...dates.map((iso) => `minmax(0, ${iso < todayIso ? 0.4 : 1}fr)`)].join(' ');
-        fitCards($('weekView'), 0.55 * rem);
+        // Day widths come from weekGrid: as wide as the classes a day holds at once; an empty or past day narrow.
+        fitCards($('weekView'), 0.55 * rem, true);
         scrollWeek(avail, rem);
         const notes = [];
         if (fromTemplate) notes.push(t.template);

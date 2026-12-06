@@ -68,7 +68,7 @@
 .wg-ev__title { font-weight: 700; }
 .wg-ev__who { font-size: 0.9em; font-weight: 600; opacity: 0.75; }
 .wg-ev.is-tight .wg-ev__title { overflow-wrap: anywhere; }
-.wg-ev.is-tight .wg-ev__who { display: none; }
+.wg-ev.is-tight .wg-ev__who, .wg-ev.no-who .wg-ev__who { display: none; }
 .wg-ev.is-short { flex-direction: row; flex-wrap: wrap; column-gap: 4px; align-content: flex-start; }
 .wg-ev.is-rent {
   --c: #ffb547; background: repeating-linear-gradient(135deg, #fff4e0 0 8px, #fffaf1 8px 16px);

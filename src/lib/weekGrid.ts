@@ -17,6 +17,8 @@ export interface WeekGridOptions {
   perDay?: boolean; // narrow screens: every day its own grid, stacked
   fitHeight?: number; // px for the grid body: the hour height is chosen to fill it (the studio TV)
   hourPx?: number; // px per hour, when not fitHeight (default HOUR_PX)
+  hideEmptyLanes?: boolean; // a hall with nothing that day takes no room, and an empty day is narrow (the TV)
+  startOnly?: boolean; // cards show only the start time (the TV)
   minHourPx?: number; // with fitHeight: never smaller than this; the caller scrolls what does not fit (the TV)
   cardMin?: number; // px: the narrowest a card may get; the week grows wider instead (the caller lets it scroll)
   noClasses: string;
@@ -83,8 +85,8 @@ function grid(o: WeekGridOptions, dates: string[]): string {
     const items = itemsOf(d).map((item, n) => ({ item, n }));
     return [d, lanes.map((l) => place(items.filter((x) => (x.item.hall ?? '') === l)))];
   }));
-  const laneW = (d: string) => placed.get(d)!.map((ps) => Math.max(1, ...ps.map((p) => p.of)));
-  const dayW = (d: string) => laneW(d).reduce((a, b) => a + b, 0);
+  const laneW = (d: string) => placed.get(d)!.map((ps) => (o.hideEmptyLanes && !ps.length ? 0 : Math.max(1, ...ps.map((p) => p.of))));
+  const dayW = (d: string) => laneW(d).reduce((a, b) => a + b, 0) || 0.75;
   const minPx = o.fitHeight || o.perDay ? 0 : o.cardMin ?? 0;
   const columns = `var(--axis, 3em) ${dates.map((d) => `minmax(${dayW(d) * minPx}px, ${dayW(d)}fr)`).join(' ')}`;
 
@@ -122,7 +124,7 @@ function grid(o: WeekGridOptions, dates: string[]): string {
     const empty = !itemsOf(d).length && o.perDay ? `<span class="wg-none">${esc(o.noClasses)}</span>` : '';
     const laneHead =
       lanes.length > 1
-        ? `<span class="wg-lanes-head">${lanes.map((l, k) => `<span style="flex:${laneW(d)[k]}">${esc(o.hallName(l))}</span>`).join('')}</span>`
+        ? `<span class="wg-lanes-head">${lanes.map((l, k) => (laneW(d)[k] ? `<span style="flex:${laneW(d)[k]}">${esc(o.hallName(l))}</span>` : '')).join('')}</span>`
         : '';
     const none = itemsOf(d).length ? '' : ' wg-head--empty';
     return `<div class="wg-head${today}${none}">${o.dayHead(d)}${empty}${laneHead}</div>`;
@@ -134,6 +136,7 @@ function grid(o: WeekGridOptions, dates: string[]): string {
       today && top.has(Math.floor(o.now!.min / 60)) ? `<i class="wg-now" style="top:${yOf(o.now!.min)}px"></i>` : '';
     const laneHtml = lanes
       .map((_, k) => {
+        if (!laneW(d)[k]) return '';
         const evs = placed.get(d)![k]
           .map(({ item, n, col, of }) => {
             const t = yOf(timeToMinutes(item.start));
@@ -149,7 +152,7 @@ function grid(o: WeekGridOptions, dates: string[]): string {
             const tip = [`${item.start}–${item.end}`, item.title, who, item.hall].filter(Boolean).join(' · ');
             return `<button type="button" class="${cls}" data-ev="${d}|${n}" title="${esc(tip)}"
               style="top:${t}px;height:${h - 2}px;inset-inline-start:calc(100% * ${col} / ${of});inline-size:calc(100% / ${of} - 2px)">
-              <span class="wg-ev__time" dir="ltr">${item.start}–${item.end}</span>
+              <span class="wg-ev__time" dir="ltr">${o.startOnly ? item.start : `${item.start}–${item.end}`}</span>
               <span class="wg-ev__title" dir="auto">${rent ? '🔑 ' : ''}${esc(item.title)}</span>
               ${who ? `<span class="wg-ev__who" dir="auto">${esc(who)}</span>` : ''}
             </button>`;
@@ -171,14 +174,16 @@ function grid(o: WeekGridOptions, dates: string[]): string {
 }
 
 /** Shrinks the text of every class card whose content doesn't fit its box (narrow lanes, short classes). */
-export function fitCards(root: ParentNode, min = 7) {
+export function fitCards(root: ParentNode, min = 7, whoFirst = false) {
   for (const el of root.querySelectorAll<HTMLElement>('.wg-ev')) {
     el.style.fontSize = '';
-    el.classList.remove('is-tight');
+    el.classList.remove('is-tight', 'no-who');
     const time = el.querySelector<HTMLElement>('.wg-ev__time')!;
     let size = parseFloat(el.ownerDocument.defaultView!.getComputedStyle(el).fontSize);
     const overflows = () =>
       el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1 || time.scrollWidth > time.clientWidth + 1;
+    // whoFirst (the TV): drop the trainer line before making the text smaller.
+    if (whoFirst && overflows()) el.classList.add('no-who');
     while (overflows() && size > min) el.style.fontSize = `${(size -= 0.5)}px`;
     // Still too much at the smallest size: break long words and drop the trainer line (the colour says who).
     if (overflows()) el.classList.add('is-tight');
