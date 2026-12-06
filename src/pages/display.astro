@@ -42,6 +42,7 @@ const news = await Promise.all(
     .sort((a, b) => b.data.date.localeCompare(a.data.date))
     .map(async (post) => ({
       image: post.data.image || '',
+      date: post.data.date,
       title: post.data.title,
       text: Object.fromEntries(langs.map((l) => [l, excerpt(post.data.body[l], 220)])),
       qr: Object.fromEntries(await Promise.all(langs.map(async (l) => [l, await qr(`${SITE.siteUrl}/${l}/news/${post.id}/`)]))),
@@ -99,6 +100,7 @@ const promo = {
 
       <footer class="bottom">
         <span>etude.ristar.co</span>
+        <div class="ticker" id="ticker"></div>
         <span id="note"></span>
       </footer>
     </div>
@@ -108,7 +110,7 @@ const promo = {
       import { dayFor, timeToMinutes, weekOf, RENTAL_COLUMN, type Timetable, type TimetableItem } from '../lib/timetable';
       import { fitCards, weekGrid } from '../lib/weekGrid';
       import { SITE } from '../lib/site';
-      import { holidaysAt, type HolidayToday } from '../lib/holidays';
+      import { holidaysAt, holidaysOn, type HolidayToday } from '../lib/holidays';
       import { iconSvg } from '../lib/holidayIcons';
 
       type Lang = 'he' | 'en' | 'ru';
@@ -166,7 +168,7 @@ const promo = {
       // minute) and the promo slides are skipped.
       type Promo = {
         videos: string[];
-        news: { image: string; title: Record<Lang, string>; text: Record<Lang, string>; qr: Record<Lang, string> }[];
+        news: { image: string; date: string; title: Record<Lang, string>; text: Record<Lang, string>; qr: Record<Lang, string> }[];
         instagram: { qr: string; handle: string };
         review: { qr: string };
       };
@@ -455,6 +457,45 @@ const promo = {
         }
       }
 
+      // Ticker along the bottom, in the slide's language: master classes of the
+      // next two weeks, holidays of the next month, news titles of the last two months.
+      // Rebuilt only when its text changes, so it never jumps; moved by the GPU.
+      function renderTicker(date: Date) {
+        const box = $('ticker');
+        const parts: string[] = [];
+        const nowMin = minuteOf(date);
+        const day = (k: number) => {
+          const d = new Date(date);
+          d.setDate(d.getDate() + k);
+          return d;
+        };
+        const whenOf = (d: Date, k: number) => (k ? d.toLocaleDateString(t.locale, { weekday: 'short', day: 'numeric', month: 'numeric' }) : t.today2);
+        for (let k = 0; k < 14; k++) {
+          const d = day(k);
+          for (const i of itemsOf(d).items)
+            if (i.title.startsWith('★') && (k || timeToMinutes(i.end) > nowMin))
+              parts.push(`<b dir="auto">${esc(i.title)}</b><bdi>${whenOf(d, k)}</bdi><bdi dir="ltr">${i.start}</bdi>`);
+        }
+        for (let k = 1; k <= 30; k++) {
+          const d = day(k);
+          for (const { holiday: h, eve, day: n } of holidaysOn(d.toLocaleDateString('en-CA')))
+            if (!eve && n === 1 && h.mood !== 'memorial') parts.push(`${iconSvg(h.icons[0])}<b>${esc(h.name[lang])}</b><bdi>${whenOf(d, k)}</bdi>`);
+        }
+        // News of the last two months only (owner, 2026-12-06).
+        const since = day(-61).toLocaleDateString('en-CA');
+        for (const post of PROMO.news.filter((n) => n.date >= since)) parts.push(`<b dir="auto">${esc(post.title[lang])}</b>`);
+        const line = parts.map((p) => `<span class="ticker__item">${p}</span>`).join('');
+        const html = line ? `<div class="ticker__track"><span>${line}</span><span aria-hidden="true">${line}</span></div>` : '';
+        if ((box as any)._html === html) return;
+        setHTML(box, html);
+        const track = box.firstElementChild as HTMLElement | null;
+        if (!track) return;
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const w = (track.firstElementChild as HTMLElement).offsetWidth;
+        track.style.setProperty('--to', `${t.dir === 'rtl' ? w : -w}px`);
+        track.style.animationDuration = `${w / (4 * rem)}s`; // about 4rem a second
+      }
+
       // Only touch the DOM when the content actually changed, so running
       // scroll animations aren't restarted by the 5-second refresh.
       function setHTML(el: HTMLElement, html: string) {
@@ -513,6 +554,7 @@ const promo = {
         // The holiday's icons float up across the whole background (not on a memorial day).
         const icons = hols.filter((h) => h.holiday.mood !== 'memorial').flatMap((h) => h.holiday.icons);
         setHTML($('floaters'), icons.length ? FLOAT.map((f, i) => `<span style="${f}">${iconSvg(icons[i % icons.length])}</span>`).join('') : '');
+        renderTicker(date);
         if (view !== 'promo') setHTML($('promoView'), ''); // stop any video
         if (view === 'promo') return renderPromo(date);
         if (view === 'week') return renderWeek(date);
@@ -1062,7 +1104,19 @@ const promo = {
       .rentcard__left { font-size: 1.8rem; font-weight: 600; }
       .rentside__later { font-size: 1.5rem; font-weight: 600; color: var(--color-silver-300); }
 
-      .bottom { display: flex; justify-content: space-between; gap: 2rem; font-size: 1.05rem; color: var(--color-silver-300); }
+      .bottom { display: flex; justify-content: space-between; align-items: center; gap: 2rem; font-size: 1.05rem; color: var(--color-silver-300); }
+      .ticker {
+        flex: 1; min-inline-size: 0; overflow: hidden; font-size: 1.3rem; color: #fff;
+        -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
+        mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
+      }
+      .ticker__track { display: flex; inline-size: max-content; animation: ticker 60s linear infinite; will-change: transform; backface-visibility: hidden; }
+      .ticker__track > span { display: flex; align-items: center; white-space: nowrap; }
+      .ticker__item { display: inline-flex; align-items: center; gap: 0.6rem; padding-inline-end: 1.6rem; }
+      .ticker__item::before { content: '✦'; color: #e7c86e; margin-inline-end: 1rem; }
+      .ticker__item bdi { color: var(--color-silver-300); font-weight: 600; }
+      .ticker .hol-icon { inline-size: 1.5em; block-size: 1.5em; color: #e7c86e; }
+      @keyframes ticker { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(var(--to), 0, 0); } }
 
       /* Portrait screens: stack the focus card above the list. */
       @media (orientation: portrait) {
