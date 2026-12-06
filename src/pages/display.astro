@@ -111,6 +111,8 @@ const promo = {
       import { fitCards, weekGrid } from '../lib/weekGrid';
       import { SITE } from '../lib/site';
       import { holidaysAt, holidaysOn, type HolidayToday } from '../lib/holidays';
+      import { createClient } from '@supabase/supabase-js';
+      import { SUPABASE_URL, SUPABASE_KEY } from '../lib/crmConfig';
       import { iconSvg } from '../lib/holidayIcons';
 
       type Lang = 'he' | 'en' | 'ru';
@@ -120,7 +122,7 @@ const promo = {
           min: 'דק׳', h: 'שע׳', schedule: 'לוח השיעורים', tomorrow: 'מחר', noClasses: 'אין שיעורים היום',
           dayOver: 'השיעורים להיום הסתיימו', seeYou: 'נתראה בשיעור הבא!', template: 'לפי לוח השבוע האחרון שהועלה',
           noData: 'לוח הזמנים עדיין לא הועלה', offline: 'אין חיבור — מוצג המידע האחרון', locale: 'he-IL', dir: 'rtl',
-          thisWeek: 'לוח השבוע', today2: 'היום', welcome: 'ברוכים הבאים לאטיוד', rental: 'השכרת אולם', later: 'בהמשך היום',
+          thisWeek: 'לוח השבוע', today2: 'היום', bday: 'יום הולדת שמח', welcome: 'ברוכים הבאים לאטיוד', rental: 'השכרת אולם', later: 'בהמשך היום',
           news: 'חדשות הסטודיו', scanRead: 'סרקו לקריאת הכתבה', follow: 'עקבו אחרינו באינסטגרם', followSub: 'סרטונים, תמונות ועדכונים מהסטודיו',
           review: 'נהניתם בשיעור? נשמח לביקורת בגוגל', reviewSub: 'סרקו את הקוד, זה לוקח דקה', scan: 'סרקו עם מצלמת הטלפון',
         },
@@ -129,7 +131,7 @@ const promo = {
           min: 'min', h: 'h', schedule: 'Schedule', tomorrow: 'Tomorrow', noClasses: 'No classes today',
           dayOver: "That's all for today", seeYou: 'See you at the next class!', template: 'Based on the latest uploaded week',
           noData: 'The schedule has not been uploaded yet', offline: 'Offline — showing the last known schedule', locale: 'en-GB', dir: 'ltr',
-          thisWeek: "This week's classes", today2: 'Today', welcome: 'Welcome to ETUDE', rental: 'Hall rental', later: 'Later today',
+          thisWeek: "This week's classes", today2: 'Today', bday: 'Happy birthday', welcome: 'Welcome to ETUDE', rental: 'Hall rental', later: 'Later today',
           news: 'Studio news', scanRead: 'Scan to read the full story', follow: 'Follow us on Instagram', followSub: 'Videos, photos and studio news',
           review: 'Enjoyed your class? Leave us a Google review', reviewSub: 'Scan the code, it takes a minute', scan: 'Scan with your phone camera',
         },
@@ -138,7 +140,7 @@ const promo = {
           min: 'мин', h: 'ч', schedule: 'Расписание', tomorrow: 'Завтра', noClasses: 'Сегодня занятий нет',
           dayOver: 'Занятия на сегодня закончились', seeYou: 'До встречи на следующем занятии!', template: 'По последней загруженной неделе',
           noData: 'Расписание ещё не загружено', offline: 'Нет связи — показано последнее расписание', locale: 'ru-RU', dir: 'ltr',
-          thisWeek: 'Расписание на неделю', today2: 'Сегодня', welcome: 'Добро пожаловать в Этюд', rental: 'Аренда зала', later: 'Дальше сегодня',
+          thisWeek: 'Расписание на неделю', today2: 'Сегодня', bday: 'С днём рождения', welcome: 'Добро пожаловать в Этюд', rental: 'Аренда зала', later: 'Дальше сегодня',
           news: 'Новости студии', scanRead: 'Сканируйте, чтобы прочитать', follow: 'Подписывайтесь в Instagram', followSub: 'Видео, фото и новости студии',
           review: 'Понравилось занятие? Оставьте отзыв в Google', reviewSub: 'Отсканируйте код, это займёт минуту', scan: 'Наведите камеру телефона',
         },
@@ -464,6 +466,9 @@ const promo = {
         const box = $('ticker');
         const parts: string[] = [];
         const nowMin = minuteOf(date);
+        const bdays = birthdays.filter((b) => b.day === date.getDate() && b.month === date.getMonth() + 1);
+        if (bdays.length)
+          parts.push(`${iconSvg('fireworks')}<b>${t.bday}, ${bdays.map((b) => esc((lang === 'he' ? b.he : b.en || b.he) || b.he)).join(', ')}!</b>`);
         const day = (k: number) => {
           const d = new Date(date);
           d.setDate(d.getDate() + k);
@@ -484,6 +489,7 @@ const promo = {
         // News of the last two months only (owner, 2026-12-06).
         const since = day(-61).toLocaleDateString('en-CA');
         for (const post of PROMO.news.filter((n) => n.date >= since)) parts.push(`<b dir="auto">${esc(post.title[lang])}</b>`);
+        for (const title of headlines[lang] ?? []) parts.push(`<span dir="auto">${esc(title)}</span>`);
         const line = parts.map((p) => `<span class="ticker__item">${p}</span>`).join('');
         const html = line ? `<div class="ticker__track"><span>${line}</span><span aria-hidden="true">${line}</span></div>` : '';
         if ((box as any)._html === html) return;
@@ -495,6 +501,52 @@ const promo = {
         track.style.setProperty('--to', `${t.dir === 'rtl' ? w : -w}px`);
         track.style.animationDuration = `${w / (4 * rem)}s`; // about 4rem a second
       }
+
+      // Headlines from news sites, one feed per language (/data/headlines.json, rebuilt hourly).
+      let headlines: Partial<Record<Lang, string[]>> = {};
+      async function loadHeadlines() {
+        try {
+          const res = await fetch(`/data/headlines.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (res.ok) headlines = await res.json();
+        } catch {} // keep the last ones
+      }
+
+      // Birthdays come from the CRM, which shows them only to staff (children's
+      // names): the TV signs in once with an owner's or admin's login at
+      // /display/?login. Its own session key, so the TV's browser is not
+      // signed in to /crm/ by it.
+      const crm = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storageKey: 'etude-display' } });
+      let birthdays: { he: string; en: string; day: number; month: number }[] = [];
+      async function loadBirthdays() {
+        const { data: { session } } = await crm.auth.getSession();
+        if (!session) return void (birthdays = []);
+        const { data } = await crm.rpc('school_birthdays');
+        if (Array.isArray(data)) birthdays = data;
+      }
+      async function showLogin() {
+        const { data: { session } } = await crm.auth.getSession();
+        const form = document.createElement('form');
+        form.className = 'login';
+        form.innerHTML = session
+          ? `<p>${esc(session.user.email ?? '')}</p><button type="button" id="loginOut">Выйти · יציאה · Sign out</button>`
+          : `<input type="email" name="email" autocomplete="username" placeholder="Email" required>
+             <input type="password" name="password" autocomplete="current-password" placeholder="Пароль · סיסמה · Password" required>
+             <button type="submit">Войти · כניסה · Sign in</button><p id="loginMsg"></p>`;
+        document.body.append(form);
+        document.body.classList.add('is-login');
+        form.querySelector('#loginOut')?.addEventListener('click', async () => {
+          await crm.auth.signOut();
+          location.href = location.pathname;
+        });
+        form.onsubmit = async (e) => {
+          e.preventDefault();
+          const f = new FormData(form);
+          const { error } = await crm.auth.signInWithPassword({ email: String(f.get('email')), password: String(f.get('password')) });
+          if (error) return void ($('loginMsg').textContent = '✕');
+          location.href = location.pathname; // back to the show, signed in
+        };
+      }
+      if (params.has('login')) showLogin();
 
       // Only touch the DOM when the content actually changed, so running
       // scroll animations aren't restarted by the 5-second refresh.
@@ -807,6 +859,9 @@ const promo = {
       }
 
       load();
+      const loadExtras = () => Promise.all([loadHeadlines(), loadBirthdays()]).then(render);
+      loadExtras();
+      setInterval(loadExtras, 30 * 60 * 1000);
       // Re-fit once the web fonts arrive (they change text widths/heights).
       document.fonts?.ready.then(() => render());
       setInterval(load, 2 * 60 * 1000);
@@ -912,6 +967,7 @@ const promo = {
         height: 100vh;
         display: grid;
         grid-template-rows: auto 1fr auto;
+        grid-template-columns: minmax(0, 1fr);
         gap: 2.2rem;
         padding: 2.4rem 3rem 1.6rem;
       }
@@ -1106,14 +1162,18 @@ const promo = {
 
       .bottom { display: flex; justify-content: space-between; align-items: center; gap: 2rem; font-size: 1.05rem; color: var(--color-silver-300); }
       .ticker {
-        flex: 1; min-inline-size: 0; overflow: hidden; font-size: 1.3rem; color: #fff;
+        flex: 1 1 0; inline-size: 0; min-inline-size: 0; overflow: hidden; font-size: 1.3rem; color: #fff; /* width 0: its long line never widens the page */
         -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
         mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
       }
       .ticker__track { display: flex; inline-size: max-content; animation: ticker 60s linear infinite; will-change: transform; backface-visibility: hidden; }
       .ticker__track > span { display: flex; align-items: center; white-space: nowrap; }
       .ticker__item { display: inline-flex; align-items: center; gap: 0.6rem; padding-inline-end: 1.6rem; }
-      .ticker__item::before { content: '✦'; color: #e7c86e; margin-inline-end: 1rem; }
+      .ticker__item::before { content: '|'; color: var(--color-silver-300); opacity: 0.6; margin-inline-end: 1.6rem; }
+      .login { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 20; display: grid; gap: 1rem; inline-size: 26rem; padding: 2rem; border-radius: 1.2rem; background: #fff; color: var(--color-navy-900); font-size: 1.3rem; }
+      .login input, .login button { font: inherit; padding: 0.7rem 1rem; border-radius: 0.6rem; border: 1px solid #c9ccd6; }
+      .login button { background: var(--color-navy-900); color: #fff; border: 0; font-weight: 700; }
+      body.display.is-login { cursor: auto; }
       .ticker__item bdi { color: var(--color-silver-300); font-weight: 600; }
       .ticker .hol-icon { inline-size: 1.5em; block-size: 1.5em; color: #e7c86e; }
       @keyframes ticker { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(var(--to), 0, 0); } }
