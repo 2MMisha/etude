@@ -181,6 +181,7 @@ const promo = {
       let slides: Slide[] = [];
       let slideAt = -1;
       let slideTimer = 0;
+      let slideStarted = Date.now(); // the week's scroll starts with its slide
       let round = 0; // full playlists played, so each round takes the next video/news/QR
       const take = <T,>(list: T[], n: number) =>
         list.length ? Array.from({ length: Math.min(n, list.length) }, (_, i) => list[(round * n + i) % list.length]) : [];
@@ -250,6 +251,7 @@ const promo = {
         if (isPromo(slides[slideAt]) && slides[slideAt].kind !== 'holiday' && pinnedView !== 'promo' && rentalsNow(now()).length) return nextSlide();
         const s = slides[slideAt];
         if (s.kind === 'video' && !clips.has(s.src)) return nextSlide();
+        slideStarted = Date.now();
         // A video moves on when it ends; its timer is only a safety net.
         slideTimer = window.setTimeout(nextSlide, MS[slides[slideAt].kind]);
         render();
@@ -427,6 +429,33 @@ const promo = {
         }
       }
 
+      // The week's hours are at least HOUR_REM tall. When they don't fit, the
+      // hours scroll slowly under the day heads, which stay put: each day's
+      // column (and the time axis) keeps the visible height and its content
+      // moves inside it, one animation timed from the start of the slide (a
+      // minute: top, glide down, end), so a redraw never makes it jump.
+      const HOUR_REM = 4;
+      function scrollWeek(avail: number, rem: number) {
+        const view = $('weekView');
+        if (view.querySelector('.wg-move')) return; // already set up for this content
+        const parts = [...view.querySelectorAll<HTMLElement>('.wg-axis, .wg-body')];
+        const full = parseFloat(parts[0]?.style.height || '0');
+        const overflow = Math.ceil(full - avail);
+        view.classList.toggle('is-scrolling', overflow > 2);
+        if (overflow <= 2) return;
+        const seconds = ((Date.now() - slideStarted) / 1000) % 60;
+        for (const part of parts) {
+          const move = document.createElement('div');
+          move.className = 'wg-move autoscroll';
+          move.style.height = `${full}px`;
+          move.style.setProperty('--scroll', `${-(overflow + 2.5 * rem)}px`); // past the bottom fade
+          move.style.animationDelay = `${-seconds}s`;
+          move.append(...part.childNodes);
+          part.style.height = `${avail}px`;
+          part.append(move);
+        }
+      }
+
       // Only touch the DOM when the content actually changed, so running
       // scroll animations aren't restarted by the 5-second refresh.
       function setHTML(el: HTMLElement, html: string) {
@@ -512,10 +541,12 @@ const promo = {
         // The same time grid as the trainers' pages (src/lib/weekGrid.ts): a lane per
         // hall, so parallel classes sit side by side; the hours stretch to fill the screen.
         const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const avail = $('weekView').clientHeight - 5.6 * rem; // minus the day heads (.wg-head)
         setHTML($('weekView'), weekGrid({
           dates,
           byDate,
-          fitHeight: $('weekView').clientHeight - 5.6 * rem, // minus the day heads (.wg-head)
+          fitHeight: avail,
+          minHourPx: HOUR_REM * rem, // big enough to read; what does not fit scrolls (scrollWeek)
           now: { date: todayIso, min: minutes },
           noClasses: '—',
           hallName: (h) => HALLS_SHORT[h]?.[lang] ?? hallName(h),
@@ -531,8 +562,7 @@ const promo = {
         const grid = $('weekView').querySelector<HTMLElement>('.wg');
         if (grid) grid.style.gridTemplateColumns = ['3.8rem', ...dates.map((iso) => `minmax(0, ${iso < todayIso ? 0.4 : 1}fr)`)].join(' ');
         fitCards($('weekView'), 0.55 * rem);
-        // Still too tall (a small screen): shrink a little, then scroll slowly.
-        fitGroup([$('weekView')]);
+        scrollWeek(avail, rem);
         const notes = [];
         if (fromTemplate) notes.push(t.template);
         if (offline) notes.push(t.offline);
@@ -803,6 +833,8 @@ const promo = {
       .display .wg-hr { border-color: rgba(255, 255, 255, 0.1); }
       .display .wg-gap { background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255, 255, 255, 0.12) 6px 7px); }
       .display .wg-lane + .wg-lane::before { border-color: rgba(255, 255, 255, 0.15); }
+      .display :is(.wg-axis, .wg-body) { overflow: hidden; }
+      .wg-move { position: absolute; inset-block-start: 0; inset-inline: 0; }
       .display .wg-axis span { font-size: 0.95rem; color: var(--color-silver-300); }
       .display .wg-ev { padding: 0.3rem 0.5rem; border-inline-start-width: 0.3rem; border-radius: 0.6rem; background: color-mix(in srgb, var(--c) 30%, #17224a); color: #fff; }
       .display .wg-ev.is-rent {
@@ -819,7 +851,7 @@ const promo = {
         88%, 100% { transform: translate3d(0, var(--scroll), 0) scale(var(--fs, 1)); }
       }
       /* Soft fade at the bottom edge so it's clear the list continues. */
-      .fit.is-scrolling, .focus.is-scrolling, .weekview.is-scrolling {
+      .fit.is-scrolling, .focus.is-scrolling, .weekview.is-scrolling :is(.wg-axis, .wg-body) {
         -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 2.5rem), transparent 100%);
         mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 2.5rem), transparent 100%);
       }

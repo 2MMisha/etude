@@ -17,6 +17,7 @@ export interface WeekGridOptions {
   perDay?: boolean; // narrow screens: every day its own grid, stacked
   fitHeight?: number; // px for the grid body: the hour height is chosen to fill it (the studio TV)
   hourPx?: number; // px per hour, when not fitHeight (default HOUR_PX)
+  minHourPx?: number; // with fitHeight: never smaller than this; the caller scrolls what does not fit (the TV)
   cardMin?: number; // px: the narrowest a card may get; the week grows wider instead (the caller lets it scroll)
   noClasses: string;
 }
@@ -88,7 +89,7 @@ function grid(o: WeekGridOptions, dates: string[]): string {
   const columns = `var(--axis, 3em) ${dates.map((d) => `minmax(${dayW(d) * minPx}px, ${dayW(d)}fr)`).join(' ')}`;
 
   const gapCount = hours.filter((h, k) => k && h !== hours[k - 1] + 1).length;
-  const HOUR = o.fitHeight ? Math.max(24, (o.fitHeight - 2 * PAD - gapCount * GAP) / hours.length) : o.hourPx ?? HOUR_PX;
+  const HOUR = o.fitHeight ? Math.max(o.minHourPx ?? 24, (o.fitHeight - 2 * PAD - gapCount * GAP) / hours.length) : o.hourPx ?? HOUR_PX;
   const top = new Map<number, number>();
   const gaps: number[] = [];
   const ends: number[] = [];
