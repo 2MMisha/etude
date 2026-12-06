@@ -376,11 +376,17 @@ const promo = {
       // the next minute), synced to the clock so it never jumps on re-render.
       const MIN_FIT = 0.75;
       function fitGroup(boxes: HTMLElement[]) {
+        // Measure again only when the content or the box changed: re-measuring
+        // every 5 s re-laid-out the moving list and made it jerk on weak TVs.
+        const key = lang + boxes.map((b) => `${b.clientWidth}x${b.clientHeight}${b.firstElementChild?.innerHTML ?? ''}`).join('|');
+        if ((boxes[0] as any)._fitKey === key) return;
+        (boxes[0] as any)._fitKey = key;
         const inners = boxes.map((b) => b.firstElementChild as HTMLElement | null).filter(Boolean) as HTMLElement[];
         const origin = t.dir === 'rtl' ? 'top right' : 'top left';
         let scale = 1;
         for (let pass = 0; pass < 3; pass++) {
           inners.forEach((el) => {
+            el.style.setProperty('--fs', String(scale));
             el.style.transform = scale < 1 ? `scale(${scale})` : '';
             el.style.transformOrigin = origin;
             el.style.width = scale < 1 ? `${100 / scale}%` : '';
@@ -403,13 +409,18 @@ const promo = {
           const overflow = Math.ceil(inner.scrollHeight * scale - box.clientHeight);
           const scrolls = overflow > 2;
           box.classList.toggle('is-scrolling', scrolls);
-          inner.classList.toggle('autoscroll', scrolls);
           if (scrolls) {
             // Scroll a little past the end so the last row clears the bottom fade.
             const fade = 2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-            inner.style.setProperty('--scroll', `${-(overflow + fade)}px`);
-            inner.style.animationDelay = `${-seconds}s`;
+            const to = `${-(overflow + fade)}px`;
+            // Keep a running scroll as it is; restarting it is a visible jump.
+            if (!inner.classList.contains('autoscroll') || inner.style.getPropertyValue('--scroll') !== to) {
+              inner.style.setProperty('--scroll', to);
+              inner.style.animationDelay = `${-seconds}s`;
+            }
+            inner.classList.add('autoscroll');
           } else {
+            inner.classList.remove('autoscroll');
             inner.style.removeProperty('--scroll');
             inner.style.animationDelay = '';
           }
@@ -520,6 +531,8 @@ const promo = {
         const grid = $('weekView').querySelector<HTMLElement>('.wg');
         if (grid) grid.style.gridTemplateColumns = ['3.8rem', ...dates.map((iso) => `minmax(0, ${iso < todayIso ? 0.4 : 1}fr)`)].join(' ');
         fitCards($('weekView'), 0.55 * rem);
+        // Still too tall (a small screen): shrink a little, then scroll slowly.
+        fitGroup([$('weekView')]);
         const notes = [];
         if (fromTemplate) notes.push(t.template);
         if (offline) notes.push(t.offline);
@@ -798,14 +811,15 @@ const promo = {
       .display .wg-ev__time, .display .wg-ev__who { opacity: 0.85; }
       .display .wg-ev.is-done { opacity: 0.35; }
       /* Auto-scroll (see fitGroup): one pass per minute, synced to the clock.
-         Uses the separate translate property so it combines with the scale. */
-      .autoscroll { animation: autoscroll 60s linear infinite; }
+         A 3D transform (with the fit scale, --fs) runs on the graphics chip,
+         so it glides smoothly even on an Android TV browser. */
+      .autoscroll { animation: autoscroll 60s linear infinite; will-change: transform; backface-visibility: hidden; }
       @keyframes autoscroll {
-        0%, 8% { translate: 0 0; }
-        88%, 100% { translate: 0 var(--scroll); }
+        0%, 8% { transform: translate3d(0, 0, 0) scale(var(--fs, 1)); }
+        88%, 100% { transform: translate3d(0, var(--scroll), 0) scale(var(--fs, 1)); }
       }
       /* Soft fade at the bottom edge so it's clear the list continues. */
-      .fit.is-scrolling, .focus.is-scrolling {
+      .fit.is-scrolling, .focus.is-scrolling, .weekview.is-scrolling {
         -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 2.5rem), transparent 100%);
         mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 2.5rem), transparent 100%);
       }
