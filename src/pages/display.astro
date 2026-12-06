@@ -537,12 +537,14 @@ const promo = {
         );
         // Days already over collapse to a narrow column with just a tick and count.
         const byDate = new Map(dates.map((iso) => [iso, iso < todayIso ? [] : all.get(iso)!]));
+        // A day still ahead with nothing planned is left out (owner, 2026-12-06).
+        const shownDates = dates.filter((iso) => iso <= todayIso || all.get(iso)!.length);
         // The same time grid as the trainers' pages (src/lib/weekGrid.ts): a lane per
         // hall, so parallel classes sit side by side; the hours stretch to fill the screen.
         const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
         const avail = $('weekView').clientHeight - 5.6 * rem; // minus the day heads (.wg-head)
         setHTML($('weekView'), weekGrid({
-          dates,
+          dates: shownDates,
           byDate,
           fitHeight: avail,
           hideEmptyLanes: true,
