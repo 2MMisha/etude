@@ -483,7 +483,7 @@ const promo = {
       }
 
       // Ticker along the bottom, in the slide's language: master classes of the
-      // next two weeks, holidays of the next month, news titles of the last two months.
+      // next two weeks, holidays of the next month, ETUDE news of the last 30 days, then news-site headlines, each after its site logo.
       // Rebuilt only when its text changes, so it never jumps; moved by the GPU.
       function renderTicker(date: Date) {
         const box = $('ticker');
@@ -509,10 +509,13 @@ const promo = {
           for (const { holiday: h, eve, day: n } of holidaysOn(d.toLocaleDateString('en-CA')))
             if (!eve && n === 1 && h.mood !== 'memorial') parts.push(`${iconSvg(h.icons[0])}<b>${esc(h.name[lang])}</b><bdi>${whenOf(d, k)}</bdi>`);
         }
-        // News of the last two months only (owner, 2026-12-06).
-        const since = day(-61).toLocaleDateString('en-CA');
+        // ETUDE's own news of the last 30 days only (owner, 2026-12-08).
+        const since = day(-30).toLocaleDateString('en-CA');
         for (const post of PROMO.news.filter((n) => n.date >= since)) parts.push(`<b dir="auto">${esc(post.title[lang])}</b>`);
-        for (const title of headlines[lang] ?? []) parts.push(`<span dir="auto">${esc(title)}</span>`);
+        // A news site's headline starts with that site's logo (or its name, if the icon could not be fetched).
+        const site = headlines.sites?.[lang];
+        const mark = site ? (site.logo ? `<img class="ticker__logo" src="${esc(site.logo)}" alt="${esc(site.name)}" />` : `<b class="ticker__src">${esc(site.name)}</b>`) : '';
+        for (const title of (headlines[lang] ?? []) as string[]) parts.push(`${mark}<span dir="auto">${esc(title)}</span>`);
         const line = parts.map((p) => `<span class="ticker__item">${p}</span>`).join('');
         const html = line ? `<div class="ticker__track"><span>${line}</span><span aria-hidden="true">${line}</span></div>` : '';
         if ((box as any)._html === html) return;
@@ -526,7 +529,7 @@ const promo = {
       }
 
       // Headlines from news sites, one feed per language (/data/headlines.json, rebuilt hourly).
-      let headlines: Partial<Record<Lang, string[]>> = {};
+      let headlines: Partial<Record<Lang, string[]>> & { sites?: Partial<Record<Lang, { name: string; logo: string }>> } = {};
       async function loadHeadlines() {
         try {
           const res = await fetch(`/data/headlines.json?t=${Date.now()}`, { cache: 'no-store' });
@@ -1275,6 +1278,8 @@ const promo = {
       body.display.is-login { cursor: auto; }
       .ticker__item bdi { color: var(--color-silver-300); font-weight: 600; }
       .ticker .hol-icon { inline-size: 1.5em; block-size: 1.5em; color: #e7c86e; }
+      .ticker__logo { inline-size: 1.6em; block-size: 1.6em; border-radius: 0.3em; object-fit: contain; background: #fff; flex: none; }
+      .ticker__src { padding: 0.05em 0.45em; border-radius: 0.3em; background: #e7c86e; color: #17224a; font-size: 0.85em; }
       @keyframes ticker { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(var(--to), 0, 0); } }
 
       /* Portrait screens: stack the focus card above the list. */
