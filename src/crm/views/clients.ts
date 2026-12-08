@@ -6,7 +6,7 @@ import { paymentsCard } from './payments';
 import { registrationCard, attention, regWord, formFacts } from './registration';
 import { exportCard } from './export';
 import { notifyCard, notifyMany } from './notify';
-import { db, h, get, ok, nav, input, number, checkbox, select, field, tick, sureButton, flash, money, ltr, telLink, pctOf, today, fillThisMonth, studentPicker, studentLabel, type Row, keep, nameIn, discountField, discountText } from '../ui';
+import { db, h, get, ok, nav, input, number, checkbox, select, field, tick, sureButton, flash, money, ltr, telLink, pctOf, today, fillThisMonth, studentPicker, studentLabel, type Row, keep, nameIn, discountField, discountText, ico, iconNodes } from '../ui';
 
 const digits = (s: string) => s.replace(/\D/g, '').replace(/^972/, '0');
 /** The list's view (families or students) and sort order, kept while the CRM is open. */
@@ -31,7 +31,7 @@ export async function clientsView() {
   ]);
   const asking = await attention();
   // A family that registered online and is not checked yet, or one that asked to be contacted.
-  const marks = (id: string) => `${students.some((s) => s.client_id === id && asking.has(s.id)) ? ' ⚠' : ''}`;
+  const marks = (id: string) => students.some((s) => s.client_id === id && asking.has(s.id)) && ico('alert');
   const kids = (id: string) => students.filter((s) => s.client_id === id && !s.archived).map((s) => nameIn(s)).join(', ');
 
   const body = h('tbody');
@@ -90,7 +90,7 @@ export async function clientsView() {
   const status = (c: Row) => [
     c.online && !c.approved && tag(`🆕 ${regWord('waiting')}`),
     docsMissing(c) && tag(fsay('Не хватает документов', 'חסרים מסמכים', 'Documents missing'), 'bad'),
-    c.user_id && c.approved && tag(`📱 ${fsay('Приложение', 'אפליקציה', 'App')}`),
+    c.user_id && c.approved && h('small', { className: 'tag' }, ico('phone'), ` ${fsay('Приложение', 'אפליקציה', 'App')}`),
   ];
   const balanceCell = (id: string) => {
     const b = balance(id);
@@ -100,7 +100,7 @@ export async function clientsView() {
   // The columns of each view: a heading, what it sorts by, and the cell.
   interface Col { label: string; key: (r: Row) => string | number; cell: (r: Row) => Node | string | (Node | string | false | null | undefined | '')[] }
   const famCols: Col[] = [
-    { label: t('name'), key: (c) => nameIn(c), cell: (c) => [h('a', { href: `#/client/${c.id}${c.online ? '/reg' : ''}`, textContent: nameIn(c) + marks(c.id) })] },
+    { label: t('name'), key: (c) => nameIn(c), cell: (c) => [h('a', { href: `#/client/${c.id}${c.online ? '/reg' : ''}`, textContent: nameIn(c) }), marks(c.id)] },
     { label: t('phone'), key: (c) => c.phone ?? '', cell: (c) => telLink(c.phone) },
     { label: t('students'), key: (c) => kids(c.id), cell: (c) => kids(c.id) },
     { label: fsay('Баланс', 'יתרה', 'Balance'), key: (c) => balance(c.id), cell: (c) => balanceCell(c.id) },
@@ -108,7 +108,7 @@ export async function clientsView() {
     { label: fsay('Добавлен', 'נוסף/ה', 'Added'), key: (c) => c.created_at, cell: (c) => ltr(dmy(c.created_at)) },
   ];
   const stuCols: Col[] = [
-    { label: t('name'), key: (x) => nameIn(x), cell: (x) => [h('a', { href: `#/client/${x.client_id}/students/${x.id}`, textContent: studentLabel(x) + (asking.has(x.id) ? ' ⚠' : '') })] },
+    { label: t('name'), key: (x) => nameIn(x), cell: (x) => [h('a', { href: `#/client/${x.client_id}/students/${x.id}`, textContent: studentLabel(x) }), asking.has(x.id) && ico('alert')] },
     { label: t('studentKind'), key: (x) => x.kind ?? 'regular', cell: (x) => (x.kind === 'hobby' ? t('kindHobby') : t('kindRegular')) },
     { label: fsay('Возраст', 'גיל', 'Age'), key: (x) => ageOf(x.birth_date) ?? -1, cell: (x) => String(ageOf(x.birth_date) ?? '') },
     { label: fsay('Группы', 'קבוצות', 'Groups'), key: (x) => groupNames(x.id), cell: (x) => groupNames(x.id) },
@@ -322,7 +322,7 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
     };
 
     return h('section', { className: `card${s.archived ? ' off' : ''}`, id: `student-${s.id}` },
-      s.user_id && h('p', { className: 'muted', textContent: `📱 ${pick({ ru: 'Свой вход в приложение (дала семья)', he: 'כניסה משלו/ה לאפליקציה (מהמשפחה)', en: 'Own login to the app (given by the family)' }, getLang())}` }),
+      s.user_id && h('p', { className: 'muted' }, ico('phone'), ` ${pick({ ru: 'Свой вход в приложение (дала семья)', he: 'כניסה משלו/ה לאפליקציה (מהמשפחה)', en: 'Own login to the app (given by the family)' }, getLang())}`),
       h('div', { className: 'grid' },
         field(t('name'), nameInput('students', s)),
         field(`${t('name')} (EN)`, input(s.full_name_en, (v) => upd({ full_name_en: v }), { dir: 'ltr' })),

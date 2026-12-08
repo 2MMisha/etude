@@ -2,7 +2,7 @@
 // 2026-11-14). Shown at the bottom of the Clients screen. The choice of columns
 // is remembered on this computer.
 import { getLang } from '../i18n';
-import { db, h, get, today, flash, type Row, nameIn } from '../ui';
+import { db, h, get, today, flash, type Row, nameIn, ico } from '../ui';
 import { FORMS, neededFor, W, STUDENT_REL, stateOf, pick, type L } from '../forms';
 
 const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
@@ -15,7 +15,7 @@ const S = {
   archived: l('Включая архивных', 'כולל בארכיון', 'Include archived'),
   all: l('Выбрать всё', 'לבחור הכול', 'Select all'),
   none: l('Снять всё', 'לנקות הכול', 'Clear all'),
-  go: l('⬇ Скачать Excel', '⬇ הורדת אקסל', '⬇ Download Excel'),
+  go: l('Скачать Excel', 'הורדת אקסל', 'Download Excel'),
   pick: l('Выберите хотя бы одну колонку.', 'בחרו לפחות עמודה אחת.', 'Choose at least one column.'),
 };
 
@@ -164,6 +164,6 @@ export function exportCard() {
       h('button', { type: 'button', className: 'link', textContent: tr(S.all), onclick: () => setAll(true) }),
       h('button', { type: 'button', className: 'link', textContent: tr(S.none), onclick: () => setAll(false) }),
       h('label', { className: 'tick' }, archived, tr(S.archived))),
-    h('div', {}, h('button', { type: 'button', className: 'primary', textContent: tr(S.go), onclick: download }))
+    h('div', {}, h('button', { type: 'button', className: 'primary', onclick: download }, ico('download'), ` ${tr(S.go)}`))
   );
 }

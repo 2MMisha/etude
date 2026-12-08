@@ -8,6 +8,7 @@
 // changes (scripts/notify-trainers.mjs) and a "what changed" popup.
 import '../styles/global.css';
 import '../styles/week-grid.css';
+import { svg } from '../lib/uiIcons';
 import { getTimetable } from '../lib/loadTimetable';
 import { ALL_SLUG, RENTALS_SLUG, STUDIO_LOCATION, daysFor, hallsFrom, trainersFrom } from '../lib/trainers';
 import { SITE } from '../lib/site';
@@ -66,7 +67,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
       <div class="ts-wrap ts-top__row">
         <a href="/trainers/" class="ts-brand"><img src="/images/brand/logo-full-white.svg" alt="ETUDE logo" width="120" height="50" /></a>
         <!-- A trainer's own page: sign in, my lessons, my earnings (src/pages/trainers/me.astro). -->
-        <a href="/trainers/me/" class="ts-me" aria-label="My lessons" title="My lessons">👤</a>
+        <a href="/trainers/me/" class="ts-me" aria-label="My lessons" title="My lessons" set:html={svg('user')}></a>
         <div class="ts-langs" role="group" aria-label="Language">
           <button type="button" data-lang="he" lang="he">עב</button>
           <button type="button" data-lang="ru" lang="ru">RU</button>
@@ -167,6 +168,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
       import { buildIcs, googleCalendarUrl, type CalendarEvent } from '../lib/calendar';
       import { RENTAL_COLUMN, weekOf, type TimetableItem } from '../lib/timetable';
       import { fitCards, weekGrid } from '../lib/weekGrid';
+      import { svg } from '../lib/uiIcons';
       import { scheduleChanges } from '../lib/scheduleDiff';
       import { holidayCards } from '../lib/holidayIcons';
 
@@ -183,7 +185,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
           addGoogle: 'הוספה ל-Google Calendar', addIcs: 'הוספה ליומן (ICS)', rent: 'השכרה', updated: 'עודכן', close: 'סגירה',
           big: 'אולם גדול', small: 'אולם קטן', bigS: 'גדול', smallS: 'קטן',
           changes: 'שינויים בלוח הזמנים', pushOn: 'הפעלת התראות',
-          gTitle: 'התקינו את אפליקציית ETUDE', gText: 'לוח הזמנים נפתח רק ממסך הבית של הטלפון. הוסיפו אותו — זה לוקח כמה שניות — ופתחו את הסמל של ETUDE.', gDone: '✅ מעולה! עכשיו פתחו את ETUDE מהסמל במסך הבית.',
+          gTitle: 'התקינו את אפליקציית ETUDE', gText: 'לוח הזמנים נפתח רק ממסך הבית של הטלפון. הוסיפו אותו — זה לוקח כמה שניות — ופתחו את הסמל של ETUDE.', gDone: 'מעולה! עכשיו פתחו את ETUDE מהסמל במסך הבית.',
           onlyChrome: 'באנדרואיד אפשר להתקין את האפליקציה רק דרך Chrome:', chrome: 'פתיחה ב-Chrome', inTitle: 'התקינו את האפליקציה', inText: 'הוסיפו את ETUDE למסך הבית — היא תיפתח כמו אפליקציה רגילה, במסך מלא וגם בלי אינטרנט.', inButton: 'התקנה', inLater: 'אחר כך', howInstall: 'איך להוסיף למסך הבית', ios: ['פתחו את הדף בדפדפן Safari.', `הקישו על כפתור השיתוף ${SHARE} (ריבוע עם חץ למעלה) בתחתית המסך.`, 'גללו ובחרו <b>„הוספה למסך הבית”</b>.', 'הקישו <b>„הוסף”</b> — הסמל של ETUDE יופיע במסך הבית.'], android: ['פתחו את הדף בדפדפן Chrome.', 'הקישו על התפריט <b>⋮</b> בפינה העליונה.', 'בחרו <b>„התקנת אפליקציה”</b> או <b>„הוספה למסך הבית”</b>.', 'אשרו — הסמל של ETUDE יופיע במסך הבית.'],
           locale: 'he-IL', dir: 'rtl',
         },
@@ -197,7 +199,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
           addGoogle: 'Add to Google Calendar', addIcs: 'Add to calendar (.ics)', rent: 'Rental', updated: 'Updated', close: 'Close',
           big: 'Big hall', small: 'Small hall', bigS: 'Big', smallS: 'Small',
           changes: 'Schedule changes', pushOn: 'Turn on notifications',
-          gTitle: 'Install the ETUDE app', gText: 'The schedule opens only from your phone’s home screen. Add it — it takes a few seconds — then open the ETUDE icon.', gDone: '✅ Done! Now open ETUDE from the icon on your home screen.',
+          gTitle: 'Install the ETUDE app', gText: 'The schedule opens only from your phone’s home screen. Add it — it takes a few seconds — then open the ETUDE icon.', gDone: 'Done! Now open ETUDE from the icon on your home screen.',
           onlyChrome: 'On Android, the app installs only from Chrome:', chrome: 'Open in Chrome', inTitle: 'Install the app', inText: 'Add ETUDE to your home screen — it opens like a regular app, full screen and even offline.', inButton: 'Install', inLater: 'Later', howInstall: 'How to add to the home screen', ios: ['Open this page in Safari.', `Tap the Share button ${SHARE} (a square with an arrow up) at the bottom of the screen.`, 'Scroll down and choose <b>“Add to Home Screen”</b>.', 'Tap <b>“Add”</b> — the ETUDE icon appears on your home screen.'], android: ['Open this page in Chrome.', 'Tap the menu <b>⋮</b> in the top corner.', 'Choose <b>“Install app”</b> or <b>“Add to Home screen”</b>.', 'Confirm — the ETUDE icon appears on your home screen.'],
           locale: 'en-GB', dir: 'ltr',
         },
@@ -211,7 +213,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
           addGoogle: 'Добавить в Google Календарь', addIcs: 'Добавить в календарь (.ics)', rent: 'Аренда', updated: 'Обновлено', close: 'Закрыть',
           big: 'Большой зал', small: 'Малый зал', bigS: 'Большой', smallS: 'Малый',
           changes: 'Изменения в расписании', pushOn: 'Включить уведомления',
-          gTitle: 'Установите приложение ETUDE', gText: 'Расписание открывается только с экрана телефона. Добавьте его — это займёт несколько секунд — и откройте значок ETUDE.', gDone: '✅ Готово! Теперь откройте ETUDE со значка на экране телефона.',
+          gTitle: 'Установите приложение ETUDE', gText: 'Расписание открывается только с экрана телефона. Добавьте его — это займёт несколько секунд — и откройте значок ETUDE.', gDone: 'Готово! Теперь откройте ETUDE со значка на экране телефона.',
           onlyChrome: 'На Android приложение устанавливается только через Chrome:', chrome: 'Открыть в Chrome', inTitle: 'Установите приложение', inText: 'Добавьте ETUDE на экран «Домой» — оно будет открываться как обычное приложение, на весь экран и даже без интернета.', inButton: 'Установить', inLater: 'Позже', howInstall: 'Как добавить на экран телефона', ios: ['Откройте эту страницу в Safari.', `Нажмите кнопку «Поделиться» ${SHARE} (квадрат со стрелкой вверх) внизу экрана.`, 'Прокрутите вниз и выберите <b>«На экран „Домой“»</b>.', 'Нажмите <b>«Добавить»</b> — значок ETUDE появится на экране.'], android: ['Откройте эту страницу в Chrome.', 'Нажмите меню <b>⋮</b> в верхнем углу.', 'Выберите <b>«Установить приложение»</b> или <b>«Добавить на главный экран»</b>.', 'Подтвердите — значок ETUDE появится на экране.'],
           locale: 'ru-RU', dir: 'ltr',
         },
@@ -308,7 +310,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
             data.halls.length
               ? [
                   '<span class="ts-sep" aria-hidden="true"></span>',
-                  `<a href="/trainers/rentals/" class="is-rent" ${isRentals ? 'aria-current="page"' : ''}>🔑 ${t.allRentals}</a>`,
+                  `<a href="/trainers/rentals/" class="is-rent" ${isRentals ? 'aria-current="page"' : ''}>${svg('key')} ${t.allRentals}</a>`,
                   ...data.halls.map(
                     (h) => `<a href="/trainers/${h.slug}/" class="is-rent" ${h.slug === data.slug ? 'aria-current="page"' : ''}>${esc(h.name)}</a>`
                   ),
@@ -319,7 +321,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
 
         // Calendar menu
         const feedHttps = data.feedUrl;
-        $('calSummary').textContent = `📅 ${t.calendar}`;
+        $('calSummary').innerHTML = `${svg('calendar')} ${esc(t.calendar)}`;
         $('calHint').textContent = t.calHint;
         const sub = $('calSubscribe') as HTMLAnchorElement;
         sub.href = feedHttps.replace(/^https?:/, 'webcal:');
@@ -417,9 +419,9 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
         const day = new Date(`${date}T12:00:00`).toLocaleDateString(t.locale, { weekday: 'long', day: 'numeric', month: 'long' });
         $('dlgWhen').innerHTML = `${esc(day)} · <bdi dir="ltr">${item.start}–${item.end}</bdi>`;
         $('dlgTitle').textContent = item.title;
-        $('dlgWhere').textContent = [RENTAL_COLUMN.test(item.column) ? `🔑 ${item.column}` : item.column, item.hall && !item.column.includes(item.hall) ? hallName(item.hall) : '']
+        $('dlgWhere').innerHTML = (RENTAL_COLUMN.test(item.column) ? `${svg('key')} ` : '') + esc([item.column, item.hall && !item.column.includes(item.hall) ? hallName(item.hall) : '']
           .filter(Boolean)
-          .join(' · ');
+          .join(' · '));
         const g = $('dlgGoogle') as HTMLAnchorElement;
         g.href = googleCalendarUrl(toEvent(date, item));
         g.textContent = t.addGoogle;
@@ -494,9 +496,9 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
       addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); if (notChrome) return; installEvent = e; renderApp(); });
       addEventListener('appinstalled', () => { ($('install') as HTMLDialogElement).close(); installEvent = null; appAdded = true; renderApp(); });
       function renderApp() {
-        $('pushOn').textContent = `🔔 ${t.pushOn}`;
+        $('pushOn').innerHTML = `${svg('bell')} ${esc(t.pushOn)}`;
         $('pushOn').hidden = !push || Notification.permission !== 'default';
-        $('howInstall').textContent = `📲 ${t.howInstall}`;
+        $('howInstall').innerHTML = `${svg('phone')} ${esc(t.howInstall)}`;
         $('howInstall').hidden = installed;
         $('inTitle').textContent = t.inTitle;
         $('inText').textContent = t.inText;
@@ -512,13 +514,13 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
         // The browser-tab gate: the same steps, or Chrome's own install button.
         $('gTitle').textContent = t.gTitle;
         $('gText').textContent = t.gText;
-        $('gButton').textContent = `📲 ${t.inButton}`;
+        $('gButton').innerHTML = `${svg('phone')} ${esc(t.inButton)}`;
         $('gButton').hidden = !installEvent || appAdded;
         $('gIos').innerHTML = $('inIos').innerHTML;
         $('gAndroid').innerHTML = $('inAndroid').innerHTML;
         $('gIos').hidden = $('inIos').hidden || appAdded;
         $('gAndroid').hidden = $('inAndroid').hidden || appAdded;
-        $('gDone').textContent = t.gDone;
+        $('gDone').innerHTML = `${svg('done')} ${esc(t.gDone)}`;
         $('gDone').hidden = !appAdded;
         // Android, not Chrome: a note and a button that reopens this page in Chrome.
         $('inOnlyChrome').textContent = $('gOnlyChrome').textContent = t.onlyChrome;
@@ -613,7 +615,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
       .hol__icons .hol-icon { inline-size: 28px; block-size: 28px; }
       .hol__text { display: flex; flex-direction: column; gap: 2px; font-size: 0.95rem; }
       .hol--memorial .hol__icons, .hol--quiet .hol__icons { color: #e4e6ec; }
-      .ts-me { display: grid; place-items: center; min-inline-size: 44px; min-block-size: 44px; box-sizing: border-box; margin-inline-start: auto; margin-inline-end: 10px; padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); text-decoration: none; font-size: 1.05rem; line-height: 1; }
+      .ts-me { display: grid; place-items: center; min-inline-size: 44px; min-block-size: 44px; box-sizing: border-box; margin-inline-start: auto; margin-inline-end: 10px; padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); text-decoration: none; color: #fff; font-size: 1.05rem; line-height: 1; }
       .ts-me:hover { background: rgba(255, 255, 255, 0.24); }
       .ts-trainers { display: flex; gap: 8px; overflow-x: auto; padding-block-end: 14px; scrollbar-width: none; }
       .ts-trainers::-webkit-scrollbar { display: none; }

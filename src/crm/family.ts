@@ -6,7 +6,7 @@
 // own documents. Every call goes through database functions that work out
 // whose family it is (supabase/migrations/20261126000000_family_registration.sql).
 import { LANGS, getLang, setLang, t as crmT, type Lang } from './i18n';
-import { db, h, flash, today, money, nameIn, skeleton } from './ui';
+import { db, h, flash, today, money, nameIn, skeleton, ico } from './ui';
 import { receiptParts, chargeLabel, dateText, methodText } from './views/payments';
 import { signInView, newPasswordView } from './auth';
 import { FORMS, PRIVACY, W, STUDENT_REL, STATE_WORD, formOf, validUntil, formName as formTitle, formsOf, textOf, missing, stopped, flags, visible, stateOf, resigned, dmy, expired, shownAnswer, pick, type Answers, type Ctx, type Form, type L, type Q, type Sent } from './forms';
@@ -62,7 +62,7 @@ const T = {
   copy: l('Скопировать ссылку', 'העתקת הקישור', 'Copy the link'),
   copied: l('Ссылка скопирована.', 'הקישור הועתק.', 'Link copied.'),
   access: l('Доступ к приложению', 'גישה לאפליקציה', 'Access to the app'),
-  accessGive: l('📱 Дать доступ к приложению', '📱 מתן גישה לאפליקציה', '📱 Give access to the app'),
+  accessGive: l('Дать доступ к приложению', 'מתן גישה לאפליקציה', 'Give access to the app'),
   accessHint: l('У ученика будет свой вход: своё расписание и уведомления о своих уроках. Оплаты он не видит.', 'לתלמיד/ה תהיה כניסה משלו/ה: מערכת השעות וההתראות על השיעורים שלו/ה. תשלומים לא יוצגו.', 'The student gets their own login: their own schedule and lesson notifications. They do not see payments.'),
   accessSent: l('Отправьте эту ссылку ученику. Он откроет её и создаст свой вход.', 'שלחו את הקישור לתלמיד/ה. הוא/היא יפתח/תפתח אותו וייצור/תיצור כניסה משלו/ה.', 'Send this link to the student. They open it and create their own login.'),
   accessHas: l('✓ У ученика есть свой вход в приложение', '✓ לתלמיד/ה יש כניסה משלו/ה לאפליקציה', '✓ The student has their own login to the app'),
@@ -100,12 +100,12 @@ const T = {
   continueDocs: l('Продолжить: {form}', 'להמשיך: {form}', 'Continue: {form}'),
   anotherStudent: l('Добавить ещё ученика', 'הוספת תלמיד/ה נוסף/ת', 'Add another student'),
   noStudentsYet: l('Пока нет ни одного ученика. Нажмите «Добавить ученика» и заполните данные первого ученика; потом — его документы, один за другим.', 'עדיין אין תלמידים. לחצו על "הוספת תלמיד/ה" ומלאו את פרטי התלמיד/ה הראשון/ה; אחר כך — את המסמכים שלו/ה, אחד אחרי השני.', 'No students yet. Press "Add a student" and fill in the first student\u2019s details; then their documents, one after another.'),
-  blank: l('🖨 Анкеты для заполнения от руки', '🖨 טפסים למילוי בכתב יד', '🖨 Forms to fill in by hand'),
+  blank: l('Анкеты для заполнения от руки', 'טפסים למילוי בכתב יד', 'Forms to fill in by hand'),
   blankTitle: l('Регистрационные анкеты', 'טופסי רישום', 'Registration forms'),
   blankHint: l('Распечатайте или сохраните как PDF («Сохранить как PDF» в окне печати), заполните от руки и сдайте в студию.', 'הדפיסו או שמרו כ-PDF («שמירה כ-PDF» בחלון ההדפסה), מלאו בכתב יד והגישו לסטודיו.', 'Print or save as PDF ("Save as PDF" in the print window), fill in by hand and hand in at the studio.'),
   blankMinor: l('только для учеников до 18 лет', 'רק לתלמידים מתחת לגיל 18', 'only for students under 18'),
   blankPrint: l('Распечатать / сохранить PDF', 'הדפסה / שמירה כ-PDF', 'Print / save as PDF'),
-  pdf: l('📄 Скачать PDF с ответами', '📄 הורדת PDF עם התשובות', '📄 Download a PDF of the answers'),
+  pdf: l('Скачать PDF с ответами', 'הורדת PDF עם התשובות', 'Download a PDF of the answers'),
   pdfTitle: l('Ответы на регистрационные формы', 'תשובות לטופסי הרישום', 'Answers to the registration forms'),
   pdfMade: l('Сформировано', 'הופק', 'Made on'),
   savePdf: l('Сохранить как PDF / распечатать', 'שמירה כ-PDF / הדפסה', 'Save as PDF / print'),
@@ -187,7 +187,7 @@ function nameFields(firstLabel: string, lastLabel: string, he: string, en: strin
 /** A document: an uploaded file opens in a new tab; built-in text unfolds; nothing yet says so. */
 function docBox(title: string, body: unknown) {
   if (body && typeof body === 'object' && 'url' in body)
-    return h('p', { className: 'doc' }, h('a', { href: String((body as { url: string }).url), target: '_blank', rel: 'noopener', textContent: `📄 ${title}` }));
+    return h('p', { className: 'doc' }, h('a', { href: String((body as { url: string }).url), target: '_blank', rel: 'noopener' }, ico('file'), ` ${title}`));
   const content = Array.isArray(body) ? (body as L[]).map(tr).join('\n\n') : typeof body === 'string' && body.trim() ? body : t('notPublished');
   return h('details', { className: 'doc' }, h('summary', { textContent: title }), h('div', { className: 'doc-text', textContent: content }));
 }
@@ -363,7 +363,7 @@ function accessBox(s: Answers) {
       h('div', {}, h('button', { type: 'button', className: 'link', textContent: t('accessCancel'), onclick: () => act('family_revoke') })));
   }
   return h('div', { className: 'stack' }, h('h3', { textContent: t('access') }), note(t('accessHint')),
-    h('div', {}, h('button', { type: 'button', textContent: t('accessGive'), onclick: () => act('family_invite') })));
+    h('div', {}, h('button', { type: 'button', onclick: () => act('family_invite') }, ico('phone'), ` ${t('accessGive')}`)));
 }
 
 /** A student's own login: their card, their forms, the way to the app. No money, nothing of the family to change. */
@@ -427,8 +427,8 @@ async function homeView() {
       s.needed.length === 5 && !s.is_holder && note(fill(t('adultSelf'), { name: nameIn(s) }), 'warn'),
       !(s.needed.length === 5 && !s.is_holder) && nextFormOf(s) && h('a', { className: 'btn primary big', href: `#/s/${s.token}/${nextFormOf(s)!.code}`, textContent: fill(t('continueDocs'), { form: formName(nextFormOf(s)!) }) }),
       formList(s, s.token),
-      s.kind !== 'hobby' && h('a', { className: 'btn', href: '#/blank', textContent: t('blank') }),
-      Object.keys(s.forms ?? {}).length > 0 && h('a', { className: 'btn', href: `#/s/${s.token}/pdf`, textContent: t('pdf') }),
+      s.kind !== 'hobby' && h('a', { className: 'btn', href: '#/blank' }, ico('printer'), ` ${t('blank')}`),
+      Object.keys(s.forms ?? {}).length > 0 && h('a', { className: 'btn', href: `#/s/${s.token}/pdf` }, ico('file'), ` ${t('pdf')}`),
       h('h3', { textContent: t('link') }),
       shareRow(s.token, s.full_name),
       accessBox(s)
@@ -732,7 +732,7 @@ async function studentView(token: string, code?: string) {
       page.adult && note(fill(t('adultHere'), { name: nameIn(page) }), 'warn'),
       nextFormOf(page) && h('a', { className: 'btn primary big', href: `#/s/${token}/${nextFormOf(page)!.code}`, textContent: Object.keys(page.forms).length ? fill(t('continueDocs'), { form: formName(nextFormOf(page)!) }) : t('startDocs') }),
       formList(page, token),
-      Object.keys(page.forms ?? {}).length > 0 && h('a', { className: 'btn', href: `#/s/${token}/pdf`, textContent: t('pdf') })
+      Object.keys(page.forms ?? {}).length > 0 && h('a', { className: 'btn', href: `#/s/${token}/pdf` }, ico('file'), ` ${t('pdf')}`)
     ),
     card(h('h2', { textContent: todo.length ? t('todo') : tr(W.allDone) }), todo.length > 0 && h('ul', { className: 'todo' }, ...todo.map((x) => h('li', { textContent: x }))))
   );

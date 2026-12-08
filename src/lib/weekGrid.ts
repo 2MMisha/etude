@@ -4,6 +4,7 @@
 // in them are folded into a thin band. Shared by /trainers/ and the admin
 // (styles in src/styles/week-grid.css).
 import { RENTAL_COLUMN, timeToMinutes, type TimetableItem } from './timetable';
+import { svg, withIcons } from './uiIcons';
 
 export interface WeekGridOptions {
   dates: string[]; // ISO dates, Sunday → Saturday
@@ -153,7 +154,7 @@ function grid(o: WeekGridOptions, dates: string[]): string {
             return `<button type="button" class="${cls}" data-ev="${d}|${n}" title="${esc(tip)}"
               style="top:${t}px;height:${h - 2}px;inset-inline-start:calc(100% * ${col} / ${of});inline-size:calc(100% / ${of} - 2px)">
               <span class="wg-ev__time" dir="ltr">${o.startOnly ? item.start : `${item.start}–${item.end}`}</span>
-              <span class="wg-ev__title" dir="auto">${rent ? '🔑 ' : ''}${esc(item.title)}</span>
+              <span class="wg-ev__title" dir="auto">${rent ? `${svg('key')} ` : ''}${withIcons(esc(item.title))}</span>
               ${who ? `<span class="wg-ev__who" dir="auto">${esc(who)}</span>` : ''}
             </button>`;
           })

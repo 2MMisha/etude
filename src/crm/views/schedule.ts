@@ -4,7 +4,7 @@
 // hall rentals — by day, time and hall. Click anything on the grid to change
 // it; the forms under the grid add a private lesson or a rental.
 import { getLang, t, LOCALE, type Key } from '../i18n';
-import { db, h, get, ok, nav, select, field, sureButton, flash, money, ltr, today, studentPicker, type Row, nameIn, discountField, checkbox } from '../ui';
+import { db, h, get, ok, nav, select, field, sureButton, flash, money, ltr, today, studentPicker, type Row, nameIn, discountField, checkbox, ico, iconNodes } from '../ui';
 import { weekGrid, fitCards } from '../../lib/weekGrid';
 import type { TimetableItem } from '../../lib/timetable';
 import { SITE } from '../../lib/site';
@@ -163,7 +163,7 @@ export async function scheduleView(arg?: string, focus?: string) {
       if (v) save({ [key]: numeric ? Number(v) : v });
     };
     return [
-      h('p', { className: 'quote' }, `★ ${e.title} · `, ltr(`${dayText(e.held_on)} ${hhmm(e.start_time)}–${plus(e.start_time, e.minutes)}`), ` · ${e.hall || '—'} · ${trainerName(e.trainer_id) || '—'} · `, ltr(money(e.price))),
+      h('p', { className: 'quote' }, ico('star'), ` ${e.title} · `, ltr(`${dayText(e.held_on)} ${hhmm(e.start_time)}–${plus(e.start_time, e.minutes)}`), ` · ${e.hall || '—'} · ${trainerName(e.trainer_id) || '—'} · `, ltr(money(e.price))),
       h('div', { className: 'grid' },
         field(t('title'), h('input', { type: 'text', value: e.title, onchange: onChange('title') })),
         field(t('date'), h('input', { type: 'date', value: e.held_on, onchange: onChange('held_on') })),
@@ -306,7 +306,7 @@ export async function scheduleView(arg?: string, focus?: string) {
     }, 0));
     const client = students.find((s) => s.id === r.student_id)?.client_id;
     return [
-      h('p', { className: 'quote' }, `🔑 ${r.who} · `, ltr(`${dayText(r.held_on)} ${hhmm(r.start_time)}–${plus(r.start_time, r.minutes)}`), ` · ${r.hall || '—'}`, r.price != null && ' · ', r.price != null && ltr(money(r.price))),
+      h('p', { className: 'quote' }, ico('key'), ` ${r.who} · `, ltr(`${dayText(r.held_on)} ${hhmm(r.start_time)}–${plus(r.start_time, r.minutes)}`), ` · ${r.hall || '—'}`, r.price != null && ' · ', r.price != null && ltr(money(r.price))),
       h('div', { className: 'grid' },
         field(t('who'), who), field(t('date'), text('held_on', 'date')),
         field(t('time'), h('input', { type: 'time', step: 300, value: hhmm(r.start_time), onchange: (ev: Event) => { const v = (ev.target as HTMLInputElement).value; if (v) save({ start_time: v }); } })),
@@ -530,7 +530,7 @@ export async function scheduleView(arg?: string, focus?: string) {
       ),
       overdue.length > 0 && h('p', { className: 'warn' }, `${t('needsConfirming')} `,
         ...overdue.flatMap((w, i) => [i > 0 && ', ', h('a', { href: `#/lessons/${w}`, textContent: fmt(w, { day: 'numeric', month: 'short' }) })])),
-      h('p', { className: 'muted', textContent: t('gridHint') }),
+      h('p', { className: 'muted' }, ...iconNodes(t('gridHint'))),
       h('div', { className: 'scroll' }, grid),
       detail,
       (offLessons.length > 0 || offClasses.length > 0) && h('div', { className: 'stack' },

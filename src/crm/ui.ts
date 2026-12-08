@@ -2,6 +2,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY } from '../lib/crmConfig';
 import { t, getLang } from './i18n';
+import { ico, iconNodes } from '../lib/uiIcons';
+export { ico, iconNodes };
 
 export type Row = Record<string, any>;
 export interface Profile { id: string; email: string; full_name: string; lang: 'he' | 'ru' | 'en'; roles: string[]; active: boolean }
@@ -249,8 +251,8 @@ export function addTableTools(root: HTMLElement) {
       w.print();
     };
     const tools = h('div', { className: 'row table-tools noprint' },
-      h('button', { type: 'button', textContent: '⬇ Excel', title: t('exportExcel'), onclick: excel }),
-      h('button', { type: 'button', textContent: `🖨 ${t('printShort')}`, title: t('print'), onclick: printIt }));
+      h('button', { type: 'button', title: t('exportExcel'), onclick: excel }, ico('download'), ' Excel'),
+      h('button', { type: 'button', title: t('print'), onclick: printIt }, ico('printer'), ` ${t('printShort')}`));
     // The buttons go on the line of the table's own heading (one above it in the same block,
     // no other table between), so the heading stays close to its table; else just above it.
     let head: Element | null = box.previousElementSibling;

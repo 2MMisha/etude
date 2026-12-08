@@ -3,14 +3,14 @@
 // every client a filtered Clients list shows. Sent by staff_push in the
 // database, through the same channel as the automatic messages; kept in push_log.
 import { getLang, type Lang } from '../i18n';
-import { db, h, get, flash, nav, money, ltr, type Row, nameIn } from '../ui';
+import { db, h, get, flash, nav, money, ltr, type Row, nameIn, ico } from '../ui';
 import { FORMS, neededFor, W, stateOf, pick, type L } from '../forms';
 
 const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
 const tr = (x: L) => pick(x, getLang());
 const S = {
   title: l('Уведомление в приложение', 'הודעה לאפליקציה', 'Notification to the app'),
-  many: l('📣 Уведомление этим клиентам', '📣 הודעה ללקוחות האלה', '📣 Notify these clients'),
+  many: l('Уведомление этим клиентам', 'הודעה ללקוחות האלה', 'Notify these clients'),
   reach: l('дойдёт до {n} из {all} (у остальных нет входа в приложение)', 'תגיע ל-{n} מתוך {all} (לשאר אין כניסה לאפליקציה)', 'reaches {n} of {all} (the others have no app login)'),
   noLogin: l('У семьи нет входа в приложение — уведомление до неё не дойдёт. Отправьте ей ссылку на регистрацию.', 'למשפחה אין כניסה לאפליקציה — ההודעה לא תגיע. שלחו לה את קישור ההרשמה.', 'This family has no app login, so a notification will not reach them. Send them the registration link.'),
   head: l('Заголовок', 'כותרת', 'Title'),
@@ -133,5 +133,6 @@ export function notifyMany(visible: () => Row[]) {
       ...pairs.map((p) => p.node),
       h('div', {}, button));
   } });
+  toggle.prepend(ico('megaphone'), ' ');
   return h('div', { className: 'stack' }, h('div', {}, toggle), box);
 }

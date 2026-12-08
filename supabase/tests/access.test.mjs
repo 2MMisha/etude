@@ -681,8 +681,6 @@ await denied(as('anon', 'select * from public.student_forms'), /permission denie
   assert.equal((await one('admin', `select answers from public.student_forms where id = $1`, [row.id])).answers._terms.prices.full, 2, 'a later price change does not touch it');
   assert.equal((await one('admin', 'select count(*)::int n from public.enrollments where student_id = $1 and group_id = $2', [kid, solo.id])).n, 1, 'enrolled in the group');
   assert.equal((await fam('client')).students.find((x) => x.id === kid).forms.hobby.signed_by, 'Dana Levi');
-  assert.equal(await one('admin', 'select public.forms_on_paper($1) n', [kid]).then((x) => x.n), 1, 'on paper: just the HOBBY form');
-  await as('admin', 'select public.forms_on_paper_undo($1)', [kid]);
   await as('admin', `update public.students set kind = 'regular' where id = $1`, [kid]);
   await denied(send('Hobby Solo'), /not needed/, 'a regular student has no HOBBY form');
   assert.equal((await rpc('anon', 'hobby_terms', [tok])).rows[0].hobby_terms, null);
@@ -1138,18 +1136,9 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   await denied(rpc('anon', 'family_studio', []), /permission denied/);
 }
 
-// Forms handed in on paper; student kind (owner, 2026-11-27).
+// Student kind (owner, 2026-11-27). The "on paper" mark was removed (2026-12-08): paper forms are typed in.
 {
-  const forms = async () => (await one('admin', `select count(*)::int n from public.student_forms where student_id = $1 and answers ? '_paper'`, [a.id])).n;
-  const n = (await one('admin', `select public.forms_on_paper($1, '2026-11-20') n`, [a.id])).n;
-  assert.ok(n >= 5, 'every form the student needs');
-  assert.equal(await forms(), n);
-  const row = await one('admin', `select signed_by, submitted_at from public.student_forms where student_id = $1 and answers ? '_paper' limit 1`, [a.id]);
-  assert.equal(row.signed_by, 'paper');
-  await denied(as('client', `select public.forms_on_paper($1)`, [a.id]), /staff only/);
-  await denied(as('anon', `select public.forms_on_paper($1)`, [a.id]), /permission denied/);
-  await as('admin', 'select public.forms_on_paper_undo($1)', [a.id]);
-  assert.equal(await forms(), 0, 'undone');
+  await denied(as('admin', `select public.forms_on_paper($1)`, [a.id]), /does not exist/);
   await as('admin', `update public.students set kind = 'hobby' where id = $1`, [a.id]);
   await denied(as('admin', `update public.students set kind = 'other' where id = $1`, [a.id]), /check/);
   await as('admin', `update public.students set kind = 'regular' where id = $1`, [a.id]);

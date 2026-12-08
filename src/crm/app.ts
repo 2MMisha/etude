@@ -1,7 +1,7 @@
 // The CRM shell: sign-in, password reset, language, navigation and routing
 // (location.hash → a view function that returns the screen).
 import { LANGS, getLang, setLang, storedLang, t, type Key, type Lang } from './i18n';
-import { db, h, nav, state, addTableTools, skeleton, type SkeletonKind, type Profile } from './ui';
+import { db, h, nav, state, addTableTools, skeleton, ico, type SkeletonKind, type Profile } from './ui';
 import { signInView, newPasswordView } from './auth';
 import { clientsView, clientView } from './views/clients';
 import { monthView } from './views/month';
@@ -142,7 +142,7 @@ function drawBell() {
   const bell = document.getElementById('bell')!;
   bell.hidden = tabs.hidden;
   bell.title = bell.ariaLabel = `${t('home')}${bellCount ? `: ${bellCount}` : ''}`;
-  bell.replaceChildren(h('span', { ariaHidden: 'true', textContent: '🔔' }), ...(bellCount > 0 ? [h('b', { textContent: bellCount > 99 ? '99+' : String(bellCount) })] : []));
+  bell.replaceChildren(ico('bell'), ...(bellCount > 0 ? [h('b', { textContent: bellCount > 99 ? '99+' : String(bellCount) })] : []));
 }
 setInterval(updateBell, 5 * 60 * 1000);
 
@@ -154,7 +154,7 @@ const installBtn = document.getElementById('install') as HTMLButtonElement;
 addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   installEvent = e;
-  installBtn.textContent = `⬇ ${t('installApp')}`;
+  installBtn.replaceChildren(ico('download'), ` ${t('installApp')}`);
   installBtn.hidden = false;
 });
 installBtn.onclick = async () => {

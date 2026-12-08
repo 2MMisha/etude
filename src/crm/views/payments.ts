@@ -4,7 +4,7 @@
 import { getLang, t, tIn, LOCALE, type Key, type Lang } from '../i18n';
 import { tillCanvas, escposFromCanvas, sendToTill } from '../escpos';
 import { serviceList, clientServiceBox } from './services';
-import { db, h, get, ok, nav, input, select, field, sureButton, flash, money, ltr, telLink, today, type Row, nameIn, keep, addTableTools, discountText } from '../ui';
+import { db, h, get, ok, nav, input, select, field, sureButton, flash, money, ltr, telLink, today, type Row, nameIn, keep, addTableTools, discountText, ico } from '../ui';
 
 const METHODS = ['cash', 'transfer', 'bit', 'cheque', 'standing_order'] as const;
 const monthName = (lang: Lang, iso: string) =>
@@ -327,7 +327,7 @@ export function tillButton(make: () => Parameters<typeof tillCanvas>[0], file: s
   try { kept = localStorage.getItem('etude-till') ?? 'usb'; } catch { /* nothing kept */ }
   const way = select([['usb', t('tillUsb')], ['serial', t('tillBt')], ['file', t('tillFile')]], kept, () => {});
   way.ariaLabel = t(label);
-  const go = h('button', { type: 'button', textContent: t(label), onclick: async () => {
+  const go = h('button', { type: 'button', onclick: async () => {
     go.disabled = true;
     try {
       const done = await sendToTill(escposFromCanvas(await tillCanvas(make())), file, way.value as 'usb' | 'serial' | 'file');
@@ -338,7 +338,7 @@ export function tillButton(make: () => Parameters<typeof tillCanvas>[0], file: s
     } finally {
       go.disabled = false;
     }
-  } });
+  } }, ico('receipt'), ` ${t(label)}`);
   return h('span', { className: 'row' }, go, way);
 }
 

@@ -6,6 +6,7 @@
 import { SITE } from '../../lib/site';
 import { ADMIN_PASSWORD_SHA256, ADMIN_BRANCH } from '../../lib/adminConfig';
 import QRCode from 'qrcode';
+import { svg } from '../../lib/uiIcons';
 import '../../styles/global.css';
 import '../../styles/week-grid.css';
 
@@ -13,6 +14,7 @@ const REPO_OWNER = SITE.githubOrg;
 const REPO_NAME = SITE.repoName;
 // The students' app link and its QR code (for printing in the studio).
 const APP_URL = `${SITE.siteUrl}/student/`;
+const ICONS = { printer: svg('printer'), key: svg('key'), link: svg('link'), image: svg('image') };
 const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: { dark: '#17224a', light: '#ffffff' } });
 ---
 
@@ -160,7 +162,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
 
         <div class="tabs">
           <button class="tab-btn active" id="tabNewsBtn">News posts</button>
-          <button class="tab-btn" id="tabStudentBtn">📱 Students' app</button>
+          <button class="tab-btn" id="tabStudentBtn"><Fragment set:html={svg('phone')} /> Students' app</button>
           <button class="tab-btn" id="tabInstructorsBtn">Instructors</button>
           <button class="tab-btn" id="tabSettingsBtn">Site settings</button>
           <button class="tab-btn" id="tabTimetableBtn">Timetable</button>
@@ -407,7 +409,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
               <button type="button" data-sub="invite">Invite a friend</button>
               <button type="button" data-sub="prices">Studio rules</button>
               <button type="button" data-sub="access">Access code</button>
-              <button type="button" data-sub="push">🔔 Send notification</button>
+              <button type="button" data-sub="push"><Fragment set:html={svg('bell')} /> Send notification</button>
             </div>
           </div>
 
@@ -609,7 +611,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       </div>
     </div>
 
-    <script define:vars={{ REPO_OWNER, REPO_NAME, ADMIN_BRANCH, ADMIN_PASSWORD_SHA256 }}>
+    <script define:vars={{ REPO_OWNER, REPO_NAME, ADMIN_BRANCH, ADMIN_PASSWORD_SHA256, ICONS }}>
       const NEWS_DIR = 'src/content/news';
       const INSTRUCTORS_DIR = 'src/content/instructors';
       const SETTINGS_PATH = 'src/data/site-settings.json';
@@ -1415,7 +1417,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
             <button class="btn-mini" id="ttNext" ${idx >= ttWeeks.length - 1 ? 'disabled' : ''}>›</button>
           </div>
           <div class="tt-print">
-            <span>🖨 Print this week (A4):</span>
+            <span>${ICONS.printer} Print this week (A4):</span>
             <select id="ttPrintLang" aria-label="Print language">
               <option value="he"${ttPrintLang === 'he' ? ' selected' : ''}>עברית</option>
               <option value="ru"${ttPrintLang === 'ru' ? ' selected' : ''}>Русский</option>
@@ -1423,7 +1425,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
             </select>
             <button class="btn-mini primary" data-print="all">Whole studio</button>
             ${trainers.map((name) => `<button class="btn-mini" data-print="col" data-name="${escapeHtml(name)}">${escapeHtml(name)}</button>`).join('')}
-            ${halls.length ? '<button class="btn-mini tt-rent-btn" data-print="rentals">🔑 All rentals</button>' : ''}
+            ${halls.length ? '<button class="btn-mini tt-rent-btn" data-print="rentals">' + ICONS.key + ' All rentals</button>' : ''}
             ${halls.map((name) => `<button class="btn-mini tt-rent-btn" data-print="col" data-name="${escapeHtml(name)}">${escapeHtml(name)}</button>`).join('')}
           </div>
           <div id="ttGrid"></div>`;
@@ -1677,9 +1679,9 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
           ['<b>B</b>', 'Bold', () => wrapSelection(area, '**')],
           ['<i>I</i>', 'Italic', () => wrapSelection(area, '*')],
           ['<u>U</u>', 'Underline', () => wrapSelection(area, '__')],
-          ['🔗', 'Link', () => addLink(area)],
+          [ICONS.link, 'Link', () => addLink(area)],
           ['• List', 'Bulleted list', () => toggleList(area)],
-          ['🖼 Media', 'Photo, video or embed (iframe)', () => addMedia(area)],
+          [`${ICONS.image} Media`, 'Photo, video or embed (iframe)', () => addMedia(area)],
         ];
         for (const [html, title, action] of buttons) {
           const b = document.createElement('button');

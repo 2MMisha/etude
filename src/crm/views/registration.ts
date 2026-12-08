@@ -4,21 +4,18 @@
 // family asked the studio to contact them about, and staff comments. For a
 // family that registered online and is already in the CRM: join the two.
 import { getLang, t } from '../i18n';
-import { db, h, get, ok, nav, select, field, checkbox, tick, sureButton, flash, ltr, studentPicker, type Row, nameIn } from '../ui';
+import { db, h, get, ok, nav, select, field, checkbox, tick, sureButton, flash, ltr, studentPicker, type Row, nameIn, ico } from '../ui';
 import { FORMS, formsOf, formName, neededFor, W, visible, missing, flags, answered, stateOf, dmy, shownAnswer, pick, STUDENT_REL, STATE_WORD, type Ctx, type Form, type L, type Q, type Sent } from '../forms';
 
 
 const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
 const S = {
-  paper: l('Анкеты сданы на бумаге', 'הטפסים הוגשו על נייר', 'Forms handed in on paper'),
   paperOn: l('Сданы на бумаге', 'הוגשו על נייר', 'Handed in on paper'),
-  paperUndo: l('Отменить «на бумаге»', 'לבטל "על נייר"', 'Undo "on paper"'),
-  paperHint: l('Все нужные формы засчитываются как отправленные в этот день и действуют до 31 августа (конец учебного года), как отправленные онлайн.', 'כל הטפסים הדרושים נחשבים כהוגשו ביום הזה ובתוקף עד 31 באוגוסט (סוף שנת הלימודים), כמו שנשלחו באינטרנט.', 'Every form the student needs counts as sent on this day and is valid until 31 August (end of the school year), like one sent online.'),
-  blank: l('🖨 Пустые анкеты для заполнения от руки', '🖨 טפסים ריקים למילוי בכתב יד', '🖨 Blank forms to fill in by hand'),
+  blank: l('Пустые анкеты для заполнения от руки', 'טפסים ריקים למילוי בכתב יד', 'Blank forms to fill in by hand'),
   title: l('Регистрация', 'רישום', 'Registration'),
-  fillIn: l('✍ Заполнить', '✍ מילוי', '✍ Fill in'),
-  fillAgain: l('✍ Заполнить заново', '✍ מילוי מחדש', '✍ Fill in again'),
-  byHand: l('Анкету, заполненную от руки, перепишите в форму кнопкой «✍ Заполнить» (откроется в новой вкладке). Имя подтверждающего — того, кто подписал бумагу.', 'טופס שמולא בכתב יד — העתיקו אותו לטופס בכפתור "✍ מילוי" (ייפתח בלשונית חדשה). שם המאשר/ת — מי שחתם/ה על הנייר.', 'A form filled in by hand: type it into the form with "✍ Fill in" (opens in a new tab). The confirming name is whoever signed the paper.'),
+  fillIn: l('Заполнить', 'מילוי', 'Fill in'),
+  fillAgain: l('Заполнить заново', 'מילוי מחדש', 'Fill in again'),
+  byHand: l('Анкету, заполненную от руки, перепишите в форму кнопкой «Заполнить» (откроется в новой вкладке). Имя подтверждающего — того, кто подписал бумагу.', 'טופס שמולא בכתב יד — העתיקו אותו לטופס בכפתור "מילוי" (ייפתח בלשונית חדשה). שם המאשר/ת — מי שחתם/ה על הנייר.', 'A form filled in by hand: type it into the form with "Fill in" (opens in a new tab). The confirming name is whoever signed the paper.'),
   pricesNew: l('Цены для новых (месяц / полмесяца / разовое)', 'מחירים לחדשים (חודש / חצי חודש / שיעור בודד)', "New participants' prices (month / half month / single)"),
   pricesCont: l('Цены для продолжающих (месяц / полмесяца / разовое)', 'מחירים לממשיכים (חודש / חצי חודש / שיעור בודד)', 'Continuing prices (month / half month / single)'),
   online: l('Семья зарегистрировалась онлайн и ждёт решения: впустить её или нет. Если эта семья уже есть в системе, соедините её с существующим клиентом (это тоже впускает).', 'המשפחה נרשמה באינטרנט וממתינה להחלטה אם לאשר אותה. אם המשפחה כבר קיימת במערכת, אחדו אותה עם הלקוח הקיים (גם זה מאשר).', 'This family registered online and is waiting for a decision: let it in or not. If it is already in the system, join it to the existing client (that lets it in too).'),
@@ -82,10 +79,10 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
   const top = h('section', { className: 'card' },
     h('div', { className: 'row spread' }, h('h2', { textContent: tr(S.title) }),
       // Everything open, then the browser's print (or save as PDF); menus and buttons are hidden on paper.
-      h('button', { type: 'button', className: 'noprint', textContent: `🖨 ${t('printShort')}`, onclick: () => {
+      h('button', { type: 'button', className: 'noprint', onclick: () => {
         document.querySelectorAll('details').forEach((d) => (d.open = true));
         print();
-      } })),
+      } }, ico('printer'), ` ${t('printShort')}`)),
     client.online && h('div', { className: 'stack' },
       h('p', { className: 'warn', textContent: tr(S.online) }),
       h('div', { className: 'row' },
@@ -127,15 +124,15 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
           h('strong', { textContent: `${formName(f, getLang())} ` }),
           h('span', { className: `pill ${state}`, textContent: tr(STATE_WORD[state]) }),
           holes.length > 0 && h('span', { className: 'pill none', textContent: ` ${tr(S.missingAnswers)}: ${holes.length}` }),
-          asks.length > 0 && !row?.clarified && h('span', { className: 'pill ask', textContent: ` ⚠ ${tr(S.contact)}` }),
+          asks.length > 0 && !row?.clarified && h('span', { className: 'pill ask' }, ico('alert'), ` ${tr(S.contact)}`),
           // A form filled in by hand on paper: staff type it in here, on the same form the family uses.
-          state !== 'notNeeded' && h('a', { className: 'btn', target: '_blank', rel: 'noopener', href: `${link}/${f.code}`, textContent: tr(row && !onPaper ? S.fillAgain : S.fillIn), onclick: (e: Event) => e.stopPropagation() })
+          state !== 'notNeeded' && h('a', { className: 'btn', target: '_blank', rel: 'noopener', href: `${link}/${f.code}`, onclick: (e: Event) => e.stopPropagation() }, ico('sign'), ` ${tr(row && !onPaper ? S.fillAgain : S.fillIn)}`)
         ),
         row && h('div', { className: 'stack' },
           // HOBBY: the prices the person agreed to, as they were that day (submit_student_form keeps them).
           row.answers?._terms?.prices && h('p', { className: 'muted', textContent: `${tr(row.answers.kind === 'continuing' ? S.pricesCont : S.pricesNew)}: ${row.answers._terms.prices.full} / ${row.answers._terms.prices.half} / ${row.answers._terms.prices.single} ₪` }),
-          h('p', { className: 'muted' }, onPaper ? `📄 ${tr(S.paperOn)} · ` : `${tr(W.signedBy)}: ${row.signed_by} · `, ltr(when(row.submitted_at)), mine.filter((x) => x.form === f.code).length > 1 ? ` · ${mine.filter((x) => x.form === f.code).length}×` : ''),
-          ...asks.map((x) => h('p', { className: 'warn', textContent: `⚠ ${tr(x)}` })),
+          h('p', { className: 'muted' }, ...(onPaper ? [ico('file'), ` ${tr(S.paperOn)} · `] : [`${tr(W.signedBy)}: ${row.signed_by} · `]), ltr(when(row.submitted_at)), mine.filter((x) => x.form === f.code).length > 1 ? ` · ${mine.filter((x) => x.form === f.code).length}×` : ''),
+          ...asks.map((x) => h('p', { className: 'warn' }, ico('alert'), ` ${tr(x)}`)),
           holes.length > 0 && h('p', { className: 'warn', textContent: `${tr(S.missingAnswers)}: ${holes.map((q) => tr(q.label)).join('; ')}` }),
           h('div', { className: 'row' },
             tick(tr(S.needsUpdate), checkbox(row.needs_update, async (v) => { if (await ok(db!.from('student_forms').update({ needs_update: v }).eq('id', row.id))) nav.refresh(); })),
@@ -146,19 +143,6 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
       );
     });
 
-    // Handed in on paper: one button for all the forms (the database files them as sent that day), and the scan as one PDF.
-    const paperRows = mine.filter((x) => x.answers?._paper);
-    const paperDate = h('input', { type: 'date', value: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date()), ariaLabel: tr(S.paper) });
-    const paperBox = h('div', { className: 'row' },
-      paperRows.length
-        ? h('span', { className: 'grow' }, `📄 ${tr(S.paperOn)}: `, ltr(when(paperRows[0].submitted_at)))
-        : h('span', { className: 'grow muted', textContent: tr(S.paperHint) }),
-      !paperRows.length && paperDate,
-      paperRows.length
-        ? sureButton(tr(S.paperUndo), async () => { if (await ok(db!.rpc('forms_on_paper_undo', { sid: s.id }))) nav.refresh(); })
-        : h('button', { type: 'button', className: 'primary', textContent: `📄 ${tr(S.paper)}`, onclick: async () => {
-            if (await ok(db!.rpc('forms_on_paper', { sid: s.id, d: paperDate.value || null }))) nav.refresh();
-          } }));
     const noteBox = h('textarea', { rows: 2 });
     const noteForm = h('form', { className: 'row' }, noteBox, h('button', { type: 'submit', textContent: tr(S.addNote) }));
     noteForm.onsubmit = async (e) => {
@@ -178,8 +162,7 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
         nav.refresh();
       }, { empty: tr(S.sameAs), ariaLabel: tr(S.sameAs) }),
       h('p', { className: 'muted', textContent: tr(S.byHand) }),
-      paperBox,
-      !hobby && h('p', {}, h('a', { className: 'btn', target: '_blank', rel: 'noopener', href: `${location.origin}/student/family/#/blank`, textContent: tr(S.blank) })),
+      !hobby && h('p', {}, h('a', { className: 'btn', target: '_blank', rel: 'noopener', href: `${location.origin}/student/family/#/blank` }, ico('printer'), ` ${tr(S.blank)}`)),
       ...rows,
       h('h3', { textContent: tr(S.notes) }),
       ...notes.filter((n) => n.student_id === s.id).map((n) => h('p', {}, ltr(when(n.created_at)), ` — ${n.body} `,
@@ -225,7 +208,7 @@ export function formFacts(studentId: string, clientId: string, forms: Row[]) {
     emergency: l('Экстренный контакт', 'איש קשר לחירום', 'Emergency contact'),
     kupah: l('Больничная касса', 'קופת חולים', 'Health fund'),
     health: l('Здоровье', 'בריאות', 'Health'),
-    cert: l('⚠ нужна справка от врача', '⚠ נדרש אישור רפואי', "⚠ doctor's certificate needed"),
+    cert: l('нужна справка от врача', 'נדרש אישור רפואי', "doctor's certificate needed"),
     collect: l('Кто забирает', 'מי אוסף/ת', 'Who collects'),
     alone: l('Уходит сам(а)', 'עוזב/ת לבד', 'Leaves alone'),
     pay: l('Способ оплаты', 'אופן תשלום', 'Payment way'),

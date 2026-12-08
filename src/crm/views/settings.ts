@@ -5,7 +5,7 @@ import { pick, type L } from '../forms';
 import { WEEKDAY } from './schedule';
 import { tillButton } from './payments';
 import { servicesSettings } from './services';
-import { db, h, get, ok, nav, input, number, checkbox, select, field, tick, sureButton, flash, type Row, discountField } from '../ui';
+import { db, h, get, ok, nav, input, number, checkbox, select, field, tick, sureButton, flash, type Row, discountField, ico } from '../ui';
 
 const PER_WEEK = [1, 2, 3];
 
@@ -266,7 +266,7 @@ export async function settingsView() {
     return h('div', { className: 'block stack' },
       h('strong', { textContent: label }),
       file
-        ? h('div', { className: 'row' }, h('a', { href: file.url, target: '_blank', rel: 'noopener', textContent: `📄 ${file.name}` }),
+        ? h('div', { className: 'row' }, h('a', { href: file.url, target: '_blank', rel: 'noopener' }, ico('file'), ` ${file.name}`),
             sureButton(t('remove'), async () => {
               if ((now as Row).path) await db!.storage.from('docs').remove([(now as Row).path]);
               if (await ok(db!.from('settings').upsert({ id, value: '' }))) nav.refresh();

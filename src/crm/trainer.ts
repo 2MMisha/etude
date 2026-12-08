@@ -8,7 +8,7 @@
 // came. Every call goes through the trainer_* functions in the database, which
 // work out who is asking; this page cannot reach anyone else's data.
 import { LANGS, LOCALE, getLang, setLang, t, type Key } from './i18n';
-import { db, h, get, ok, nav, select, field, sureButton, flash, money, ltr, today, addTableTools, studentPicker, skeleton, type Row } from './ui';
+import { db, h, get, ok, nav, select, field, sureButton, flash, money, ltr, today, addTableTools, studentPicker, skeleton, type Row, iconNodes } from './ui';
 import { signInView, newPasswordView } from './auth';
 import { hallNotice, quickAdd } from './quickLesson';
 import { weekGrid, fitCards } from '../lib/weekGrid';
@@ -148,7 +148,7 @@ async function home() {
       h('button', { type: 'button', textContent: '›', ariaLabel: addDays(start, 7), onclick: () => { week = addDays(start, 7); nav.refresh(); } }),
       !dates.includes(today()) && h('button', { type: 'button', textContent: t('thisWeek'), onclick: () => { week = ''; nav.refresh(); } })
     ),
-    h('p', { className: 'muted', textContent: t('myWeekHint') }),
+    h('p', { className: 'muted' }, ...iconNodes(t('myWeekHint'))),
     h('div', { className: 'scroll' }, grid),
     detail
   );

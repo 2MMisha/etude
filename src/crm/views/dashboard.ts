@@ -3,7 +3,7 @@
 // waits for an answer, and income over the last six months. Every number
 // leads to the screen where it is dealt with.
 import { getLang, LOCALE, type Lang } from '../i18n';
-import { db, h, get, money, ltr, today, type Row, nameIn } from '../ui';
+import { db, h, get, money, ltr, today, type Row, nameIn, iconNodes } from '../ui';
 import { pick, dmy, type L } from '../forms';
 
 const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
@@ -113,7 +113,7 @@ export async function dashboardView() {
       h('h2', {}, h('a', { href: `#/lessons/${d0}`, textContent: tr(S.today) })),
       items.length
         ? h('ul', { className: 'imp-list' }, ...items.map((x) => h('li', { className: x.off ? 'off' : '' },
-            h('a', { href: `#/lessons/${d0}` }, ltr(`${x.t}–${end(x.t, x.m)}`), ' ', h('strong', { textContent: x.what }), x.extra ? ` · ${x.extra}` : ''))))
+            h('a', { href: `#/lessons/${d0}` }, ltr(`${x.t}–${end(x.t, x.m)}`), ' ', h('strong', {}, ...iconNodes(x.what)), x.extra ? ` · ${x.extra}` : ''))))
         : h('p', { className: 'muted', textContent: tr(S.nothingToday) })
     ),
     h('section', { className: 'card' },
