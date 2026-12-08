@@ -18,7 +18,7 @@
 // ?view=promo shows every promo slide (?slide=N starts at slide N) ·
 // ?promo=0 schedule only · ?rent=0 hides rental columns ·
 // ?date=2026-10-05&time=18:20 freezes the clock (for checking a layout).
-// ?bday=Dana pretends it is Dana's birthday today (for checking the birthday slide and confetti).
+// ?bday=דנה לוי|Dana Levi pretends it is that student's birthday today (Hebrew|English name; for checking the slide and the confetti).
 // New videos/news reach the TV with the next deploy + its 6-hourly reload.
 // Not linked anywhere, noindex, excluded from the sitemap and robots.txt.
 import { readdirSync } from 'node:fs';
@@ -218,7 +218,7 @@ const promo = {
       });
       /** Today's birthdays (first names he / en), from the CRM once the TV is signed in. */
       const todaysBirthdays = (d: Date) =>
-        fakeBday ? [{ he: fakeBday, en: fakeBday, day: d.getDate(), month: d.getMonth() + 1 }] : birthdays.filter((b) => b.day === d.getDate() && b.month === d.getMonth() + 1);
+        fakeBday ? [{ he: fakeBday.split('|')[0], en: fakeBday.split('|')[1] ?? fakeBday, day: d.getDate(), month: d.getMonth() + 1 }] : birthdays.filter((b) => b.day === d.getDate() && b.month === d.getMonth() + 1);
       const bdayKey = (d: Date) => todaysBirthdays(d).map((b) => b.he || b.en).join();
       let bdayNow = '';
 
@@ -543,8 +543,12 @@ const promo = {
       async function loadBirthdays() {
         const { data: { session } } = await crm.auth.getSession();
         if (!session) return void (birthdays = []);
-        const { data } = await crm.rpc('school_birthdays');
-        if (Array.isArray(data)) birthdays = data;
+        // The full name (owner, 2026-12-08), read from the student cards as the CRM does (the TV is
+        // signed in as staff); the app's school_birthdays() keeps giving families first names only.
+        const { data } = await crm.from('students').select('full_name, full_name_en, birth_date, clients!inner(archived, approved)')
+          .eq('archived', false).not('birth_date', 'is', null).eq('clients.archived', false).eq('clients.approved', true);
+        if (Array.isArray(data))
+          birthdays = data.map((s) => ({ he: s.full_name ?? '', en: s.full_name_en ?? '', day: Number(s.birth_date.slice(8, 10)), month: Number(s.birth_date.slice(5, 7)) }));
       }
       // Owner or admin. Offline (the check cannot be made) a saved sign-in is enough,
       // so the TV keeps showing after a power cut without the internet.
