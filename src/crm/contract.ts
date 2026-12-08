@@ -1,10 +1,11 @@
 // The HOBBY contract: its text (one JSON file per version, never edited once
 // signed: supabase/tests pins its hash), laid out as the paper contract (Russian
 // left, Hebrew right, clause against clause; one under the other on a phone),
-// the checks on the participant's details, and a signature drawn with a finger
-// or the mouse. The family page fills it in (contractForm); the CRM shows a
-// signed one, adds the studio's signature and prints it (contractSheet).
-// The database checks everything again (supabase/migrations/20261231000000_hobby_contract.sql).
+// and the checks on the participant's details. It is signed by ticking every
+// confirmation and typing one's full name at the bottom; the date is the day it is
+// sent (owner: no drawn signature, no studio signature). The family page fills it
+// in (hobbyContractView in family.ts); the CRM shows and prints a signed one (contractSheet).
+// The database checks everything again (supabase/migrations/20261231…, 20261232…).
 import V1 from './contracts/hobby-2026-27-v1.json';
 import { h, today } from './ui';
 
@@ -15,27 +16,25 @@ export type Kind = 'hobby_new' | 'hobby_continuing';
 export interface Terms { from: string; to: string; prices: Record<'full' | 'half' | 'single', number | string>; bank: Record<string, string> }
 export const FIELD_IDS = ['fullName', 'fullNameHe', 'teudatZehut', 'birthDate', 'phone', 'email'] as const;
 export type Fields = Record<(typeof FIELD_IDS)[number], string>;
-export interface Signed { kind: Kind; version: string; terms: Terms; fields: Fields; signature: string; signed_at: string; studio_name?: string | null; studio_signature?: string | null; studio_signed_at?: string | null }
+/** signature = the full name typed at the bottom. */
+export interface Signed { kind: Kind; version: string; terms: Terms; fields: Fields; signature: string; signed_at: string }
 
 /** Both languages, Russian first: what the page says around the contract, and its errors. */
 export const W = {
   chooseTitle: ['Вы новый участник или продолжаете занятия?', 'האם את/ה משתתף/ת חדש/ה או ממשיך/ה?'],
   new: ['Новый ученик', 'תלמיד/ה חדש/ה'],
   continuing: ['Продолжаю с прошлого года', 'ממשיך/ה משנת הלימודים הקודמת'],
-  submit: ['Подписать и отправить', 'חתימה ושליחה'],
+  submit: ['Отправить', 'שליחה'],
   sending: ['Отправляем…', 'שולחים…'],
-  clear: ['Стереть подпись', 'מחיקת החתימה'],
-  drawHere: ['Распишитесь здесь пальцем или мышью', 'חתמו כאן באצבע או בעכבר'],
   fixThese: ['Проверьте отмеченные поля.', 'בדקו את השדות המסומנים.'],
-  done: ['Договор подписан и отправлен в студию. Студия подпишет его со своей стороны.', 'החוזה נחתם ונשלח לסטודיו. הסטודיו יחתום עליו מצדו.'],
+  done: ['Готово, отправлено в студию.', 'נשלח לסטודיו.'],
   print: ['Сохранить PDF / распечатать', 'שמירה כ-PDF / הדפסה'],
-  waitsStudio: ['Ожидает подписи студии', 'ממתין לחתימת הסטודיו'],
   signedOn: ['Подписан', 'נחתם'],
   again: ['Подписать заново', 'חתימה מחדש'],
   noPrices: ['Студия ещё не указала цены. Попробуйте позже.', 'הסטודיו עדיין לא הזין את המחירים. נסו שוב מאוחר יותר.'],
   sign: ['✍ Подписать договор HOBBY', '✍ חתימה על חוזה HOBBY'],
   signedUntil: ['✓ Договор HOBBY подписан, действует до {date}', '✓ חוזה HOBBY נחתם, בתוקף עד {date}'],
-  sigMissing: ['Нужна подпись', 'נדרשת חתימה'],
+  nameMissing: ['Напишите полное имя', 'יש לכתוב שם מלא'],
   tick: ['Отметьте этот пункт', 'יש לסמן סעיף זה'],
 };
 const ERR = {
@@ -112,16 +111,13 @@ export function contractDoc(version: string, kind: Kind | null, terms: Terms, pa
     }));
 }
 
-/** The signatures table: participant on one side, the studio on the other. */
-export function signaturesTable(version: string, p: { name: Node | string; sig: Node; date: string }, s: { name: Node | string; sig: Node; date: string }) {
+/** The bottom line: the participant's full name, typed, and the date. */
+export function signLine(version: string, name: Node | string, date: string) {
   const S = (TEXTS[version] ?? V1).sign;
-  const cell = (label: Pair, v: Node | string) => h('div', { className: 'ct-sigrow' }, h('small', { textContent: both(label) }), typeof v === 'string' ? h('strong', { textContent: v }) : v);
-  return h('div', { className: 'ct-sigs' },
-    h('div', {}, h('h3', { textContent: S.participant }), cell(S.participantName, p.name), cell(S.participantSig, p.sig), cell(S.date, p.date)),
-    h('div', {}, h('h3', { textContent: S.studio }), cell(S.studioName, s.name), cell(S.studioSig, s.sig), cell(S.date, s.date)));
+  return h('div', { className: 'ct-sign' },
+    h('label', { className: 'field' }, h('span', { textContent: both(S.participantName) }), typeof name === 'string' ? h('strong', { textContent: name }) : name),
+    h('div', { className: 'field' }, h('span', { textContent: both(S.date) }), h('strong', { dir: 'ltr', textContent: date })));
 }
-
-const sigImg = (src?: string | null) => (src ? h('img', { src, alt: '', className: 'ct-sigimg' }) : h('div', { className: 'ct-sigimg empty' }));
 
 /** A signed contract as it was signed: the CRM's copy and the family's copy right after signing. */
 export function contractSheet(c: Signed) {
@@ -132,38 +128,5 @@ export function contractSheet(c: Signed) {
   const confirms = h('div', { className: 'ct-confirms' },
     ...T.confirms.map((p) => h('div', { className: 'ct-check' }, h('span', { className: 'ct-box', textContent: '☑' }), pair(p, 'p', 'ct-em'))),
     h('div', { className: 'ct-check' }, h('span', { className: 'ct-box', textContent: '☑' }), pair(T.final, 'p', 'ct-strong')));
-  const studioDone = !!c.studio_signed_at;
-  const signatures = signaturesTable(c.version,
-    { name: c.fields.fullName, sig: sigImg(c.signature), date: when(c.signed_at) },
-    { name: studioDone ? c.studio_name ?? '' : both(W.waitsStudio), sig: sigImg(c.studio_signature), date: studioDone ? when(c.studio_signed_at!) : '' });
-  return contractDoc(c.version, c.kind, c.terms, { fields, confirms, signatures });
-}
-
-// --- the signature pad ----------------------------------------------------------------
-/** A box to sign in with a finger or the mouse. value() is a PNG data URL, or '' while nothing is drawn. */
-export function signPad() {
-  const canvas = h('canvas', { width: 600, height: 200, className: 'sigpad', ariaLabel: both(W.drawHere) });
-  const g = canvas.getContext('2d')!;
-  g.lineWidth = 2.5;
-  g.lineCap = g.lineJoin = 'round';
-  g.strokeStyle = '#17224a';
-  let drawn = false;
-  let last: [number, number] | null = null;
-  const at = (e: PointerEvent): [number, number] => {
-    const r = canvas.getBoundingClientRect();
-    return [((e.clientX - r.left) * canvas.width) / r.width, ((e.clientY - r.top) * canvas.height) / r.height];
-  };
-  canvas.onpointerdown = (e) => { canvas.setPointerCapture(e.pointerId); last = at(e); };
-  canvas.onpointermove = (e) => {
-    if (!last) return;
-    const p = at(e);
-    g.beginPath(); g.moveTo(...last); g.lineTo(...p); g.stroke();
-    last = p;
-    if (!drawn) { drawn = true; node.dispatchEvent(new Event('signed')); }
-  };
-  canvas.onpointerup = canvas.onpointercancel = () => (last = null);
-  const clear = () => { g.clearRect(0, 0, canvas.width, canvas.height); drawn = false; };
-  const node = h('div', { className: 'sigbox' }, canvas,
-    h('div', { className: 'row' }, h('small', { className: 'muted grow', textContent: both(W.drawHere) }), h('button', { type: 'button', textContent: both(W.clear), onclick: clear })));
-  return { node, value: () => (drawn ? canvas.toDataURL('image/png') : ''), clear };
+  return contractDoc(c.version, c.kind, c.terms, { fields, confirms, signatures: signLine(c.version, c.signature, when(c.signed_at)) });
 }

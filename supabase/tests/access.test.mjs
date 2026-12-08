@@ -674,12 +674,12 @@ await denied(as('anon', 'select * from public.student_forms'), /permission denie
   assert.equal((await fam('client')).students.find((x) => x.id === kid).needed.length, 6);
 }
 
-// The HOBBY contract (owner, 2026-12-08): signed from the student's link, kept as it was, studio signs once.
+// The HOBBY contract (owner, 2026-12-08): signed from the student's link with the typed full name, kept as it was.
 {
   await as('admin', `update public.students set kind = 'hobby' where id = $1`, [kid]);
   const page = async () => (await rpc('anon', 'hobby_contract_page', [tok])).rows[0].hobby_contract_page;
   assert.deepEqual([(await page()).signed, (await page()).continuing], [[], false]);
-  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  const png = 'Dana Levi'; // the signature: the full name typed at the bottom
   const good = { fullName: 'Dana Levi', fullNameHe: 'דנה לוי', teudatZehut: '18', birthDate: '1990-05-01', phone: '052-123 4567', email: 'dana@test.co' };
   const sign = (k, f = good, ch = [true, true, true, true, true, true], sig = png) =>
     rpc('anon', 'sign_hobby_contract', [tok, k, JSON.stringify(f), JSON.stringify(ch), sig, 'ru']);
@@ -693,7 +693,7 @@ await denied(as('anon', 'select * from public.student_forms'), /permission denie
   await denied(sign('new', { ...good, phone: '12345' }), /phone/);
   await denied(sign('new', { ...good, email: 'dana' }), /email/);
   await denied(sign('new', good, [true, true, true, true, true, false]), /confirmation/);
-  await denied(sign('new', good, undefined, ''), /signature/);
+  await denied(sign('new', good, undefined, ' '), /full name to sign/);
   await denied(rpc('anon', 'sign_hobby_contract', ['00000000-0000-0000-0000-000000000000', 'new', JSON.stringify(good), '[true,true,true,true,true,true]', png, 'ru']), /not active/);
   const cid = (await sign('continuing')).rows[0].sign_hobby_contract;
   const row = await one('admin', 'select * from public.contracts where id = $1', [cid]);
@@ -702,20 +702,23 @@ await denied(as('anon', 'select * from public.student_forms'), /permission denie
   assert.equal((await one('admin', 'select terms from public.contracts where id = $1', [cid])).terms.prices.full, 2, 'a later price change does not touch it');
   assert.equal((await fam('client')).students.find((x) => x.id === kid).contract_until, '2027-08-31');
   assert.ok(!JSON.stringify(await page()).includes('000000018'), 'the link page never shows the ID number');
-  assert.equal((await page()).signed[0].studio, false, 'waits for the studio');
   await denied(as('anon', 'select * from public.contracts'), /permission denied/);
   assert.equal((await as('client', 'select count(*)::int n from public.contracts')).rows[0].n, 0);
   assert.equal((await as('trainer', 'select count(*)::int n from public.contracts')).rows[0].n, 0, 'a client or trainer sees none');
   await denied(as('admin', `update public.contracts set terms = '{}' where id = $1`, [cid]), /permission denied/, 'not even staff can change it');
   await denied(as('owner', 'delete from public.contracts where id = $1', [cid]), /permission denied/);
-  await denied(rpc('client', 'studio_sign_contract', [cid, 'Owner', png]), /staff only/);
-  await denied(rpc('anon', 'studio_sign_contract', [cid, 'Owner', png]), /permission denied/);
-  await rpc('admin', 'studio_sign_contract', [cid, 'Evgenia', png]);
-  await denied(rpc('admin', 'studio_sign_contract', [cid, 'Again', png]), /already signed/);
-  assert.equal((await page()).signed[0].studio, true);
+  assert.equal(row.signature, 'Dana Levi', 'signed with the typed name');
   await as('admin', `update public.students set kind = 'regular' where id = $1`, [kid]);
   await denied(sign('new'), /only a hobby student/);
   assert.equal(await page(), null, 'a regular student has no contract page');
+}
+// A family says, when adding a student, that they go to the HOBBY groups; editing later does not change it.
+{
+  const hob = (await rpc('client', 'family_save_student', [null, JSON.stringify({ full_name: 'הובי', full_name_en: 'Hobby One', birth_date: '1980-01-01', relation: 'spouse', kind: 'hobby' })])).rows[0].family_save_student;
+  assert.equal((await fam('client')).students.find((x) => x.id === hob).kind, 'hobby');
+  await rpc('client', 'family_save_student', [hob, JSON.stringify({ full_name: 'הובי', full_name_en: 'Hobby One', birth_date: '1980-01-01', relation: 'spouse', kind: 'regular' })]);
+  assert.equal((await fam('client')).students.find((x) => x.id === hob).kind, 'hobby', 'only on adding');
+  await as('admin', 'delete from public.students where id = $1', [hob]);
 }
 // The text of a signed version never changes: signed contracts print from it. A new text is a new version file.
 {

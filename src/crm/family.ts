@@ -9,7 +9,7 @@ import { LANGS, getLang, setLang, t as crmT, type Lang } from './i18n';
 import { db, h, flash, today, money, nameIn, skeleton } from './ui';
 import { receiptParts, chargeLabel, dateText, methodText } from './views/payments';
 import { signInView, newPasswordView } from './auth';
-import { W as CW, both, pair, contractDoc, contractSheet, signaturesTable, signPad, fieldError, FIELD_IDS, TEXTS, type Fields, type Kind, type Terms } from './contract';
+import { W as CW, both, pair, contractDoc, contractSheet, signLine, fieldError, FIELD_IDS, TEXTS, type Fields, type Kind, type Terms } from './contract';
 import { FORMS, PRIVACY, W, STUDENT_REL, STATE_WORD, formOf, missing, stopped, flags, visible, stateOf, resigned, dmy, expired, shownAnswer, pick, type Answers, type Ctx, type Form, type L, type Q, type Sent } from './forms';
 
 /** The person's name in the other language, shown small next to the main one. */
@@ -47,6 +47,9 @@ const T = {
   addStudent: l('Добавить ученика', 'הוספת תלמיד/ה', 'Add a student'),
   studentName: l('Имя ученика', 'שם התלמיד/ה', "Student's first name"),
   studentLast: l('Фамилия ученика', 'שם המשפחה של התלמיד/ה', "Student's last name"),
+  groupsKind: l('В какие группы?', 'לאילו קבוצות?', 'Which groups?'),
+  groupsHobby: l('Группы HOBBY (для взрослых любителей)', 'קבוצות HOBBY (למבוגרים חובבים)', 'HOBBY groups (adult amateurs)'),
+  groupsOther: l('Другие группы (дети, бальные танцы)', 'קבוצות אחרות (ילדים, ריקודים סלוניים)', 'Other groups (children, ballroom)'),
   isHolder: l('Является ли этот ученик владельцем аккаунта?', 'האם התלמיד/ה הוא/היא בעל/ת החשבון?', 'Is this student the account holder?'),
   studentRel: l('Кем ученик приходится владельцу аккаунта?', 'מה הקשר של התלמיד/ה לבעל/ת החשבון?', 'What is the student to the account holder?'),
   idNumber: l('Номер удостоверения личности или другой идентификатор', 'מספר תעודת זהות או מזהה אחר', 'ID number or other identifier'),
@@ -268,6 +271,9 @@ function holderForm(holder: Answers | null, email: string) {
 function studentForm(s: Answers | null, holder: Answers, done: (newId?: string) => void) {
   const names = nameFields(t('studentName'), t('studentLast'), s?.full_name ?? '', s?.full_name_en ?? '');
   const birth = h('input', { type: 'date', required: true, value: s?.birth_date ?? '' });
+  // Which groups: asked once, when the student is added (HOBBY signs the HOBBY contract, the others fill the appendices); later staff change it in the CRM.
+  const hobbyKind = h('input', { type: 'radio', name: 'kind', value: 'hobby', required: true });
+  const otherKind = h('input', { type: 'radio', name: 'kind', value: 'regular', required: true });
   const yes = h('input', { type: 'radio', name: 'holder', value: 'yes', checked: !!s?.is_holder });
   const no = h('input', { type: 'radio', name: 'holder', value: 'no', checked: !!s && !s.is_holder, required: true });
   const rel = choose(STUDENT_REL, s?.relation ?? '');
@@ -297,6 +303,7 @@ function studentForm(s: Answers | null, holder: Answers, done: (newId?: string) 
   sync();
   const form = h('form', { className: 'card' },
     h('h2', { textContent: s ? `${t('edit')}: ${nameIn(s)}` : t('addStudent') }),
+    !s && h('fieldset', { className: 'choice' }, h('legend', { textContent: t('groupsKind') }), h('label', { className: 'tick' }, hobbyKind, t('groupsHobby')), h('label', { className: 'tick' }, otherKind, t('groupsOther'))),
     h('fieldset', { className: 'choice' }, h('legend', { textContent: t('isHolder') }), h('label', { className: 'tick' }, yes, tr(W.yes)), h('label', { className: 'tick' }, no, tr(W.no))),
     names.node,
     h('div', { className: 'grid' },
@@ -313,7 +320,7 @@ function studentForm(s: Answers | null, holder: Answers, done: (newId?: string) 
     e.preventDefault();
     const saved = await call<string>('family_save_student', { sid: s?.id ?? null, s: {
       full_name: names.he(), full_name_en: names.en(), birth_date: birth.value, is_holder: yes.checked, relation: rel.value,
-      id_number: id.value, address: address.value, phone: phone.value, email: email.value,
+      id_number: id.value, address: address.value, phone: phone.value, email: email.value, kind: hobbyKind.checked ? 'hobby' : 'regular',
     } });
     done(s ? undefined : saved);
   };
@@ -477,7 +484,8 @@ async function afterStudentSaved(id?: string) {
   const me = await call<Answers | null>('family_me');
   const s = me?.students.find((x: Answers) => x.id === id);
   const first = s && s.kind !== 'hobby' && !(s.needed.length === 5 && !s.is_holder) ? nextFormOf(s) : undefined;
-  if (s && first) location.hash = `#/s/${s.token}/${first.code}`;
+  if (s?.kind === 'hobby') location.hash = `#/s/${s.token}/hobby`; // straight to the HOBBY contract
+  else if (s && first) location.hash = `#/s/${s.token}/${first.code}`;
   else render();
 }
 
@@ -773,7 +781,7 @@ async function hobbyContractView(token: string, page: Answers) {
     email: page.email || (self ? page.holder?.email : '') || '',
   };
   const checks = [false, false, false, false, false, false];
-  const pad = signPad();
+  let signName = ''; // the full name typed at the bottom: that is the signature
   let kind: 'new' | 'continuing' | '' = info.continuing ? 'continuing' : '';
   let again = !before;
   const box = h('div', { className: 'stack' });
@@ -787,7 +795,7 @@ async function hobbyContractView(token: string, page: Answers) {
       }));
     const top = card(
       h('p', { className: 'muted noprint' }, signedIn ? h('a', { href: '#/', textContent: t('backHome') }) : '', ` ${nameIn(page)}`),
-      before && note(`${both(CW.signedOn)}: ${dmy(String(before.signed_at).slice(0, 10))} · ${before.studio ? '✓' : both(CW.waitsStudio)}`, 'ok'),
+      before && note(`✓ ${both(CW.signedOn)}: ${dmy(String(before.signed_at).slice(0, 10))}`, 'ok'),
       before && !again && h('button', { type: 'button', textContent: both(CW.again), onclick: () => { again = true; draw(); } }),
       again && choice);
     if (!again || !kind) return void box.replaceChildren(top);
@@ -801,7 +809,6 @@ async function hobbyContractView(token: string, page: Answers) {
       errs[k].textContent = p ? both(p) : '';
       errs[k].closest('.ct-q')?.classList.toggle('need', !!p);
     };
-    const nameOut = h('strong', { textContent: f.fullName });
     const fields = h('div', { className: 'ct-fields-in' }, ...FIELD_IDS.map((id) => {
       const el = h('input', { type: { birthDate: 'date', email: 'email', phone: 'tel' }[id as string] ?? 'text', value: f[id], required: true, maxLength: 200 });
       if (id === 'fullNameHe') Object.assign(el, { lang: 'he', dir: 'rtl' });
@@ -810,7 +817,6 @@ async function hobbyContractView(token: string, page: Answers) {
       if (id === 'birthDate') el.max = today();
       el.oninput = () => {
         f[id] = el.value;
-        if (id === 'fullName') nameOut.textContent = el.value;
         if (tried) show(id, fieldError(id, el.value));
       };
       return h('label', { className: 'field ct-q' }, h('span', { textContent: both(T.fields[id]) }), el, err(id));
@@ -821,10 +827,9 @@ async function hobbyContractView(token: string, page: Answers) {
       return h('label', { className: 'ct-check ct-q' }, b, h('div', {}, pair(p, 'p', cls), err(`c${i}`)));
     };
     const confirms = h('div', { className: 'ct-confirms' }, ...T.confirms.map((p, i) => tickRow(p, i, 'ct-em')), tickRow(T.final, 5, 'ct-strong'));
-    pad.node.addEventListener('signed', () => tried && show('sig', null));
-    const signatures = signaturesTable(version,
-      { name: nameOut, sig: h('div', { className: 'ct-q' }, pad.node, err('sig')), date: dmy(today()) },
-      { name: both(CW.waitsStudio), sig: h('div', { className: 'ct-sigimg empty' }), date: '' });
+    const signIn = h('input', { type: 'text', value: signName, maxLength: 200, autocomplete: 'name' });
+    signIn.oninput = () => { signName = signIn.value; if (tried) show('sig', signName.trim().length >= 2 ? null : CW.nameMissing); };
+    const signatures = h('div', { className: 'ct-q' }, signLine(version, signIn, dmy(today())), err('sig'));
     const msg = h('p', { className: 'warn', role: 'status' });
     const send = h('button', { type: 'button', className: 'primary big', textContent: both(CW.submit), disabled: !priced });
     send.onclick = async () => {
@@ -832,9 +837,9 @@ async function hobbyContractView(token: string, page: Answers) {
       let bad = false;
       for (const id of FIELD_IDS) { const e = fieldError(id, f[id]); show(id, e); bad ||= !!e; }
       checks.forEach((c, i) => { show(`c${i}`, c ? null : CW.tick); bad ||= !c; });
-      const sig = pad.value();
-      show('sig', sig ? null : CW.sigMissing);
-      bad ||= !sig;
+      const sig = signName.trim();
+      show('sig', sig.length >= 2 ? null : CW.nameMissing);
+      bad ||= sig.length < 2;
       msg.textContent = bad ? both(CW.fixThese) : '';
       if (bad) return box.querySelector('.ct-q.need')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       send.disabled = true;

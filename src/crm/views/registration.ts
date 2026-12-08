@@ -78,7 +78,7 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
   const [forms, notes, contracts] = await Promise.all([
     get<Row[]>(db!.from('student_forms').select('*').in('student_id', ids).order('submitted_at', { ascending: false })),
     get<Row[]>(db!.from('student_notes').select('*').in('student_id', ids).order('created_at', { ascending: false })),
-    get<Row[]>(db!.from('contracts').select('id, student_id, kind, version, signed_at, studio_signed_at, studio_name').in('student_id', ids).order('signed_at', { ascending: false })),
+    get<Row[]>(db!.from('contracts').select('id, student_id, kind, version, signed_at, signature').in('student_id', ids).order('signed_at', { ascending: false })),
   ]);
   const familyLink = `${location.origin}/student/family/`;
   const holder = { full_name: client.full_name, full_name_en: client.full_name_en, phone: client.phone, email: client.email, relation: client.relation, address: client.address };
@@ -205,10 +205,10 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
         nav.refresh();
       }, { empty: tr(S.sameAs), ariaLabel: tr(S.sameAs) }),
       hobby && h('p', { className: s.forms_pdf || contracts.some((k) => k.student_id === s.id) ? 'muted' : 'warn', textContent: tr(S.hobbyPdf) }),
-      // HOBBY contracts, newest first: open, print, and the studio's signature.
+      // HOBBY contracts, newest first: who signed (the typed name), open and print.
       ...contracts.filter((k) => k.student_id === s.id).map((k) => h('div', { className: 'row' },
         h('span', { className: 'grow' }, h('strong', { textContent: '📝 HOBBY ' }), both(CW[k.kind === 'hobby_new' ? 'new' : 'continuing']), ` · ${k.version} · `, ltr(when(k.signed_at))),
-        h('span', { className: `pill ${k.studio_signed_at ? 'done' : 'none'}`, textContent: k.studio_signed_at ? `✓ ${k.studio_name}` : both(CW.waitsStudio) }),
+        h('span', { className: 'pill done', textContent: `✓ ${k.signature}` }),
         h('a', { className: 'btn', href: `#/contract/${k.id}`, textContent: tr(S.contractOpen) }))),
       !hobby && paperBox,
       !hobby && h('p', {}, h('a', { className: 'btn', target: '_blank', rel: 'noopener', href: `${location.origin}/student/family/#/blank`, textContent: tr(S.blank) })),
