@@ -86,6 +86,11 @@ export const HOLIDAY_ICONS: Record<string, string> = {
     '<path d="M5 31 C5 25 14 23 22 23 C30 23 36 19 41 21 C45 23 45 29 41 32 C36 36 28 35 20 36 C12 37 5 36 5 31 Z"/><path d="M22 23 C24 28 34 28 38 21.5"/><path d="M5 31 C14 32 26 32 41 32"/><path d="M28 26 C25 17 30 10 36 8 M33 25 C36 17 40 15 44 16"/>',
   notes:
     '<path d="M17 36 V11 L39 6 V31"/><path d="M17 17 L39 12"/><ellipse cx="12" cy="36" rx="5" ry="4"/><ellipse cx="34" cy="31" rx="5" ry="4"/>',
+  // A birthday on the TV (owner, 2026-12-08).
+  cake:
+    '<path d="M7 41h34"/><path d="M10 41V27a3 3 0 0 1 3-3h22a3 3 0 0 1 3 3v14"/><path d="M10 32c3 2.5 6 2.5 9.3 0s6.4-2.5 9.4 0 6.3 2.5 9.3 0"/><path d="M17 24v-6M24 24v-6M31 24v-6"/><path d="M17 14c-1.6-1.5-1.6-3.2 0-5.5 1.6 2.3 1.6 4 0 5.5zM24 14c-1.6-1.5-1.6-3.2 0-5.5 1.6 2.3 1.6 4 0 5.5zM31 14c-1.6-1.5-1.6-3.2 0-5.5 1.6 2.3 1.6 4 0 5.5z"/>',
+  balloons:
+    '<ellipse cx="18" cy="16" rx="7.5" ry="9.5"/><ellipse cx="31.5" cy="13.5" rx="6.5" ry="8.5"/><path d="M18 25.5l-1.6 2.2h3.2zM31.5 22l-1.6 2.2h3.2z"/><path d="M18 27.7c-2.5 5 2.5 8.3 0 14.3M31.5 24.2c2.5 6-3 9.5 0 17.8"/>',
 };
 
 export const iconSvg = (name: string, cls = 'hol-icon') =>
