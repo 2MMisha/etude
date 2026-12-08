@@ -282,5 +282,26 @@ export async function settingsView() {
     h('p', { className: 'muted' }, say('Ссылка на регистрацию для всех семей: ', 'קישור ההרשמה לכל המשפחות: ', 'Registration link for every family: '), h('bdi', { dir: 'ltr', textContent: `${location.origin}/student/family/` }))
   );
 
-  return h('div', { className: 'stack' }, h('h1', { textContent: t('settings') }), programmes, trainersCard, others, groupsCard, slotsCard, discounts, servicesSettings(settings.find((x) => x.id === 'services')?.value), business, docs);
+  // The HOBBY contract: the dates and prices of each variant and the bank details printed on it.
+  // A signed contract keeps what was here when it was signed; changes count from the next signing.
+  const hc: Row = settings.find((x) => x.id === 'hobby_contract')?.value ?? {};
+  const saveHc = () => ok(db!.from('settings').upsert({ id: 'hobby_contract', value: hc }));
+  const hcPrice = (k: 'new' | 'continuing', p: 'full' | 'half' | 'single', label: string) =>
+    field(label, number(hc[k]?.[p], (v) => { hc[k] = { ...hc[k], [p]: v }; saveHc(); }, { min: 0 }));
+  const hcText = (group: string | null, key: string, label: string, type = 'text') =>
+    field(label, input(group ? hc[group]?.[key] : hc[key], (v) => { if (group) hc[group] = { ...hc[group], [key]: v }; else hc[key] = v; saveHc(); }, { type }));
+  const PR: ['full' | 'half' | 'single', string][] = [['full', say('Полный месяц (8 занятий), ₪', 'חודש מלא (8 שיעורים), ₪', 'Full month (8 classes), ₪')], ['half', say('Полмесяца (4 занятия), ₪', 'חצי חודש (4 שיעורים), ₪', 'Half month (4 classes), ₪')], ['single', say('Разовое, ₪', 'שיעור בודד, ₪', 'Single class, ₪')]];
+  const hobbyCard = h('section', { className: 'card' },
+    h('h2', { textContent: say('Договор HOBBY', 'חוזה HOBBY', 'HOBBY contract') }),
+    h('p', { className: 'muted', textContent: `${hc.version ?? ''} · ${say('Подписанные договоры не меняются: изменения действуют для новых подписей.', 'חוזים שנחתמו לא משתנים: השינויים חלים על חתימות חדשות.', 'Signed contracts do not change: edits apply to new signings.')}` }),
+    h('div', { className: 'grid' }, hcText(null, 'from', say('Действует с', 'בתוקף מ-', 'Valid from'), 'date'), hcText(null, 'to', say('по', 'עד', 'to'), 'date')),
+    h('h3', { textContent: say('Новые участники', 'משתתפים חדשים', 'New participants') }),
+    h('div', { className: 'grid' }, ...PR.map(([p, label]) => hcPrice('new', p, label))),
+    h('h3', { textContent: say('Продолжающие с прошлого года', 'ממשיכים משנה קודמת', 'Continuing from last year') }),
+    h('div', { className: 'grid' }, ...PR.map(([p, label]) => hcPrice('continuing', p, label))),
+    h('h3', { textContent: say('Реквизиты для перевода', 'פרטי העברה בנקאית', 'Bank details') }),
+    h('div', { className: 'grid' }, hcText('bank', 'bank', say('Банк', 'בנק', 'Bank')), hcText('bank', 'branch', say('Отделение', 'סניף', 'Branch')),
+      hcText('bank', 'account', say('№ счёта', 'מס׳ חשבון', 'Account no.')), hcText('bank', 'owner', say('Владелец счёта', 'שם בעל החשבון', 'Account holder'))));
+
+  return h('div', { className: 'stack' }, h('h1', { textContent: t('settings') }), programmes, trainersCard, others, groupsCard, slotsCard, discounts, servicesSettings(settings.find((x) => x.id === 'services')?.value), business, hobbyCard, docs);
 }

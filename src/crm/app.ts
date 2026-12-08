@@ -8,6 +8,7 @@ import { monthView } from './views/month';
 import { settingsView } from './views/settings';
 import { accountsView } from './views/accounts';
 import { debtsView, receiptView, reportsView } from './views/payments';
+import { contractView } from './views/contract';
 import { trainersView } from './views/lessons';
 import { scheduleView } from './views/schedule';
 import { homeView } from './views/home';
@@ -28,6 +29,7 @@ const ROUTES: Record<string, (arg?: string, sub?: string, extra?: string) => Pro
   services: servicesView,
   reports: reportsView,
   receipt: receiptView,
+  contract: contractView,
   settings: settingsView,
   accounts: accountsView,
 };
@@ -82,7 +84,7 @@ function drawChrome(current: string) {
     } }))
   );
   tabs.hidden = !staff || recovering;
-  const here = (k: Key) => k === current || (k === 'clients' && (current === 'client' || current === 'receipt'));
+  const here = (k: Key) => k === current || (k === 'clients' && (current === 'client' || current === 'receipt' || current === 'contract'));
   const link = (k: Key) => h('a', { href: `#/${k}`, className: MAIN.includes(k) ? 'main' : 'extra', ariaCurrent: here(k) ? 'page' : null, onclick: () => tabs.classList.remove('open') },
     icon(k), h('span', { textContent: t(k) }));
   const more = h('button', { type: 'button', className: `more${TABS.some((k) => !MAIN.includes(k) && here(k)) ? ' here' : ''}`, ariaExpanded: 'false', onclick: () => {
@@ -199,7 +201,7 @@ const scrolls = new Map<string, number>(); // where each screen was scrolled to,
 /** Each render's number: a screen that finishes loading after a newer one started is dropped, not drawn over it. */
 let renderSeq = 0;
 // The shape each screen shows while it loads.
-const SHAPE: Record<string, SkeletonKind> = { dashboard: 'tiles', lessons: 'grid', client: 'page', receipt: 'page', settings: 'page' };
+const SHAPE: Record<string, SkeletonKind> = { dashboard: 'tiles', lessons: 'grid', client: 'page', receipt: 'page', contract: 'page', settings: 'page' };
 view.replaceChildren(skeleton('tiles')); // before the sign-in is known
 
 async function render() {

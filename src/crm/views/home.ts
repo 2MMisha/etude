@@ -50,7 +50,7 @@ export async function homeView() {
   const d0 = today();
   const [clients, students, forms, balances, requested, changes, unconfirmed, trainerOwed, signups] = await Promise.all([
     get<Row[]>(db!.from('clients').select('id, full_name, full_name_en, phone, online, approved, user_id, archived')),
-    get<Row[]>(db!.from('students').select('id, client_id, full_name, full_name_en, birth_date, archived, kind, forms_pdf')),
+    get<Row[]>(db!.from('students').select('id, client_id, full_name, full_name_en, birth_date, archived, kind, forms_pdf, contract_until')),
     get<Row[]>(db!.from('student_forms').select('student_id, form, submitted_at, needs_update, clarified, answers').order('submitted_at', { ascending: false })),
     get<Row[]>(db!.from('client_balances').select('client_id, balance').gt('balance', 0)),
     get<Row[]>(db!.from('lessons').select('id, held_on, start_time, trainers(full_name)').eq('status', 'requested').order('held_on')),

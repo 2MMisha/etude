@@ -5,6 +5,7 @@
 // family that registered online and is already in the CRM: join the two.
 import { getLang, t } from '../i18n';
 import { db, h, get, ok, nav, select, field, checkbox, tick, sureButton, flash, ltr, studentPicker, type Row, nameIn } from '../ui';
+import { both, W as CW } from '../contract';
 import { FORMS, neededFor, pdfMissing, W, visible, missing, flags, answered, stateOf, dmy, shownAnswer, pick, STUDENT_REL, STATE_WORD, type Ctx, type Form, type L, type Q, type Sent } from '../forms';
 
 
@@ -19,7 +20,8 @@ const S = {
   pdfUpload: l('Загрузить PDF', 'להעלות PDF', 'Upload the PDF'),
   pdfReplace: l('Заменить', 'להחליף', 'Replace'),
   blank: l('🖨 Пустые анкеты для заполнения от руки', '🖨 טפסים ריקים למילוי בכתב יד', '🖨 Blank forms to fill in by hand'),
-  hobbyPdf: l('Хобби: приложений нет, все анкеты одним PDF', 'תחביב: אין נספחים, כל הטפסים בקובץ PDF אחד', 'Hobby: no appendices, all the forms as one PDF'),
+  hobbyPdf: l('Хобби: приложений нет; договор HOBBY (подписывается по ссылке ученика) или все анкеты одним PDF', 'תחביב: אין נספחים; חוזה HOBBY (נחתם דרך הקישור של התלמיד/ה) או כל הטפסים בקובץ PDF אחד', "Hobby: no appendices; the HOBBY contract (signed from the student's link) or all the forms as one PDF"),
+  contractOpen: l('Открыть / PDF', 'פתיחה / PDF', 'Open / PDF'),
   pdfOnly: l('Нужен файл PDF', 'נדרש קובץ PDF', 'A PDF file is needed'),
   title: l('Регистрация', 'רישום', 'Registration'),
   online: l('Семья зарегистрировалась онлайн и ждёт решения: впустить её или нет. Если эта семья уже есть в системе, соедините её с существующим клиентом (это тоже впускает).', 'המשפחה נרשמה באינטרנט וממתינה להחלטה אם לאשר אותה. אם המשפחה כבר קיימת במערכת, אחדו אותה עם הלקוח הקיים (גם זה מאשר).', 'This family registered online and is waiting for a decision: let it in or not. If it is already in the system, join it to the existing client (that lets it in too).'),
@@ -73,9 +75,10 @@ function answersOf(f: Form, a: Row, c: Ctx, sentAt = '') {
 
 export async function registrationCard(client: Row, students: Row[], everyone: Row[], clients: Row[]) {
   const ids = students.map((s) => s.id);
-  const [forms, notes] = await Promise.all([
+  const [forms, notes, contracts] = await Promise.all([
     get<Row[]>(db!.from('student_forms').select('*').in('student_id', ids).order('submitted_at', { ascending: false })),
     get<Row[]>(db!.from('student_notes').select('*').in('student_id', ids).order('created_at', { ascending: false })),
+    get<Row[]>(db!.from('contracts').select('id, student_id, kind, version, signed_at, studio_signed_at, studio_name').in('student_id', ids).order('signed_at', { ascending: false })),
   ]);
   const familyLink = `${location.origin}/student/family/`;
   const holder = { full_name: client.full_name, full_name_en: client.full_name_en, phone: client.phone, email: client.email, relation: client.relation, address: client.address };
@@ -201,7 +204,12 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
         if (error) return flash(error.message, true);
         nav.refresh();
       }, { empty: tr(S.sameAs), ariaLabel: tr(S.sameAs) }),
-      hobby && h('p', { className: s.forms_pdf ? 'muted' : 'warn', textContent: tr(S.hobbyPdf) }),
+      hobby && h('p', { className: s.forms_pdf || contracts.some((k) => k.student_id === s.id) ? 'muted' : 'warn', textContent: tr(S.hobbyPdf) }),
+      // HOBBY contracts, newest first: open, print, and the studio's signature.
+      ...contracts.filter((k) => k.student_id === s.id).map((k) => h('div', { className: 'row' },
+        h('span', { className: 'grow' }, h('strong', { textContent: '📝 HOBBY ' }), both(CW[k.kind === 'hobby_new' ? 'new' : 'continuing']), ` · ${k.version} · `, ltr(when(k.signed_at))),
+        h('span', { className: `pill ${k.studio_signed_at ? 'done' : 'none'}`, textContent: k.studio_signed_at ? `✓ ${k.studio_name}` : both(CW.waitsStudio) }),
+        h('a', { className: 'btn', href: `#/contract/${k.id}`, textContent: tr(S.contractOpen) }))),
       !hobby && paperBox,
       !hobby && h('p', {}, h('a', { className: 'btn', target: '_blank', rel: 'noopener', href: `${location.origin}/student/family/#/blank`, textContent: tr(S.blank) })),
       pdfBox,

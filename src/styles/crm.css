@@ -413,3 +413,58 @@ dialog.sched-pop { width: min(820px, 94vw); }
 .wg-ghost { z-index: 1000; pointer-events: none; opacity: 0.92; box-shadow: 0 10px 28px rgb(23 34 74 / 0.35); }
 .wg-ghost.is-nowhere { opacity: 0.45; }
 body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; }
+
+/* The HOBBY contract (src/crm/contract.ts): Russian left, Hebrew right, clause against clause, as on paper; one under the other on a phone. */
+.contract { direction: ltr; display: grid; gap: 0.7rem; padding: var(--space-sm); background: #fff; border: 1px solid var(--color-line); border-radius: var(--radius-md); }
+.contract .ct-head { display: grid; gap: 0.3rem; justify-items: center; text-align: center; }
+.contract .ct-head .ct-pair > * { text-align: center; }
+.ct-logo { width: min(260px, 60%); height: auto; }
+.ct-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem 1.6rem; align-items: start; }
+.ct-pair > * { margin: 0; }
+.ct-pair > [dir='rtl'] { text-align: right; font-family: Heebo, Montserrat, sans-serif; }
+.ct-pair > [dir='ltr'] { text-align: left; }
+.contract h1 { font-size: 1.3rem; margin: 0.3rem 0 0; font-family: Montserrat, Heebo, sans-serif; letter-spacing: 0; }
+.contract h1[dir='rtl'] { font-family: Heebo, Montserrat, sans-serif; }
+.contract h2 { font-size: 1.05rem; margin: 0.6rem 0 0; color: var(--color-navy-900); }
+.ct-sub { font-weight: 600; }
+.ct-law { font-size: 0.88rem; color: var(--color-ink-soft); }
+.ct-num { font-weight: 600; }
+.ct-em > * { font-style: italic; }
+.ct-strong > * { font-weight: 700; }
+.ct-two { display: grid; gap: 0.15rem; font-size: 0; }
+.ct-two > div { font-size: 0.9rem; }
+.ct-two > [dir='rtl'] { text-align: right; }
+.ct-table { width: 100%; border-collapse: collapse; }
+.ct-table th, .ct-table td { border: 1px solid var(--color-line); padding: 0.4rem 0.5rem; vertical-align: top; font-size: 0.9rem; }
+.ct-table th { background: var(--color-blue-100); font-weight: 600; }
+.ct-fields, .ct-fields-in { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.4rem 1rem; margin: 0; }
+.ct-fields > div { display: grid; gap: 0.1rem; }
+.ct-fields dt { font-size: 0.82rem; color: var(--color-ink-soft); }
+.ct-fields dd { margin: 0 0 0.3rem; font-weight: 600; }
+.ct-confirms { display: grid; gap: 0.5rem; }
+.ct-check { display: grid; grid-template-columns: auto 1fr; gap: 0.6rem; align-items: start; }
+.ct-check input { width: 1.4rem; height: 1.4rem; margin-block-start: 0.15rem; }
+.ct-box { font-size: 1.2rem; line-height: 1.2; }
+.ct-err { display: block; color: #b3261e; font-weight: 600; font-size: 0.85rem; }
+.ct-err:empty { display: none; }
+.ct-q.need input:not([type='checkbox']), .ct-q.need canvas { border-color: #b3261e; outline: 2px solid #f3c4c0; }
+.ct-sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+.ct-sigs h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+.ct-sigrow { display: grid; gap: 0.2rem; margin-block-end: 0.6rem; }
+.ct-sigrow small { color: var(--color-ink-soft); }
+.ct-sigimg { width: 100%; max-width: 300px; height: auto; aspect-ratio: 3 / 1; border-block-end: 1px solid var(--color-ink-soft); }
+.ct-sigimg.empty { height: 100px; }
+.sigbox { display: grid; gap: 0.3rem; }
+canvas.sigpad { width: 100%; max-width: 420px; aspect-ratio: 3 / 1; touch-action: none; background: #fff; border: 1px dashed var(--color-ink-soft); border-radius: var(--radius-sm); cursor: crosshair; }
+.ct-choice label { font-size: 1.05rem; }
+@media (max-width: 700px) {
+  .ct-pair, .ct-sigs { grid-template-columns: 1fr; }
+  .ct-pair > [dir='rtl'] { padding-block-end: 0.3rem; }
+}
+@media print {
+  .contract { border: 0; padding: 10mm 12mm; font-size: 9.5pt; gap: 0.35rem; }
+  .ct-pair { grid-template-columns: 1fr 1fr; }
+  .ct-sigs { grid-template-columns: 1fr 1fr; break-inside: avoid; }
+  .ct-table { break-inside: avoid; }
+  .contract h2 { break-after: avoid; }
+}

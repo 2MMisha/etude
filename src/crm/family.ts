@@ -9,6 +9,7 @@ import { LANGS, getLang, setLang, t as crmT, type Lang } from './i18n';
 import { db, h, flash, today, money, nameIn, skeleton } from './ui';
 import { receiptParts, chargeLabel, dateText, methodText } from './views/payments';
 import { signInView, newPasswordView } from './auth';
+import { W as CW, both, pair, contractDoc, contractSheet, signaturesTable, signPad, fieldError, FIELD_IDS, TEXTS, type Fields, type Kind, type Terms } from './contract';
 import { FORMS, PRIVACY, W, STUDENT_REL, STATE_WORD, formOf, missing, stopped, flags, visible, stateOf, resigned, dmy, expired, shownAnswer, pick, type Answers, type Ctx, type Form, type L, type Q, type Sent } from './forms';
 
 /** The person's name in the other language, shown small next to the main one. */
@@ -98,12 +99,12 @@ const T = {
   continueDocs: l('Продолжить: {form}', 'להמשיך: {form}', 'Continue: {form}'),
   anotherStudent: l('Добавить ещё ученика', 'הוספת תלמיד/ה נוסף/ת', 'Add another student'),
   noStudentsYet: l('Пока нет ни одного ученика. Нажмите «Добавить ученика» и заполните данные первого ученика; потом — его документы, один за другим.', 'עדיין אין תלמידים. לחצו על "הוספת תלמיד/ה" ומלאו את פרטי התלמיד/ה הראשון/ה; אחר כך — את המסמכים שלו/ה, אחד אחרי השני.', 'No students yet. Press "Add a student" and fill in the first student\u2019s details; then their documents, one after another.'),
-  hobbyIntro: l('Заполните все анкеты на бумаге, отсканируйте или сфотографируйте их одним файлом PDF и загрузите сюда.', 'מלאו את כל הטפסים על נייר, סרקו או צלמו אותם לקובץ PDF אחד והעלו אותו כאן.', 'Fill in all the forms on paper, scan or photograph them into one PDF file and upload it here.'),
+  hobbyIntro: l('Или заполните анкеты на бумаге, отсканируйте или сфотографируйте их одним файлом PDF и загрузите сюда.', 'או מלאו את הטפסים על נייר, סרקו או צלמו אותם לקובץ PDF אחד והעלו אותו כאן.', 'Or fill in the forms on paper, scan or photograph them into one PDF file and upload it here.'),
   hobbyUpload: l('⬆ Загрузить PDF с анкетами', '⬆ העלאת PDF עם הטפסים', '⬆ Upload the PDF of the forms'),
   hobbyAgain: l('Загрузить другой файл', 'העלאת קובץ אחר', 'Upload another file'),
   hobbyDone: l('Файл получен', 'הקובץ התקבל', 'File received'),
-  hobbyTodo: l('{name}: загрузить PDF со всеми анкетами', '{name}: להעלות PDF עם כל הטפסים', '{name}: upload a PDF with all the forms'),
-  hobbyInAccount: l('Анкеты этого ученика загружаются одним PDF в аккаунте семьи.', 'הטפסים של תלמיד/ה זה מועלים כקובץ PDF אחד בחשבון המשפחה.', "This student's forms are uploaded as one PDF in the family account."),
+  hobbyTodo: l('{name}: подписать договор HOBBY', '{name}: לחתום על חוזה HOBBY', '{name}: sign the HOBBY contract'),
+  hobbyInAccount: l('Ученик группы HOBBY подписывает договор HOBBY.', 'תלמיד/ה בקבוצת HOBBY חותם/ת על חוזה HOBBY.', 'A HOBBY student signs the HOBBY contract.'),
   blank: l('🖨 Анкеты для заполнения от руки', '🖨 טפסים למילוי בכתב יד', '🖨 Forms to fill in by hand'),
   blankTitle: l('Регистрационные анкеты', 'טופסי רישום', 'Registration forms'),
   blankHint: l('Распечатайте или сохраните как PDF («Сохранить как PDF» в окне печати), заполните от руки и сдайте в студию.', 'הדפיסו או שמרו כ-PDF («שמירה כ-PDF» בחלון ההדפסה), מלאו בכתב יד והגישו לסטודיו.', 'Print or save as PDF ("Save as PDF" in the print window), fill in by hand and hand in at the studio.'),
@@ -321,7 +322,7 @@ function studentForm(s: Answers | null, holder: Answers, done: (newId?: string) 
 
 /** What is still missing for one student, in words: name, form, what to do. */
 function todoFor(s: Answers): string[] {
-  if (s.kind === 'hobby') return s.pdf ? [] : [fill(t('hobbyTodo'), { name: nameIn(s) })];
+  if (s.kind === 'hobby') return s.pdf || contractOk(s) ? [] : [fill(t('hobbyTodo'), { name: nameIn(s) })];
   return FORMS.flatMap((f) => {
     const state = stateOf(f.code, s.needed, s.forms[f.code]);
     const form = `${tr(W.appendix)}${f.num} — ${tr(f.title)}`;
@@ -363,10 +364,17 @@ function hobbyBox(s: Answers) {
     render();
   };
   return h('div', { className: 'stack' },
+    contractLink(s),
     note(t('hobbyIntro')),
     s.pdf && note(`✓ ${t('hobbyDone')}`, 'ok'),
-    h('label', { className: s.pdf ? 'btn' : 'btn primary big' }, s.pdf ? t('hobbyAgain') : t('hobbyUpload'), input));
+    h('label', { className: 'btn' }, s.pdf ? t('hobbyAgain') : t('hobbyUpload'), input));
 }
+
+/** A hobby student's contract runs until contract_until (the newest one signed). */
+const contractOk = (s: Answers) => !!s.contract_until && s.contract_until >= today();
+const contractLink = (s: Answers) => contractOk(s)
+  ? note(fill(both(CW.signedUntil), { date: dmy(s.contract_until) }), 'ok')
+  : h('a', { className: 'btn primary big', href: `#/s/${s.token}/hobby`, textContent: both(CW.sign) });
 
 const joinLink = (tok: string) => `${location.origin}/student/family/#/join/${tok}`;
 /** The holder gives a student of the family their own login to the app (or switches it off). */
@@ -396,7 +404,7 @@ function memberView(m: Answers) {
       note(`${t('memberFamily')}: ${nameIn({ full_name: m.family, full_name_en: m.family_en })}`),
       h('a', { className: 'btn primary big', href: '/student/', textContent: t('memberApp') })),
     m.kind === 'hobby'
-      ? card(note(m.pdf ? `✓ ${t('hobbyDone')}` : t('memberPdf')))
+      ? card(contractLink(m), m.pdf && note(`✓ ${t('hobbyDone')}`, 'ok'))
       : card(
           nextFormOf(m) && h('a', { className: 'btn primary big', href: `#/s/${m.token}/${nextFormOf(m)!.code}`, textContent: fill(t('continueDocs'), { form: formName(nextFormOf(m)!) }) }),
           formList(m, m.token)));
@@ -742,11 +750,125 @@ function pdfView(token: string, page: Answers) {
   return sheet;
 }
 
+/**
+ * The HOBBY contract for one hobby student: first "new" or "continuing" (chosen
+ * already for someone who signed last year; it can be changed), then the whole
+ * contract with the details, the confirmations and the signature in their places.
+ * Everything on it is in Russian and Hebrew, like the paper contract.
+ */
+async function hobbyContractView(token: string, page: Answers) {
+  const { data: info } = await db!.rpc('hobby_contract_page', { tok: token });
+  if (!info) return card(note(t('notActive'), 'warn'));
+  const set = info.terms as Answers; // version, from, to, new, continuing, bank
+  const version = String(set.version);
+  const T = TEXTS[version];
+  const before = (info.signed as Answers[]).find((x) => x.version === version);
+  const self = !!page.is_holder;
+  const f: Fields = {
+    fullName: page.full_name_en ?? '',
+    fullNameHe: /[א-ת]/.test(page.full_name ?? '') ? page.full_name : '',
+    teudatZehut: String(page.id_number ?? '').replace(/\D/g, '').slice(0, 9),
+    birthDate: page.birth_date ?? '',
+    phone: page.phone || (self ? page.holder?.phone : '') || '',
+    email: page.email || (self ? page.holder?.email : '') || '',
+  };
+  const checks = [false, false, false, false, false, false];
+  const pad = signPad();
+  let kind: 'new' | 'continuing' | '' = info.continuing ? 'continuing' : '';
+  let again = !before;
+  const box = h('div', { className: 'stack' });
+
+  const draw = () => {
+    const choice = h('fieldset', { className: 'choice ct-choice' }, h('legend', { textContent: both(CW.chooseTitle) }),
+      ...(['new', 'continuing'] as const).map((k) => {
+        const r = h('input', { type: 'radio', name: 'ct-kind', value: k, checked: kind === k });
+        r.onchange = () => { kind = k; draw(); };
+        return h('label', { className: 'tick' }, r, both(CW[k]));
+      }));
+    const top = card(
+      h('p', { className: 'muted noprint' }, signedIn ? h('a', { href: '#/', textContent: t('backHome') }) : '', ` ${nameIn(page)}`),
+      before && note(`${both(CW.signedOn)}: ${dmy(String(before.signed_at).slice(0, 10))} · ${before.studio ? '✓' : both(CW.waitsStudio)}`, 'ok'),
+      before && !again && h('button', { type: 'button', textContent: both(CW.again), onclick: () => { again = true; draw(); } }),
+      again && choice);
+    if (!again || !kind) return void box.replaceChildren(top);
+
+    const terms: Terms = { from: set.from, to: set.to, prices: set[kind] ?? {}, bank: set.bank ?? {} };
+    const priced = ['full', 'half', 'single'].every((x) => String(terms.prices[x as 'full'] ?? '') !== '');
+    let tried = false;
+    const errs: Record<string, HTMLElement> = {};
+    const err = (k: string) => (errs[k] = h('small', { className: 'ct-err', role: 'alert' }));
+    const show = (k: string, p: string[] | null) => {
+      errs[k].textContent = p ? both(p) : '';
+      errs[k].closest('.ct-q')?.classList.toggle('need', !!p);
+    };
+    const nameOut = h('strong', { textContent: f.fullName });
+    const fields = h('div', { className: 'ct-fields-in' }, ...FIELD_IDS.map((id) => {
+      const el = h('input', { type: { birthDate: 'date', email: 'email', phone: 'tel' }[id as string] ?? 'text', value: f[id], required: true, maxLength: 200 });
+      if (id === 'fullNameHe') Object.assign(el, { lang: 'he', dir: 'rtl' });
+      if (['teudatZehut', 'birthDate', 'phone', 'email'].includes(id)) el.dir = 'ltr';
+      if (id === 'teudatZehut') Object.assign(el, { inputMode: 'numeric', maxLength: 9, autocomplete: 'off' });
+      if (id === 'birthDate') el.max = today();
+      el.oninput = () => {
+        f[id] = el.value;
+        if (id === 'fullName') nameOut.textContent = el.value;
+        if (tried) show(id, fieldError(id, el.value));
+      };
+      return h('label', { className: 'field ct-q' }, h('span', { textContent: both(T.fields[id]) }), el, err(id));
+    }));
+    const tickRow = (p: string[], i: number, cls: string) => {
+      const b = h('input', { type: 'checkbox', checked: checks[i] });
+      b.onchange = () => { checks[i] = b.checked; if (tried) show(`c${i}`, b.checked ? null : CW.tick); };
+      return h('label', { className: 'ct-check ct-q' }, b, h('div', {}, pair(p, 'p', cls), err(`c${i}`)));
+    };
+    const confirms = h('div', { className: 'ct-confirms' }, ...T.confirms.map((p, i) => tickRow(p, i, 'ct-em')), tickRow(T.final, 5, 'ct-strong'));
+    pad.node.addEventListener('signed', () => tried && show('sig', null));
+    const signatures = signaturesTable(version,
+      { name: nameOut, sig: h('div', { className: 'ct-q' }, pad.node, err('sig')), date: dmy(today()) },
+      { name: both(CW.waitsStudio), sig: h('div', { className: 'ct-sigimg empty' }), date: '' });
+    const msg = h('p', { className: 'warn', role: 'status' });
+    const send = h('button', { type: 'button', className: 'primary big', textContent: both(CW.submit), disabled: !priced });
+    send.onclick = async () => {
+      tried = true;
+      let bad = false;
+      for (const id of FIELD_IDS) { const e = fieldError(id, f[id]); show(id, e); bad ||= !!e; }
+      checks.forEach((c, i) => { show(`c${i}`, c ? null : CW.tick); bad ||= !c; });
+      const sig = pad.value();
+      show('sig', sig ? null : CW.sigMissing);
+      bad ||= !sig;
+      msg.textContent = bad ? both(CW.fixThese) : '';
+      if (bad) return box.querySelector('.ct-q.need')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      send.disabled = true;
+      send.textContent = both(CW.sending);
+      const clean = Object.fromEntries(FIELD_IDS.map((id) => [id, f[id].trim()])) as Fields;
+      const { error } = await db!.rpc('sign_hobby_contract', { tok: token, k: kind, f: clean, ch: checks, sig, lang: getLang() });
+      if (error) {
+        flash(error.message || t('error'), true);
+        send.disabled = false;
+        send.textContent = both(CW.submit);
+        return;
+      }
+      // The family's copy, from what is on screen; later the ID number is shown only in the CRM.
+      box.replaceChildren(
+        card(note(both(CW.done), 'ok'), h('div', { className: 'row noprint' },
+          h('button', { type: 'button', className: 'primary', textContent: both(CW.print), onclick: () => print() }),
+          signedIn && h('a', { className: 'btn', href: '#/', textContent: t('backHome') }))),
+        contractSheet({ kind: `hobby_${kind}` as Kind, version, terms, fields: { ...clean, teudatZehut: clean.teudatZehut.padStart(9, '0') }, signature: sig, signed_at: new Date().toISOString() }));
+      scrollTo(0, 0);
+    };
+    box.replaceChildren(top,
+      contractDoc(version, `hobby_${kind}` as Kind, terms, { fields, confirms, signatures }),
+      card(!priced && note(both(CW.noPrices), 'warn'), msg, send));
+  };
+  draw();
+  return box;
+}
+
 async function studentView(token: string, code?: string) {
   const { data: page } = /^[0-9a-f-]{36}$/i.test(token) ? await db!.rpc('student_by_token', { tok: token }) : { data: null };
   if (!page) return card(note(t('notActive'), 'warn'));
   if (code === 'pdf') return pdfView(token, page);
-  if (page.kind === 'hobby') return card(h('h1', { textContent: nameIn(page) }), note(t('hobbyInAccount')), signedIn && h('a', { href: '#/', textContent: t('backHome') }));
+  if (page.kind === 'hobby') return code === 'hobby' ? hobbyContractView(token, page)
+    : card(h('h1', { textContent: nameIn(page) }), note(t('hobbyInAccount')), h('a', { className: 'btn primary big', href: `#/s/${token}/hobby`, textContent: both(CW.sign) }), signedIn && h('a', { href: '#/', textContent: t('backHome') }));
   if (code && page.needed.includes(code)) return formView(token, page, formOf(code));
   const todo = todoFor({ ...page, full_name: page.full_name });
   return h('div', { className: 'stack' },
