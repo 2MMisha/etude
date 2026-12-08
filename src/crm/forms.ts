@@ -38,7 +38,8 @@ export interface Q {
   /** An answer that is sent but means the studio must get in touch. */
   flag?: [string, L];
 }
-export interface Section { title?: L; show?: When; text?: L[]; docs?: string[]; qs: Q[] }
+/** text: paragraphs shown before the questions; a function when they depend on the answers or the school's data (the HOBBY prices). */
+export interface Section { title?: L; show?: When; text?: L[] | ((a: Answers, c: Ctx) => L[]); docs?: string[]; qs: Q[] }
 export interface Form { code: string; num: string; title: L; intro?: L; sections: Section[]; done: L; signer: string }
 
 // --- shared pieces -------------------------------------------------------
@@ -418,7 +419,125 @@ const f7: Form = {
   done: l('Подтверждение правил сохранено.', 'אישור הכללים נשמר.', 'Your confirmation of the rules has been saved.'),
 };
 
-export const FORMS: Form[] = [f1, f2, f3, f4, f6, f7];
+// --- The HOBBY form (owner, 2026-12-08) --------------------------------------------
+// The HOBBY groups' contract, as an ordinary form: a hobby student fills only this
+// one. The group decides the variant: Settings, HOBBY contract, "groups" (Hobby Solo
+// Beg = new, Hobby Solo Adv = continuing); the variant gives the subtitle and the
+// prices. Prices, dates and bank details come from that setting (hobby_terms) and are
+// saved with the form when it is sent (submit_student_form adds _terms). Russian and
+// Hebrew are the owner's text; English is a draft translation.
+interface HobbyTerms { from?: string; to?: string; groups?: Record<string, string>; new?: Record<string, number>; continuing?: Record<string, number>; bank?: Record<string, string> }
+const hobbyOf = (c: Ctx) => (c.docs.hobby ?? {}) as HobbyTerms;
+const variant = (a: Answers, c: Ctx) => hobbyOf(c).groups?.[a.group] as 'new' | 'continuing' | undefined;
+const chosen: When = (a, c) => !!variant(a, c);
+const HOBBY_RULES: L[] = [
+  l('Я подтверждаю, что ознакомлен(а) с правилами безопасного участия в танцевальных занятиях школы Etude.', 'אני מאשר/ת כי קראתי את כללי ההשתתפות הבטוחה בשיעורי הריקוד של בית הספר Etude.', 'I confirm that I have read the rules for taking part safely in the dance classes of the Etude school.'),
+  l('Мне известно, что занятия танцами предполагают физическую нагрузку, включая движения, повороты и упражнения, требующие координации и равновесия.', 'ידוע לי ששיעורי ריקוד כרוכים במאמץ גופני, לרבות תנועות, סיבובים ותרגילים הדורשים קואורדינציה ושיווי משקל.', 'I know that dance classes involve physical effort, including movements, turns and exercises that need coordination and balance.'),
+  l('Я обязуюсь соблюдать указания преподавателя по технике безопасности, выбирать доступный мне уровень нагрузки и прекращать выполнение упражнений при появлении боли, головокружения или других тревожных симптомов.', 'אני מתחייב/ת לפעול לפי הנחיות הבטיחות של המורה, לבחור רמת מאמץ המתאימה לי ולהפסיק לבצע תרגילים אם מופיעים כאב, סחרחורת או תסמינים מדאיגים אחרים.', "I will follow the teacher's safety instructions, choose a level of effort that suits me and stop an exercise if pain, dizziness or other worrying symptoms appear."),
+  l('Я понимаю, что при наличии сомнений относительно возможности безопасного участия в занятиях рекомендуется проконсультироваться с врачом.', 'אני מבין/ה שאם יש לי ספק לגבי יכולתי להשתתף בשיעורים באופן בטוח, מומלץ להתייעץ עם רופא.', 'I understand that if I am unsure whether I can take part in the classes safely, it is advisable to consult a doctor.'),
+  l('При необходимости я могу конфиденциально сообщить администрации или преподавателю о практических ограничениях, которые следует учитывать при проведении занятий.', 'במידת הצורך אוכל לדווח באופן חסוי להנהלה או למורה על מגבלות מעשיות שיש להביא בחשבון במהלך השיעורים.', 'If needed, I can tell the management or the teacher in confidence about practical limitations to be taken into account in the classes.'),
+];
+const fh: Form = {
+  code: 'hobby', num: 'HOBBY', signer: 'signer',
+  title: l('Договор участия в группе HOBBY', 'חוזה השתתפות בקבוצת HOBBY', 'HOBBY group participation agreement'),
+  intro: l('Договор составлен согласно законодательству Государства Израиль.', 'החוזה נערך בהתאם לחוקי מדינת ישראל.', 'This agreement is made under the laws of the State of Israel.'),
+  sections: [
+    {
+      title: l('Группа', 'קבוצה', 'Group'),
+      qs: [{ id: 'group', type: 'select', req: true, label: l('Ваша группа HOBBY', 'קבוצת ה-HOBBY שלך', 'Your HOBBY group'), dyn: (c) => Object.keys(hobbyOf(c).groups ?? {}) }],
+      text: (a, c) => variant(a, c) === 'new'
+        ? [l('Для новых участников', 'למשתתפים חדשים', 'For new participants')]
+        : variant(a, c) === 'continuing'
+          ? [l('Для участников, продолжающих занятия с прошлого учебного года', 'למשתתפים הממשיכים משנת הלימודים הקודמת', 'For participants continuing from the previous school year')]
+          : [],
+    },
+    {
+      title: l('1. Данные участника', '1. פרטי המשתתף/ת', '1. Participant details'),
+      qs: [
+        studentName(l('Полное имя', 'שם מלא', 'Full name')),
+        birth('a_birth', l('Дата рождения', 'תאריך לידה', 'Date of birth')),
+        { id: 'a_id', type: 'text', label: l('Номер удостоверения личности (ТЗ)', 'מספר תעודת זהות', 'ID number (teudat zehut)'), req: true, prefill: (c) => c.student.id_number },
+        { id: 'a_phone', type: 'tel', label: l('Телефон', 'טלפון', 'Phone'), req: true, prefill: (c) => c.student.phone || (c.student.is_holder ? c.holder.phone : '') },
+        { id: 'a_email', type: 'email', label: l('Электронная почта', 'דואר אלקטרוני', 'Email'), req: true, prefill: (c) => c.student.email || (c.student.is_holder ? c.holder.email : '') },
+      ],
+    },
+    {
+      title: l('2. Условия участия', '2. תנאי ההשתתפות', '2. Terms of participation'),
+      text: [
+        l('2.1. Настоящий договор регулирует участие в танцевальных группах HOBBY студии ETUDE.', '2.1. חוזה זה מסדיר את ההשתתפות בקבוצות הריקוד HOBBY של סטודיו ETUDE.', '2.1. This agreement governs taking part in the HOBBY dance groups of the ETUDE studio.'),
+        l('2.2. Занятия предназначены для любителей танцев и не требуют профессиональной подготовки.', '2.2. השיעורים מיועדים לחובבי ריקוד ואינם מחייבים הכשרה מקצועית.', '2.2. The classes are meant for dance lovers and need no professional training.'),
+        l('2.3. Участник обязуется соблюдать правила студии, уважительно относиться к преподавателям и другим участникам, а также следовать инструкциям во время занятий.', '2.3. המשתתף/ת מתחייב/ת לשמור על כללי הסטודיו, לנהוג בכבוד כלפי המורים וכלפי המשתתפים האחרים ולפעול לפי ההנחיות במהלך השיעורים.', '2.3. The participant will keep the studio rules, treat the teachers and the other participants with respect and follow the instructions during classes.'),
+        l('2.4. Участник подтверждает, что понимает физический характер танцевальных занятий и обязуется сообщить преподавателю об обстоятельствах здоровья, которые могут повлиять на безопасность тренировок.', '2.4. המשתתף/ת מאשר/ת כי הוא/היא מבין/ה את האופי הגופני של שיעורי הריקוד, ומתחייב/ת לעדכן את המורה על נסיבות בריאותיות העלולות להשפיע על בטיחות האימונים.', '2.4. The participant confirms they understand the physical nature of dance classes and will tell the teacher about any health circumstances that may affect safety in training.'),
+      ],
+      qs: [],
+    },
+    {
+      title: l('3. Стоимость и оплата', '3. מחיר ותשלום', '3. Price and payment'),
+      show: chosen,
+      text: (a, c) => {
+        const p = hobbyOf(c)[variant(a, c)!] ?? {};
+        const b = hobbyOf(c).bank ?? {};
+        return [
+          l('3.1. Стоимость занятий:', '3.1. מחירי השיעורים:', '3.1. Class prices:'),
+          l(`Полный месяц (8 занятий): ${p.full} ₪ / мес`, `חודש מלא (8 שיעורים): ${p.full} ₪ לחודש`, `Full month (8 classes): ${p.full} ₪ / month`),
+          l(`Полмесяца (4 занятия): ${p.half} ₪ / мес`, `חצי חודש (4 שיעורים): ${p.half} ₪ לחודש`, `Half month (4 classes): ${p.half} ₪ / month`),
+          l(`Разовое посещение: ${p.single} ₪ / занятие`, `שיעור בודד: ${p.single} ₪ לשיעור`, `Single class: ${p.single} ₪ / class`),
+          l('3.2. Оплата производится ежемесячно, не позднее 1-го числа каждого месяца.', '3.2. התשלום מתבצע מדי חודש, לא יאוחר מה-1 בכל חודש.', '3.2. Payment is monthly, no later than the 1st of each month.'),
+          l('3.3. Оплату можно произвести наличными или банковским переводом по следующим реквизитам:', '3.3. ניתן לשלם במזומן או בהעברה בנקאית לפי הפרטים הבאים:', '3.3. Payment can be made in cash or by bank transfer to:'),
+          l(`Банк: ${b.bank ?? ''}\nОтделение: ${b.branch ?? ''}\n№ счёта: ${b.account ?? ''}\nВладелец счёта: ${b.owner ?? ''}`, `בנק: ${b.bank ?? ''}\nסניף: ${b.branch ?? ''}\nמס׳ חשבון: ${b.account ?? ''}\nשם בעל החשבון: ${b.owner ?? ''}`, `Bank: ${b.bank ?? ''}\nBranch: ${b.branch ?? ''}\nAccount no.: ${b.account ?? ''}\nAccount holder: ${b.owner ?? ''}`),
+          l('3.4. В случае изменения стоимости студия уведомит участников не менее чем за два месяца до вступления новой цены в силу.', '3.4. במקרה של שינוי במחיר, הסטודיו יודיע למשתתפים לפחות חודשיים לפני כניסת המחיר החדש לתוקף.', '3.4. If the price changes, the studio will tell participants at least two months before the new price takes effect.'),
+          l('3.5. Все платежи и изменения стоимости осуществляются в соответствии с законодательством Государства Израиль.', '3.5. כל התשלומים ושינויי המחיר מתבצעים בהתאם לחוקי מדינת ישראל.', '3.5. All payments and price changes follow the laws of the State of Israel.'),
+        ];
+      },
+      qs: [],
+    },
+    {
+      title: l('4. Срок действия и прекращение участия', '4. תקופת החוזה וסיום ההשתתפות', '4. Term and ending participation'),
+      text: (_a, c) => {
+        const from = hobbyOf(c).from ? dmy(hobbyOf(c).from!) : '';
+        const to = hobbyOf(c).to ? dmy(hobbyOf(c).to!) : '';
+        return [
+          l(`4.1. Договор действует с ${from} по ${to}.`, `4.1. החוזה בתוקף מיום ${from} ועד יום ${to}.`, `4.1. The agreement is valid from ${from} to ${to}.`),
+          l('4.2. Участник вправе прекратить участие, направив письменное уведомление студии через официальные каналы связи.', '4.2. המשתתף/ת רשאי/ת להפסיק את ההשתתפות באמצעות הודעה בכתב לסטודיו דרך ערוצי התקשורת הרשמיים.', "4.2. The participant may stop taking part by written notice to the studio through its official channels."),
+          l('4.3. Сроки прекращения оплаты и порядок отмены участия определяются в соответствии с законодательством Израиля.', '4.3. מועדי הפסקת התשלום ואופן ביטול ההשתתפות ייקבעו בהתאם לחוקי מדינת ישראל.', '4.3. When payment stops and how participation is cancelled follow the laws of Israel.'),
+        ];
+      },
+      qs: [],
+    },
+    {
+      title: l('5. Пропуски, болезнь и др.', '5. היעדרויות, מחלה ועוד', '5. Absences, illness and more'),
+      text: [
+        l('5.1. Уважительной причиной считается невозможность посещения занятий из-за болезни. Компенсация пропущенных оплаченных занятий производится путем перерасчета стоимости абонемента на следующий месяц.', '5.1. מחלה המונעת הגעה לשיעורים נחשבת לסיבה מוצדקת. פיצוי על שיעורים ששולמו והוחמצו יינתן באמצעות חישוב מחדש של מחיר המנוי לחודש הבא.', "5.1. Illness that prevents coming to classes is a valid reason. Paid classes missed are made up for by recalculating the next month's membership."),
+        l('5.2. При ограничении доступа к помещению из-за карантина, эпидемии, военных действий, распоряжения органов власти или иной чрезвычайной ситуации студия незамедлительно сообщает временный порядок обучения.', '5.2. במקרה של הגבלת הגישה למקום בשל סגר, מגפה, פעולות מלחמה, הוראת רשויות או כל מצב חירום אחר, הסטודיו יודיע ללא דיחוי על סדרי הלימוד הזמניים.', '5.2. If access to the premises is limited by lockdown, an epidemic, war, an order of the authorities or any other emergency, the studio will announce the temporary arrangements without delay.'),
+        l('5.3. Студия может продолжить занятия онлайн по обычному расписанию. Такое занятие засчитывается как оказанная услуга, если формат разумно соответствует программе и был заранее сообщён. Занятия, которые невозможно провести онлайн, восполняются в течение того же учебного года по опубликованному графику. Если восполнение или равноценная услуга объективно невозможны, вопрос оплаты, зачёта или возврата решается по обязательному законодательству Израиля.', '5.3. הסטודיו רשאי להמשיך את השיעורים באופן מקוון לפי מערכת השעות הרגילה. שיעור כזה ייחשב כשירות שניתן, אם המתכונת תואמת באופן סביר את התוכנית והודעה עליה נמסרה מראש. שיעורים שלא ניתן לקיים באופן מקוון יושלמו במהלך אותה שנת לימודים לפי לוח זמנים שיפורסם. אם השלמה או שירות שווה ערך אינם אפשריים באופן אובייקטיבי, שאלת התשלום, הזיכוי או ההחזר תוכרע לפי הוראות הדין הישראלי המחייבות.', '5.3. The studio may continue classes online on the usual timetable. Such a class counts as a service given if the format reasonably fits the programme and was announced in advance. Classes that cannot be held online are made up during the same school year on a published schedule. If making up or an equal service is objectively impossible, payment, credit or refund is decided under the binding law of Israel.'),
+        l('5.4. Оплата продолжается в обычном порядке только за фактически предоставленные онлайн-занятия, переносы, зачёты или иное равноценное исполнение. Настоящий пункт не разрешает Студии удерживать плату за непредоставленную услугу.', '5.4. התשלום נמשך כרגיל רק עבור שיעורים מקוונים שניתנו בפועל, שיעורים שנדחו, זיכויים או ביצוע אחר שווה ערך. סעיף זה אינו מתיר לסטודיו לגבות תשלום עבור שירות שלא ניתן.', '5.4. Payment continues as usual only for online classes actually given, moved classes, credits or other equal performance. This clause does not allow the studio to charge for a service not given.'),
+      ],
+      qs: [],
+    },
+    {
+      title: l('6. Дополнительные условия', '6. תנאים נוספים', '6. Further terms'),
+      text: [
+        l('6.1. Студия обязуется обеспечивать надлежащие условия проведения занятий и соблюдать требования безопасности согласно законодательству Израиля.', '6.1. הסטודיו מתחייב לספק תנאים נאותים לקיום השיעורים ולעמוד בדרישות הבטיחות בהתאם לחוקי מדינת ישראל.', '6.1. The studio will provide proper conditions for the classes and meet the safety requirements of Israeli law.'),
+        l('6.2. Персональные данные участника используются для регистрации, организации занятий и связи со студией в соответствии с законодательством о защите частной жизни.', '6.2. המידע האישי של המשתתף/ת משמש לרישום, לארגון השיעורים ולקשר עם הסטודיו בהתאם לדיני הגנת הפרטיות.', "6.2. The participant's personal data is used for registration, organising classes and contact with the studio, under privacy protection law."),
+        l('6.3. Студия обязуется использовать личные данные (такие как номер телефона, эл. почту, номер удостоверения личности и т.д.) только для записи в списки учеников студии и контакта с учеником в соответствии с законодательством Государства Израиль.', '6.3. הסטודיו מתחייב להשתמש בפרטים האישיים (כגון מספר טלפון, דואר אלקטרוני, מספר תעודת זהות וכו׳) רק לצורך רישום ברשימות תלמידי הסטודיו וליצירת קשר עם התלמיד/ה, בהתאם לחוקי מדינת ישראל.', "6.3. The studio will use personal details (such as phone number, email, ID number, etc.) only to list the student among the studio's students and to contact them, under the laws of the State of Israel."),
+        l('6.4. Во всех вопросах, не предусмотренных настоящим договором, стороны руководствуются законодательством Государства Израиль.', '6.4. בכל עניין שאינו מוסדר בחוזה זה, הצדדים יפעלו בהתאם לחוקי מדינת ישראל.', '6.4. In anything this agreement does not cover, the parties follow the laws of the State of Israel.'),
+        l('6.5. Настоящее подтверждение не является медицинской декларацией и не освобождает танцевальную школу от установленной законом ответственности.', '6.5. אישור זה אינו מהווה הצהרת בריאות ואינו פוטר את בית הספר לריקוד מאחריותו על פי דין.', '6.5. This confirmation is not a medical declaration and does not release the dance school from its legal responsibility.'),
+      ],
+      qs: [],
+    },
+    {
+      title: l('Подтверждение участника', 'הצהרת המשתתף/ת', "Participant's confirmation"),
+      qs: [
+        ...HOBBY_RULES.map((label, i): Q => ({ id: `hr${i + 1}`, type: 'tick', label, req: true })),
+        { id: 'agree', type: 'tick', req: true, label: l('Я подтверждаю, что ознакомился(-ась) с условиями участия, понимаю их и согласен(-на) с ними.', 'אני מאשר/ת שקראתי את תנאי ההשתתפות, הבנתי אותם ואני מסכים/ה להם.', 'I confirm that I have read the terms of participation, understand them and agree to them.') },
+        signer(l('Имя и фамилия участника', 'שם מלא של המשתתף/ת', "Participant's full name")),
+      ],
+    },
+  ],
+  done: l('Готово, договор отправлен в студию.', 'החוזה נשלח לסטודיו.', 'Done, the agreement has been sent to the studio.'),
+};
+
+export const FORMS: Form[] = [f1, f2, f3, f4, f6, f7, fh];
 export const formOf = (code: string) => FORMS.find((f) => f.code === code)!;
 
 /** This school year and the next, e.g. "2026–2027"; a new year starts in September. */
@@ -430,6 +549,13 @@ export function schoolYears(now = new Date()) {
 // --- checking ---------------------------------------------------------------
 const truthy = (when: boolean | When | undefined, a: Answers, c: Ctx) => (typeof when === 'function' ? when(a, c) : !!when);
 export const shown = (x: { show?: When }, a: Answers, c: Ctx) => !x.show || x.show(a, c);
+
+/** A section's paragraphs with these answers. */
+export const textOf = (s: Section, a: Answers, c: Ctx): L[] => (typeof s.text === 'function' ? s.text(a, c) : s.text ?? []);
+/** "Appendix №2 — Health declaration"; the HOBBY form is called by its title alone. */
+export const formName = (f: Form, lang: Lang) => (f.code === 'hobby' ? pick(f.title, lang) : `${pick(W.appendix, lang)}${f.num} — ${pick(f.title, lang)}`);
+/** Which forms belong on a student's list: the HOBBY form for a hobby student, the appendices for the others. */
+export const formsOf = (kind?: string) => FORMS.filter((f) => (f.code === 'hobby') === (kind === 'hobby'));
 
 /** Every question the person sees with these answers, section by section. */
 export const visible = (f: Form, a: Answers, c: Ctx) =>
@@ -481,12 +607,8 @@ export const expired = (at: string, now = new Date()) => {
   until.setFullYear(until.getFullYear() + 1);
   return until <= now;
 };
-/** The appendices a student fills online. A hobby student fills none: their forms come as one PDF (students.forms_pdf). */
-export const neededFor = (adult: boolean, kind?: string) => kind === 'hobby' ? [] : adult ? ['f1', 'f2', 'f4', 'f6', 'f7'] : ['f1', 'f2', 'f3', 'f4', 'f6', 'f7'];
-/** A hobby student with neither the PDF of forms nor a HOBBY contract in force. */
-export const pdfMissing = (s: { kind?: string; forms_pdf?: string; pdf?: boolean; contract_until?: string | null }) =>
-  s.kind === 'hobby' && !(s.forms_pdf || s.pdf || (s.contract_until && s.contract_until >= new Date().toISOString().slice(0, 10)));
-
+/** The forms a student fills online: a hobby student only the HOBBY form, the others the appendices. */
+export const neededFor = (adult: boolean, kind?: string) => kind === 'hobby' ? ['hobby'] : adult ? ['f1', 'f2', 'f4', 'f6', 'f7'] : ['f1', 'f2', 'f3', 'f4', 'f6', 'f7'];
 export function stateOf(code: string, needed: string[], sent?: Sent): State {
   if (!needed.includes(code)) return 'notNeeded';
   if (!sent) return 'none';

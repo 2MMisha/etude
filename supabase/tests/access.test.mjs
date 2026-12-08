@@ -653,13 +653,13 @@ assert.ok(states.f2.at && !('answers' in states.f2) && !JSON.stringify(states).i
 // The newest answers come back too, to start a yearly renewal from them.
 assert.equal((await rpc('anon', 'student_by_token', [tok])).rows[0].student_by_token.last.f2.limits, 'no');
 await denied(as('anon', 'select * from public.student_forms'), /permission denied/);
-// A hobby student: no appendices online, the family uploads one PDF (owner, 2026-11-27).
+// A hobby student: no appendices, one HOBBY form (owner, 2026-12-08; a PDF upload is still possible).
 {
   await as('admin', `update public.students set kind = 'hobby' where id = $1`, [kid]);
   const me = (await fam('client')).students.find((x) => x.id === kid);
-  assert.deepEqual([me.kind, me.needed, me.pdf], ['hobby', [], false], 'no appendices, no PDF yet');
+  assert.deepEqual([me.kind, me.needed, me.pdf], ['hobby', ['hobby'], false], 'only the HOBBY form, no PDF yet');
   assert.equal((await rpc('anon', 'student_by_token', [tok])).rows[0].student_by_token.kind, 'hobby');
-  await denied(rpc('anon', 'submit_student_form', [tok, 'f2', JSON.stringify({ limits: 'no', _signed_by: 'Parent One' }), 'ru']), /one PDF/);
+  await denied(rpc('anon', 'submit_student_form', [tok, 'f2', JSON.stringify({ limits: 'no', _signed_by: 'Parent One' }), 'ru']), /not needed/);
   const path = `${kid}/123.pdf`;
   assert.equal((await one('client', 'select public.family_may_upload($1) ok', [path])).ok, true);
   assert.equal((await one('nobody', 'select public.family_may_upload($1) ok', [path])).ok, false, 'another family may not');
@@ -674,43 +674,29 @@ await denied(as('anon', 'select * from public.student_forms'), /permission denie
   assert.equal((await fam('client')).students.find((x) => x.id === kid).needed.length, 6);
 }
 
-// The HOBBY contract (owner, 2026-12-08): signed from the student's link with the typed full name, kept as it was.
+// The HOBBY form (owner, 2026-12-08): the group decides the prices; the form keeps the prices of that day and enrols in the group.
 {
   await as('admin', `update public.students set kind = 'hobby' where id = $1`, [kid]);
-  const page = async () => (await rpc('anon', 'hobby_contract_page', [tok])).rows[0].hobby_contract_page;
-  assert.deepEqual([(await page()).signed, (await page()).continuing], [[], false]);
-  const png = 'Dana Levi'; // the signature: the full name typed at the bottom
-  const good = { fullName: 'Dana Levi', fullNameHe: 'דנה לוי', teudatZehut: '18', birthDate: '1990-05-01', phone: '052-123 4567', email: 'dana@test.co' };
-  const sign = (k, f = good, ch = [true, true, true, true, true, true], sig = png) =>
-    rpc('anon', 'sign_hobby_contract', [tok, k, JSON.stringify(f), JSON.stringify(ch), sig, 'ru']);
-  await denied(sign('new'), /prices/, 'no prices in Settings yet');
+  const send = (group) => rpc('anon', 'submit_student_form', [tok, 'hobby', JSON.stringify({ group, s_name: { he: 'דנה', en: 'Dana' }, _signed_by: 'Dana Levi' }), 'ru']);
+  await denied(send('Hobby Solo'), /choose your group/, 'a group without a price variant');
+  await as('admin', `update public.settings set value = value || '{"groups": {"Hobby Solo": "continuing"}}' where id = 'hobby_contract'`);
+  await denied(send('Hobby Solo'), /prices/, 'no prices in Settings yet');
   await as('admin', `update public.settings set value = value || '{"new": {"full": 4, "half": 3, "single": 1}, "continuing": {"full": 2, "half": 1, "single": 1}, "bank": {"bank": "B"}}' where id = 'hobby_contract'`);
-  await denied(sign('other'), /new or continuing/);
-  await denied(sign('new', { ...good, teudatZehut: '123456789' }), /ID number/, 'a wrong check digit');
-  await denied(sign('new', { ...good, fullNameHe: 'Dana' }), /Hebrew/);
-  await denied(sign('new', { ...good, fullName: '' }), /full name/);
-  await denied(sign('new', { ...good, birthDate: '2999-01-01' }), /date of birth/);
-  await denied(sign('new', { ...good, phone: '12345' }), /phone/);
-  await denied(sign('new', { ...good, email: 'dana' }), /email/);
-  await denied(sign('new', good, [true, true, true, true, true, false]), /confirmation/);
-  await denied(sign('new', good, undefined, ' '), /full name to sign/);
-  await denied(rpc('anon', 'sign_hobby_contract', ['00000000-0000-0000-0000-000000000000', 'new', JSON.stringify(good), '[true,true,true,true,true,true]', png, 'ru']), /not active/);
-  const cid = (await sign('continuing')).rows[0].sign_hobby_contract;
-  const row = await one('admin', 'select * from public.contracts where id = $1', [cid]);
-  assert.deepEqual([row.kind, row.version, row.terms.prices, row.fields.teudatZehut], ['hobby_continuing', 'hobby-2026-27-v1', { full: 2, half: 1, single: 1 }, '000000018'], 'kind, version, prices and a padded ID kept');
+  assert.equal((await rpc('anon', 'hobby_terms', [tok])).rows[0].hobby_terms.groups['Hobby Solo'], 'continuing');
+  await send('Hobby Solo');
+  const row = await one('admin', `select * from public.student_forms where student_id = $1 and form = 'hobby'`, [kid]);
+  assert.deepEqual([row.answers.kind, row.answers._terms.prices, row.signed_by], ['continuing', { full: 2, half: 1, single: 1 }, 'Dana Levi'], 'variant and prices of that day kept');
   await as('admin', `update public.settings set value = jsonb_set(value, '{continuing,full}', '99') where id = 'hobby_contract'`);
-  assert.equal((await one('admin', 'select terms from public.contracts where id = $1', [cid])).terms.prices.full, 2, 'a later price change does not touch it');
-  assert.equal((await fam('client')).students.find((x) => x.id === kid).contract_until, '2027-08-31');
-  assert.ok(!JSON.stringify(await page()).includes('000000018'), 'the link page never shows the ID number');
-  await denied(as('anon', 'select * from public.contracts'), /permission denied/);
-  assert.equal((await as('client', 'select count(*)::int n from public.contracts')).rows[0].n, 0);
-  assert.equal((await as('trainer', 'select count(*)::int n from public.contracts')).rows[0].n, 0, 'a client or trainer sees none');
-  await denied(as('admin', `update public.contracts set terms = '{}' where id = $1`, [cid]), /permission denied/, 'not even staff can change it');
-  await denied(as('owner', 'delete from public.contracts where id = $1', [cid]), /permission denied/);
-  assert.equal(row.signature, 'Dana Levi', 'signed with the typed name');
+  assert.equal((await one('admin', `select answers from public.student_forms where id = $1`, [row.id])).answers._terms.prices.full, 2, 'a later price change does not touch it');
+  assert.equal((await one('admin', 'select count(*)::int n from public.enrollments where student_id = $1 and group_id = $2', [kid, solo.id])).n, 1, 'enrolled in the group');
+  assert.equal((await fam('client')).students.find((x) => x.id === kid).forms.hobby.signed_by, 'Dana Levi');
+  assert.equal(await one('admin', 'select public.forms_on_paper($1) n', [kid]).then((x) => x.n), 1, 'on paper: just the HOBBY form');
+  await as('admin', 'select public.forms_on_paper_undo($1)', [kid]);
   await as('admin', `update public.students set kind = 'regular' where id = $1`, [kid]);
-  await denied(sign('new'), /only a hobby student/);
-  assert.equal(await page(), null, 'a regular student has no contract page');
+  await denied(send('Hobby Solo'), /not needed/, 'a regular student has no HOBBY form');
+  assert.equal((await rpc('anon', 'hobby_terms', [tok])).rows[0].hobby_terms, null);
+  await as('admin', `delete from public.student_forms where student_id = $1 and form = 'hobby'`, [kid]);
+  await as('admin', 'delete from public.enrollments where student_id = $1 and group_id = $2', [kid, solo.id]);
 }
 // A family says, when adding a student, that they go to the HOBBY groups; editing later does not change it.
 {
@@ -720,13 +706,6 @@ await denied(as('anon', 'select * from public.student_forms'), /permission denie
   assert.equal((await fam('client')).students.find((x) => x.id === hob).kind, 'hobby', 'only on adding');
   await as('admin', 'delete from public.students where id = $1', [hob]);
 }
-// The text of a signed version never changes: signed contracts print from it. A new text is a new version file.
-{
-  const { createHash } = await import('node:crypto');
-  const text = readFileSync(new URL('../../src/crm/contracts/hobby-2026-27-v1.json', import.meta.url));
-  assert.equal(createHash('sha256').update(text).digest('hex').slice(0, 16), 'f588af2247241648', 'hobby-2026-27-v1.json was edited: add a new version instead');
-}
-
 // A student's own login, invited by the account holder (owner, 2026-11-28).
 {
   const mem = '00000000-0000-0000-0000-00000000f0a1';
@@ -808,7 +787,7 @@ for (const fn of ['family_me', 'hall_check', 'record_payment', 'group_classes_be
 }
 const anonFns = (await db.query(`select array_agg(p.proname order by p.proname) x from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')`)).rows[0].x;
-assert.deepEqual(anonFns, ['hobby_contract_page', 'public_docs', 'public_event', 'public_signup', 'public_week', 'sign_hobby_contract', 'site_timetable', 'student_by_token', 'submit_student_form']);
+assert.deepEqual(anonFns, ['hobby_terms', 'public_docs', 'public_event', 'public_signup', 'public_week', 'site_timetable', 'student_by_token', 'submit_student_form']);
 
 {
 // Personal pushes: a change to a family's future private lesson or group class is logged for that family.

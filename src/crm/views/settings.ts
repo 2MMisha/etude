@@ -283,7 +283,7 @@ export async function settingsView() {
   );
 
   // The HOBBY contract: the dates and prices of each variant and the bank details printed on it.
-  // A signed contract keeps what was here when it was signed; changes count from the next signing.
+  // A sent HOBBY form keeps what was here that day (submit_student_form adds _terms); changes count from the next one.
   const hc: Row = settings.find((x) => x.id === 'hobby_contract')?.value ?? {};
   const saveHc = () => ok(db!.from('settings').upsert({ id: 'hobby_contract', value: hc }));
   const hcPrice = (k: 'new' | 'continuing', p: 'full' | 'half' | 'single', label: string) =>
@@ -293,7 +293,17 @@ export async function settingsView() {
   const PR: ['full' | 'half' | 'single', string][] = [['full', say('Полный месяц (8 занятий), ₪', 'חודש מלא (8 שיעורים), ₪', 'Full month (8 classes), ₪')], ['half', say('Полмесяца (4 занятия), ₪', 'חצי חודש (4 שיעורים), ₪', 'Half month (4 classes), ₪')], ['single', say('Разовое, ₪', 'שיעור בודד, ₪', 'Single class, ₪')]];
   const hobbyCard = h('section', { className: 'card' },
     h('h2', { textContent: say('Договор HOBBY', 'חוזה HOBBY', 'HOBBY contract') }),
-    h('p', { className: 'muted', textContent: `${hc.version ?? ''} · ${say('Подписанные договоры не меняются: изменения действуют для новых подписей.', 'חוזים שנחתמו לא משתנים: השינויים חלים על חתימות חדשות.', 'Signed contracts do not change: edits apply to new signings.')}` }),
+    h('p', { className: 'muted', textContent: say('Отправленные формы хранят цены дня отправки: изменения действуют для новых.', 'טפסים שנשלחו שומרים את המחירים של יום השליחה: השינויים חלים על חדשים.', 'Forms already sent keep the prices of the day they were sent: changes apply to new ones.') }),
+    // Which prices each group's form shows; a group left empty is not offered in the HOBBY form.
+    h('h3', { textContent: say('Группы в форме HOBBY и их цены', 'הקבוצות בטופס HOBBY והמחירים שלהן', 'Groups in the HOBBY form and their prices') }),
+    h('div', { className: 'grid' }, ...liveGroups.map((g) => field(g.name, select(
+      [['', '—'], ['new', say('Цены для новых', 'מחירים לחדשים', 'New participants\' prices')], ['continuing', say('Цены для продолжающих', 'מחירים לממשיכים', 'Continuing prices')]],
+      hc.groups?.[g.name] ?? '', (v) => {
+        const next = { ...(hc.groups ?? {}) };
+        if (v) next[g.name] = v; else delete next[g.name];
+        hc.groups = next;
+        saveHc();
+      })))),
     h('div', { className: 'grid' }, hcText(null, 'from', say('Действует с', 'בתוקף מ-', 'Valid from'), 'date'), hcText(null, 'to', say('по', 'עד', 'to'), 'date')),
     h('h3', { textContent: say('Новые участники', 'משתתפים חדשים', 'New participants') }),
     h('div', { className: 'grid' }, ...PR.map(([p, label]) => hcPrice('new', p, label))),

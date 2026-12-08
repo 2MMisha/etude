@@ -3,7 +3,7 @@
 // is remembered on this computer.
 import { getLang } from '../i18n';
 import { db, h, get, today, flash, type Row, nameIn } from '../ui';
-import { FORMS, neededFor, pdfMissing, W, STUDENT_REL, stateOf, pick, type L } from '../forms';
+import { FORMS, neededFor, W, STUDENT_REL, stateOf, pick, type L } from '../forms';
 
 const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
 const tr = (x: L) => pick(x, getLang());

@@ -1,7 +1,7 @@
 // Clients list, and one client's page: the family, each student's groups,
 // discounts, suggested monthly price and charges.
 import { t, LANGS, getLang } from '../i18n';
-import { pick, stateOf, neededFor, pdfMissing } from '../forms';
+import { pick, stateOf, neededFor } from '../forms';
 import { paymentsCard } from './payments';
 import { registrationCard, attention, regWord, formFacts } from './registration';
 import { exportCard } from './export';
@@ -15,7 +15,7 @@ const list = { mode: 'families' as 'families' | 'students', sort: '', desc: fals
 export async function clientsView() {
   const [clients, students, enrollments, groups, owing] = await Promise.all([
     get<Row[]>(db!.from('clients').select('id, full_name, full_name_en, phone, email, archived, online, approved, user_id, lang, created_at').order('full_name')),
-    get<Row[]>(db!.from('students').select('id, client_id, full_name, full_name_en, phone, email, id_number, archived, birth_date, created_at, kind, forms_pdf, contract_until').order('full_name')),
+    get<Row[]>(db!.from('students').select('id, client_id, full_name, full_name_en, phone, email, id_number, archived, birth_date, created_at, kind, forms_pdf').order('full_name')),
     get<Row[]>(db!.from('enrollments').select('student_id, group_id')),
     get<Row[]>(db!.from('groups').select('id, name, includes, archived, program_id').order('name')),
     get<Row[]>(db!.from('client_balances').select('client_id, balance')),
@@ -59,7 +59,7 @@ export async function clientsView() {
   const missingDocs = (x: Row) => {
     const sid = x.id;
     const needed = neededFor(adultNow(x.birth_date), x.kind);
-    return pdfMissing(x) || needed.some((code) => {
+    return needed.some((code) => {
       const r = forms.find((f) => f.student_id === sid && f.form === code);
       return ['none', 'update'].includes(stateOf(code, needed, r && { at: r.submitted_at, signed_by: '', needs_update: r.needs_update, ask: null, clarified: true }));
     });
