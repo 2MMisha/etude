@@ -9,7 +9,7 @@ import { LANGS, getLang, setLang, t as crmT, type Lang } from './i18n';
 import { db, h, flash, today, money, nameIn, skeleton } from './ui';
 import { receiptParts, chargeLabel, dateText, methodText } from './views/payments';
 import { signInView, newPasswordView } from './auth';
-import { FORMS, PRIVACY, W, STUDENT_REL, STATE_WORD, formOf, formName as formTitle, formsOf, textOf, missing, stopped, flags, visible, stateOf, resigned, dmy, expired, shownAnswer, pick, type Answers, type Ctx, type Form, type L, type Q, type Sent } from './forms';
+import { FORMS, PRIVACY, W, STUDENT_REL, STATE_WORD, formOf, validUntil, formName as formTitle, formsOf, textOf, missing, stopped, flags, visible, stateOf, resigned, dmy, expired, shownAnswer, pick, type Answers, type Ctx, type Form, type L, type Q, type Sent } from './forms';
 
 /** The person's name in the other language, shown small next to the main one. */
 const otherName = (r: Record<string, any>) => (nameIn(r) === r.full_name ? r.full_name_en ?? '' : r.full_name ?? '');
@@ -340,7 +340,7 @@ function formList(s: Answers, token: string) {
     return h('li', { className: `doc-row is-${state}` },
       h('span', {}, f.code === 'hobby' ? h('strong', { textContent: tr(f.title) }) : h('strong', { textContent: `${tr(W.appendix)}${f.num}` }), f.code === 'hobby' ? '' : ` ${tr(f.title)}`),
       h('span', { className: `pill ${state}`, textContent: tr(STATE_WORD[state]) }),
-      state === 'done' && sent && h('small', { className: 'muted', textContent: fill(tr(W.validUntil), { date: dmy(new Date(new Date(sent.at).setFullYear(new Date(sent.at).getFullYear() + 1)).toISOString().slice(0, 10)) }) }),
+      state === 'done' && sent && h('small', { className: 'muted', textContent: fill(tr(W.validUntil), { date: dmy(validUntil(sent.at)) }) }),
       state !== 'notNeeded' && h('a', { className: 'btn', href: `#/s/${token}/${f.code}`, textContent: state === 'none' ? t('fill') : t('again') })
     );
   }));

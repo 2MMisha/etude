@@ -1210,4 +1210,15 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   assert.equal((await as('nobody', 'select count(*)::int n from public.class_earnings()')).rows[0].n, 0, 'a stranger sees no earnings');
 }
 
+// Every form is valid until 31 August of its school year (owner, 2026-12-08); one sent in August counts for the next year.
+{
+  const { validUntil, expired } = await import('../../src/crm/forms.ts');
+  assert.equal(validUntil('2026-11-14T10:00:00Z'), '2027-08-31');
+  assert.equal(validUntil('2027-07-31T10:00:00Z'), '2027-08-31');
+  assert.equal(validUntil('2027-08-05T10:00:00Z'), '2028-08-31', 'August registers for the coming year');
+  assert.equal(validUntil('2026-08-31T22:30:00Z'), '2027-08-31', 'by the date in Israel');
+  assert.equal(expired('2026-11-14T10:00:00Z', new Date('2027-08-31T12:00:00+03:00')), false);
+  assert.equal(expired('2026-11-14T10:00:00Z', new Date('2027-09-01T09:00:00+03:00')), true);
+}
+
 console.log('access rules: all checks passed');

@@ -608,12 +608,19 @@ export const flags = (f: Form, a: Answers, c: Ctx) =>
 // --- statuses -----------------------------------------------------------------
 export type State = 'none' | 'done' | 'update' | 'ask' | 'notNeeded';
 export interface Sent { at: string; signed_by: string; needs_update: boolean; ask: string | null; clarified: boolean }
-/** A form is valid for 12 months; then it is filled in again (from the previous answers). */
-export const expired = (at: string, now = new Date()) => {
-  const until = new Date(at);
-  until.setFullYear(until.getFullYear() + 1);
-  return until <= now;
+/** A date as yyyy-mm-dd in Israel. */
+const israelDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(d);
+/**
+ * Every form is valid until 31 August of its school year (owner, 2026-12-08: all
+ * contracts end on 31 August); then it is filled in again (from the previous answers).
+ * One sent in August already counts for the school year that starts in September.
+ */
+export const validUntil = (at: string) => {
+  const day = israelDay(new Date(at));
+  const y = Number(day.slice(0, 4));
+  return `${Number(day.slice(5, 7)) >= 8 ? y + 1 : y}-08-31`;
 };
+export const expired = (at: string, now = new Date()) => israelDay(now) > validUntil(at);
 /** The forms a student fills online: a hobby student only the HOBBY form, the others the appendices. */
 export const neededFor = (adult: boolean, kind?: string) => kind === 'hobby' ? ['hobby'] : adult ? ['f1', 'f2', 'f4', 'f6', 'f7'] : ['f1', 'f2', 'f3', 'f4', 'f6', 'f7'];
 export function stateOf(code: string, needed: string[], sent?: Sent): State {
@@ -639,7 +646,7 @@ export const W = {
   unanswered: l('Нет ответа: {q}', 'אין תשובה: {q}', 'No answer: {q}'),
   signedBy: l('Подтвердил(а)', 'אישר/ה', 'Confirmed by'),
   signedOn: l('Дата', 'תאריך', 'Date'),
-  renewal: l('Прошёл год с прошлого заполнения. Ответы прошлого раза уже подставлены — проверьте их, отметьте подтверждения и подпишите заново.', 'עברה שנה מהמילוי הקודם. התשובות מהפעם הקודמת כבר מולאו — בדקו אותן, סמנו את האישורים וחתמו מחדש.', 'A year has passed since this was filled in. Last time\u2019s answers are already in — check them, tick the confirmations and sign again.'),
+  renewal: l('Начался новый учебный год. Ответы прошлого раза уже подставлены — проверьте их, отметьте подтверждения и подпишите заново.', 'התחילה שנת לימודים חדשה. התשובות מהפעם הקודמת כבר מולאו — בדקו אותן, סמנו את האישורים וחתמו מחדש.', 'A new school year has started. Last time\u2019s answers are already in — check them, tick the confirmations and sign again.'),
   validUntil: l('действует до {date}', 'בתוקף עד {date}', 'valid until {date}'),
   he: l('на иврите', 'בעברית', 'in Hebrew'),
   en: l('на английском', 'באנגלית', 'in English'),

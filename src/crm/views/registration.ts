@@ -13,7 +13,7 @@ const S = {
   paper: l('Анкеты сданы на бумаге', 'הטפסים הוגשו על נייר', 'Forms handed in on paper'),
   paperOn: l('Сданы на бумаге', 'הוגשו על נייר', 'Handed in on paper'),
   paperUndo: l('Отменить «на бумаге»', 'לבטל "על נייר"', 'Undo "on paper"'),
-  paperHint: l('Все нужные приложения засчитываются с этой даты на 12 месяцев, как отправленные онлайн.', 'כל הנספחים הדרושים נחשבים כהוגשו מהתאריך הזה ל-12 חודשים, כמו שנשלחו באינטרנט.', 'Every form the student needs counts as sent from this date for 12 months, like one sent online.'),
+  paperHint: l('Все нужные формы засчитываются как отправленные в этот день и действуют до 31 августа (конец учебного года), как отправленные онлайн.', 'כל הטפסים הדרושים נחשבים כהוגשו ביום הזה ובתוקף עד 31 באוגוסט (סוף שנת הלימודים), כמו שנשלחו באינטרנט.', 'Every form the student needs counts as sent on this day and is valid until 31 August (end of the school year), like one sent online.'),
   pdf: l('Анкета (PDF одним файлом)', 'הטפסים (PDF בקובץ אחד)', 'The forms (one PDF file)'),
   pdfOpen: l('Открыть PDF', 'לפתוח PDF', 'Open the PDF'),
   pdfUpload: l('Загрузить PDF', 'להעלות PDF', 'Upload the PDF'),
