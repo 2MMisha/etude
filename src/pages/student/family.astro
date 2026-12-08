@@ -25,6 +25,7 @@ import '../../styles/crm.css';
       href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Heebo:wght@400;500;600;700&display=swap"
     />
     <title>ETUDE</title>
+    <script is:inline src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   </head>
   <body class="family-page">
     <div class="crm">
@@ -40,6 +41,9 @@ import '../../styles/crm.css';
 
     <script>
       import '../../crm/family';
+      import { listenForPushClicks } from '../../lib/pushClick';
+      // Open in the app's account page, a tapped notification still opens its place (src/lib/pushClick.ts).
+      listenForPushClicks('064969bd-2602-4775-b49a-7b60231111d5', 'student');
     </script>
   </body>
 </html>

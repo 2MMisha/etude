@@ -26,6 +26,7 @@ import '../../styles/crm.css';
       href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Heebo:wght@400;500;600;700&display=swap"
     />
     <title>ETUDE — trainers</title>
+    <script is:inline src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   </head>
   <body>
     <div class="crm">
@@ -42,6 +43,9 @@ import '../../styles/crm.css';
 
     <script>
       import '../../crm/trainer';
+      import { listenForPushClicks } from '../../lib/pushClick';
+      // Open on "my lessons", a tapped notification still opens its page (src/lib/pushClick.ts).
+      listenForPushClicks('4fba65f7-ea3b-4ab1-800a-6a2e2348d176', 'trainers');
     </script>
   </body>
 </html>

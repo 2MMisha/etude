@@ -169,6 +169,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
       import { RENTAL_COLUMN, weekOf, type TimetableItem } from '../lib/timetable';
       import { fitCards, weekGrid } from '../lib/weekGrid';
       import { svg } from '../lib/uiIcons';
+      import { pushInit, followClicks } from '../lib/pushClick';
       import { scheduleChanges } from '../lib/scheduleDiff';
       import { holidayCards } from '../lib/holidayIcons';
 
@@ -457,7 +458,8 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
       let push: any = null;
       if (data.pushAppId)
         ((window as any).OneSignalDeferred ||= []).push(async (OneSignal: any) => {
-          await OneSignal.init({ appId: data.pushAppId, serviceWorkerPath: 'trainers/push/OneSignalSDKWorker.js', serviceWorkerParam: { scope: '/trainers/push/' } });
+          await OneSignal.init(pushInit(data.pushAppId, 'trainers'));
+          followClicks(OneSignal); // a tapped notification opens its page
           if (!OneSignal.Notifications.isPushSupported()) return;
           push = OneSignal;
           push.User.setLanguage?.(lang);

@@ -917,6 +917,7 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   assert.ok(n >= 1, 'three days before the 1st, families who owe are reminded');
   const last = (await as('admin', 'select * from public.push_log order by id desc limit 1')).rows[0];
   assert.ok(last.user_ids.includes(U.client) && /\d/.test(last.body), 'to the family, with the amount');
+  assert.equal(last.user_ids.length, 1, 'only the account holder (a student login sees no payments)');
   assert.ok((await db.query(`select public.debt_reminders('2026-12-08') n`)).rows[0].n >= 1, 'and seven days after it');
   assert.ok((await as('admin', 'select count(*)::int n from public.push_log')).rows[0].n > logBefore);
   await denied(as('client', 'select public.debt_reminders()'), /permission denied/);

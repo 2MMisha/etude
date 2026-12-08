@@ -302,6 +302,7 @@ const data = {
 
     <script>
       import { weekOf, type TimetableItem } from '../../lib/timetable';
+      import { pushInit, followClicks } from '../../lib/pushClick';
       import { fitCards, weekGrid } from '../../lib/weekGrid';
       import { icon } from '../../lib/icons';
       import { holidayCards } from '../../lib/holidayIcons';
@@ -977,7 +978,8 @@ const data = {
       };
       if (data.pushAppId)
         ((window as any).OneSignalDeferred ||= []).push(async (OneSignal: any) => {
-          await OneSignal.init({ appId: data.pushAppId, serviceWorkerPath: 'student/push/OneSignalSDKWorker.js', serviceWorkerParam: { scope: '/student/push/' } });
+          await OneSignal.init(pushInit(data.pushAppId, 'student'));
+          followClicks(OneSignal); // a tapped notification opens its tab
           if (!OneSignal.Notifications.isPushSupported()) return;
           push = OneSignal;
           push.User.setLanguage?.(lang);
