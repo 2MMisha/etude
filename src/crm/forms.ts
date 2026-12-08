@@ -426,7 +426,8 @@ const f7: Form = {
 // prices. Prices, dates and bank details come from that setting (hobby_terms) and are
 // saved with the form when it is sent (submit_student_form adds _terms). Russian and
 // Hebrew are the owner's text; English is a draft translation.
-interface HobbyTerms { from?: string; to?: string; groups?: Record<string, string>; new?: Record<string, number>; continuing?: Record<string, number>; bank?: Record<string, string> }
+/** per_person: groups whose prices are per person (couples). */
+interface HobbyTerms { from?: string; to?: string; groups?: Record<string, string>; per_person?: string[]; new?: Record<string, number>; continuing?: Record<string, number>; bank?: Record<string, string> }
 const hobbyOf = (c: Ctx) => (c.docs.hobby ?? {}) as HobbyTerms;
 const variant = (a: Answers, c: Ctx) => hobbyOf(c).groups?.[a.group] as 'new' | 'continuing' | undefined;
 const chosen: When = (a, c) => !!variant(a, c);
@@ -477,14 +478,20 @@ const fh: Form = {
       text: (a, c) => {
         const p = hobbyOf(c)[variant(a, c)!] ?? {};
         const b = hobbyOf(c).bank ?? {};
+        // Couples: the same prices, each partner pays them (owner, 2026-12-08).
+        const pp = (hobbyOf(c).per_person ?? []).includes(a.group);
+        const ru = pp ? ' с человека' : '', he = pp ? ' לאדם' : '', en = pp ? ' per person' : '';
         return [
           l('3.1. Стоимость занятий:', '3.1. מחירי השיעורים:', '3.1. Class prices:'),
-          l(`Полный месяц (8 занятий): ${p.full} ₪ / мес`, `חודש מלא (8 שיעורים): ${p.full} ₪ לחודש`, `Full month (8 classes): ${p.full} ₪ / month`),
-          l(`Полмесяца (4 занятия): ${p.half} ₪ / мес`, `חצי חודש (4 שיעורים): ${p.half} ₪ לחודש`, `Half month (4 classes): ${p.half} ₪ / month`),
-          l(`Разовое посещение: ${p.single} ₪ / занятие`, `שיעור בודד: ${p.single} ₪ לשיעור`, `Single class: ${p.single} ₪ / class`),
+          l(`Полный месяц (8 занятий): ${p.full} ₪ / мес${ru}`, `חודש מלא (8 שיעורים): ${p.full} ₪ לחודש${he}`, `Full month (8 classes): ${p.full} ₪ / month${en}`),
+          l(`Полмесяца (4 занятия): ${p.half} ₪ / мес${ru}`, `חצי חודש (4 שיעורים): ${p.half} ₪ לחודש${he}`, `Half month (4 classes): ${p.half} ₪ / month${en}`),
+          l(`Разовое посещение: ${p.single} ₪ / занятие${ru}`, `שיעור בודד: ${p.single} ₪ לשיעור${he}`, `Single class: ${p.single} ₪ / class${en}`),
           l('3.2. Оплата производится ежемесячно, не позднее 1-го числа каждого месяца.', '3.2. התשלום מתבצע מדי חודש, לא יאוחר מה-1 בכל חודש.', '3.2. Payment is monthly, no later than the 1st of each month.'),
           l('3.3. Оплату можно произвести наличными или банковским переводом по следующим реквизитам:', '3.3. ניתן לשלם במזומן או בהעברה בנקאית לפי הפרטים הבאים:', '3.3. Payment can be made in cash or by bank transfer to:'),
-          l(`Банк: ${b.bank ?? ''}\nОтделение: ${b.branch ?? ''}\n№ счёта: ${b.account ?? ''}\nВладелец счёта: ${b.owner ?? ''}`, `בנק: ${b.bank ?? ''}\nסניף: ${b.branch ?? ''}\nמס׳ חשבון: ${b.account ?? ''}\nשם בעל החשבון: ${b.owner ?? ''}`, `Bank: ${b.bank ?? ''}\nBranch: ${b.branch ?? ''}\nAccount no.: ${b.account ?? ''}\nAccount holder: ${b.owner ?? ''}`),
+          l(`Банк: ${b.bank ?? ''}`, `בנק: ${b.bank ?? ''}`, `Bank: ${b.bank ?? ''}`),
+          l(`Отделение: ${b.branch ?? ''}`, `סניף: ${b.branch ?? ''}`, `Branch: ${b.branch ?? ''}`),
+          l(`№ счёта: ${b.account ?? ''}`, `מס׳ חשבון: ${b.account ?? ''}`, `Account no.: ${b.account ?? ''}`),
+          l(`Владелец счёта: ${b.owner ?? ''}`, `שם בעל החשבון: ${b.owner ?? ''}`, `Account holder: ${b.owner ?? ''}`),
           l('3.4. В случае изменения стоимости студия уведомит участников не менее чем за два месяца до вступления новой цены в силу.', '3.4. במקרה של שינוי במחיר, הסטודיו יודיע למשתתפים לפחות חודשיים לפני כניסת המחיר החדש לתוקף.', '3.4. If the price changes, the studio will tell participants at least two months before the new price takes effect.'),
           l('3.5. Все платежи и изменения стоимости осуществляются в соответствии с законодательством Государства Израиль.', '3.5. כל התשלומים ושינויי המחיר מתבצעים בהתאם לחוקי מדינת ישראל.', '3.5. All payments and price changes follow the laws of the State of Israel.'),
         ];

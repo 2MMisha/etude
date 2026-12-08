@@ -21,6 +21,8 @@ const S = {
   blank: l('🖨 Пустые анкеты для заполнения от руки', '🖨 טפסים ריקים למילוי בכתב יד', '🖨 Blank forms to fill in by hand'),
   pdfOnly: l('Нужен файл PDF', 'נדרש קובץ PDF', 'A PDF file is needed'),
   title: l('Регистрация', 'רישום', 'Registration'),
+  pricesNew: l('Цены для новых (месяц / полмесяца / разовое)', 'מחירים לחדשים (חודש / חצי חודש / שיעור בודד)', "New participants' prices (month / half month / single)"),
+  pricesCont: l('Цены для продолжающих (месяц / полмесяца / разовое)', 'מחירים לממשיכים (חודש / חצי חודש / שיעור בודד)', 'Continuing prices (month / half month / single)'),
   online: l('Семья зарегистрировалась онлайн и ждёт решения: впустить её или нет. Если эта семья уже есть в системе, соедините её с существующим клиентом (это тоже впускает).', 'המשפחה נרשמה באינטרנט וממתינה להחלטה אם לאשר אותה. אם המשפחה כבר קיימת במערכת, אחדו אותה עם הלקוח הקיים (גם זה מאשר).', 'This family registered online and is waiting for a decision: let it in or not. If it is already in the system, join it to the existing client (that lets it in too).'),
   waiting: l('ждёт подтверждения', 'ממתין לאישור', 'waiting for approval'),
   approve: l('Впустить', 'לאשר', 'Let in'),
@@ -130,6 +132,8 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
           asks.length > 0 && !row?.clarified && h('span', { className: 'pill ask', textContent: ` ⚠ ${tr(S.contact)}` })
         ),
         row && h('div', { className: 'stack' },
+          // HOBBY: the prices the person agreed to, as they were that day (submit_student_form keeps them).
+          row.answers?._terms?.prices && h('p', { className: 'muted', textContent: `${tr(row.answers.kind === 'continuing' ? S.pricesCont : S.pricesNew)}: ${row.answers._terms.prices.full} / ${row.answers._terms.prices.half} / ${row.answers._terms.prices.single} ₪` }),
           h('p', { className: 'muted' }, onPaper ? `📄 ${tr(S.paperOn)} · ` : `${tr(W.signedBy)}: ${row.signed_by} · `, ltr(when(row.submitted_at)), mine.filter((x) => x.form === f.code).length > 1 ? ` · ${mine.filter((x) => x.form === f.code).length}×` : ''),
           ...asks.map((x) => h('p', { className: 'warn', textContent: `⚠ ${tr(x)}` })),
           holes.length > 0 && h('p', { className: 'warn', textContent: `${tr(S.missingAnswers)}: ${holes.map((q) => tr(q.label)).join('; ')}` }),

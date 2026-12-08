@@ -5,7 +5,7 @@ import { pick, type L } from '../forms';
 import { WEEKDAY } from './schedule';
 import { tillButton } from './payments';
 import { servicesSettings } from './services';
-import { db, h, get, ok, nav, input, number, checkbox, select, field, sureButton, flash, type Row, discountField } from '../ui';
+import { db, h, get, ok, nav, input, number, checkbox, select, field, tick, sureButton, flash, type Row, discountField } from '../ui';
 
 const PER_WEEK = [1, 2, 3];
 
@@ -296,14 +296,19 @@ export async function settingsView() {
     h('p', { className: 'muted', textContent: say('Отправленные формы хранят цены дня отправки: изменения действуют для новых.', 'טפסים שנשלחו שומרים את המחירים של יום השליחה: השינויים חלים על חדשים.', 'Forms already sent keep the prices of the day they were sent: changes apply to new ones.') }),
     // Which prices each group's form shows; a group left empty is not offered in the HOBBY form.
     h('h3', { textContent: say('Группы в форме HOBBY и их цены', 'הקבוצות בטופס HOBBY והמחירים שלהן', 'Groups in the HOBBY form and their prices') }),
-    h('div', { className: 'grid' }, ...liveGroups.map((g) => field(g.name, select(
+    h('div', { className: 'grid' }, ...liveGroups.map((g) => h('div', { className: 'stack' }, field(g.name, select(
       [['', '—'], ['new', say('Цены для новых', 'מחירים לחדשים', 'New participants\' prices')], ['continuing', say('Цены для продолжающих', 'מחירים לממשיכים', 'Continuing prices')]],
       hc.groups?.[g.name] ?? '', (v) => {
         const next = { ...(hc.groups ?? {}) };
         if (v) next[g.name] = v; else delete next[g.name];
         hc.groups = next;
+        saveHc().then(() => nav.refresh());
+      })),
+      // Couples: the price is per person; the form's text says so.
+      hc.groups?.[g.name] && tick(say('цена с человека', 'מחיר לאדם', 'price per person'), checkbox((hc.per_person ?? []).includes(g.name), (v) => {
+        hc.per_person = [...(hc.per_person ?? []).filter((x: string) => x !== g.name), ...(v ? [g.name] : [])];
         saveHc();
-      })))),
+      }))))),
     h('div', { className: 'grid' }, hcText(null, 'from', say('Действует с', 'בתוקף מ-', 'Valid from'), 'date'), hcText(null, 'to', say('по', 'עד', 'to'), 'date')),
     h('h3', { textContent: say('Новые участники', 'משתתפים חדשים', 'New participants') }),
     h('div', { className: 'grid' }, ...PR.map(([p, label]) => hcPrice('new', p, label))),

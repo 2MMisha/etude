@@ -529,7 +529,7 @@ function control(q: Q, a: Answers, c: Ctx, redraw: () => void): Node {
     }
     case 'tick': {
       const box = h('input', { type: 'checkbox', checked: v === true });
-      box.onchange = () => set(box.checked);
+      box.onchange = () => { set(box.checked); redraw(); }; // a box ticked after "Send" loses its red frame at once
       return h('label', { className: 'tick' }, box, tr(q.label));
     }
     default: {
