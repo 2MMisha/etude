@@ -653,24 +653,15 @@ assert.ok(states.f2.at && !('answers' in states.f2) && !JSON.stringify(states).i
 // The newest answers come back too, to start a yearly renewal from them.
 assert.equal((await rpc('anon', 'student_by_token', [tok])).rows[0].student_by_token.last.f2.limits, 'no');
 await denied(as('anon', 'select * from public.student_forms'), /permission denied/);
-// A hobby student: no appendices, one HOBBY form (owner, 2026-12-08; a PDF upload is still possible).
+// A hobby student: no appendices, one HOBBY form (owner, 2026-12-08). No PDF upload of forms any more.
 {
   await as('admin', `update public.students set kind = 'hobby' where id = $1`, [kid]);
   const me = (await fam('client')).students.find((x) => x.id === kid);
-  assert.deepEqual([me.kind, me.needed, me.pdf], ['hobby', ['hobby'], false], 'only the HOBBY form, no PDF yet');
+  assert.deepEqual([me.kind, me.needed, 'pdf' in me], ['hobby', ['hobby'], false], 'only the HOBBY form');
   assert.equal((await rpc('anon', 'student_by_token', [tok])).rows[0].student_by_token.kind, 'hobby');
   await denied(rpc('anon', 'submit_student_form', [tok, 'f2', JSON.stringify({ limits: 'no', _signed_by: 'Parent One' }), 'ru']), /not needed/);
-  const path = `${kid}/123.pdf`;
-  assert.equal((await one('client', 'select public.family_may_upload($1) ok', [path])).ok, true);
-  assert.equal((await one('nobody', 'select public.family_may_upload($1) ok', [path])).ok, false, 'another family may not');
-  assert.equal((await one('client', 'select public.family_may_upload($1) ok', [`${grown}/1.pdf`])).ok, false, 'not for a regular student');
-  await denied(rpc('nobody', 'family_forms_pdf', [kid, path]), /not allowed/);
-  await denied(rpc('client', 'family_forms_pdf', [kid, `${grown}/1.pdf`]), /not allowed/);
-  await denied(rpc('client', 'family_forms_pdf', [kid, `${kid}/../x.pdf`]), /not allowed/);
-  await denied(rpc('anon', 'family_forms_pdf', [kid, path]), /permission denied/);
-  await rpc('client', 'family_forms_pdf', [kid, path]);
-  assert.equal((await fam('client')).students.find((x) => x.id === kid).pdf, true);
-  await as('admin', `update public.students set kind = 'regular', forms_pdf = '' where id = $1`, [kid]);
+  await denied(rpc('client', 'family_forms_pdf', [kid, `${kid}/1.pdf`]), /does not exist/);
+  await as('admin', `update public.students set kind = 'regular' where id = $1`, [kid]);
   assert.equal((await fam('client')).students.find((x) => x.id === kid).needed.length, 6);
 }
 

@@ -143,7 +143,7 @@ export function exportCard() {
           ...s,
           _client: clients.find((c) => c.id === s.client_id),
           _groups: enrollments.filter((e) => e.student_id === s.id).map((e) => `${groups.find((g) => g.id === e.group_id)?.name ?? '?'}${e.per_week > 1 ? ` ×${e.per_week}` : ''}`).join(', '),
-          _docs: s.kind === 'hobby' ? `PDF: ${s.forms_pdf ? '✓' : tr(W.none)}` : docs.join('; '),
+          _docs: docs.join('; '),
         };
       });
     }

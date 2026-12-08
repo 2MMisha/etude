@@ -15,7 +15,7 @@ const list = { mode: 'families' as 'families' | 'students', sort: '', desc: fals
 export async function clientsView() {
   const [clients, students, enrollments, groups, owing] = await Promise.all([
     get<Row[]>(db!.from('clients').select('id, full_name, full_name_en, phone, email, archived, online, approved, user_id, lang, created_at').order('full_name')),
-    get<Row[]>(db!.from('students').select('id, client_id, full_name, full_name_en, phone, email, id_number, archived, birth_date, created_at, kind, forms_pdf').order('full_name')),
+    get<Row[]>(db!.from('students').select('id, client_id, full_name, full_name_en, phone, email, id_number, archived, birth_date, created_at, kind').order('full_name')),
     get<Row[]>(db!.from('enrollments').select('student_id, group_id')),
     get<Row[]>(db!.from('groups').select('id, name, includes, archived, program_id').order('name')),
     get<Row[]>(db!.from('client_balances').select('client_id, balance')),
