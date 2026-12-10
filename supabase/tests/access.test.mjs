@@ -1202,4 +1202,12 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   assert.equal(expired('2026-11-14T10:00:00Z', new Date('2027-09-01T09:00:00+03:00')), true);
 }
 
+// A policy calls is_staff() once per query, never once per row (a bare call timed out the CRM, 2026-12-09).
+{
+  const bare = (await db.query(`select tablename, policyname from pg_policies where schemaname = 'public'
+    and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ~ '(^|[^.a-z_])is_staff\\(\\)'
+    and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) !~* 'select (public\\.)?is_staff'`)).rows;
+  assert.deepEqual(bare, [], 'every is_staff() in a policy is wrapped in (select ...)');
+}
+
 console.log('access rules: all checks passed');
