@@ -29,3 +29,7 @@ brag-output*/
 # Raw photo shoot — only the optimized picks in public/images/studio/ are committed
 photos/
 competitor-profiles/
+
+# Claude skills installed on this computer (npx skills add); not part of the site
+.claude/skills/
+skills-lock.json
