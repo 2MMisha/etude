@@ -983,6 +983,13 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   await as('admin', 'delete from public.lessons where id = $1', [pair]);
   console.log('  private lesson titles:', [...new Set(priv.map((r) => r.title))].join(' / '));
   await denied(rpc('anon', 'site_timetable', ['2026-01-01', '2026-12-31']), /ten weeks/);
+  // A rental shows its title, else the renter's name, never just "Rental" (owner, 2026-12-11).
+  const rent = (await one('admin', `insert into public.rentals (held_on, start_time, minutes, hall, who) values ('2026-11-04', '05:00', 60, 'Small Hall', 'Dance Club') returning id`)).id;
+  const rentTitle = async () => (await rpc('anon', 'site_timetable', ['2026-11-04', '2026-11-04'])).rows.find((r) => r.kind === 'rental' && r.start_time.startsWith('05:00')).title;
+  assert.equal(await rentTitle(), 'Dance Club', 'no title: the renter');
+  await as('admin', `update public.rentals set title = 'Wedding rehearsal' where id = $1`, [rent]);
+  assert.equal(await rentTitle(), 'Wedding rehearsal', 'the title when there is one');
+  await as('admin', 'delete from public.rentals where id = $1', [rent]);
 }
 
 // Guests, the hall check, and the trainer setting a lesson.
