@@ -9,7 +9,7 @@ const HOLD_MS = 350;
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 /** Where a card whose top is at clientY would start, in the day column under (x, y). */
-function landing(x: number, top: number, y: number, step: number, mins: number): Landing | null {
+export function landing(x: number, top: number, y: number, step: number, mins: number): Landing | null {
   const under = document.elementFromPoint(x, y);
   const body = under?.closest<HTMLElement>('.wg-body');
   if (!body) return null;

@@ -128,7 +128,7 @@ function grid(o: WeekGridOptions, dates: string[]): string {
         ? `<span class="wg-lanes-head">${lanes.map((l, k) => (laneW(d)[k] ? `<span style="flex:${laneW(d)[k]}">${esc(o.hallName(l))}</span>` : '')).join('')}</span>`
         : '';
     const none = itemsOf(d).length ? '' : ' wg-head--empty';
-    return `<div class="wg-head${today}${none}">${o.dayHead(d)}${empty}${laneHead}</div>`;
+    return `<div class="wg-head${today}${none}" data-date="${d}">${o.dayHead(d)}${empty}${laneHead}</div>`;
   };
 
   const body = (d: string) => {

@@ -281,3 +281,31 @@ export function weekOf(date: Date): string[] {
   const start = new Date(date.getFullYear(), date.getMonth(), date.getDate() - date.getDay());
   return Array.from({ length: 7 }, (_, i) => isoOf(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)));
 }
+
+/** One row of site_timetable() in the database (classes, master classes, private lessons, rentals). */
+export interface CrmTimetableRow { on_date: string; start_time: string; minutes: number; kind: string; title: string; trainer: string; hall: string }
+
+/** site_timetable() rows for d1..d2 as dated days in the Sheet's shape (the build and the trainers' app use it). */
+export function daysFromCrm(rows: CrmTimetableRow[], d1: string, d2: string): { date: string; weekday: number; items: TimetableItem[] }[] {
+  const days = [];
+  for (let date = d1; date <= d2; ) {
+    const items: TimetableItem[] = rows
+      .filter((r) => r.on_date === date)
+      .map((r) => {
+        const start = r.start_time.slice(0, 5);
+        return {
+          start,
+          end: minutesToTime(timeToMinutes(start) + r.minutes),
+          title: r.kind === 'event' ? `★ ${r.title}` : r.title,
+          // As the Sheet had it: the trainer's column; a rental is "<hall> (rent)"; no trainer = the whole hall.
+          column: r.kind === 'rental' ? `${r.hall} (rent)` : r.trainer || r.hall,
+          hall: r.hall || undefined,
+        };
+      });
+    const d = new Date(`${date}T12:00:00Z`);
+    days.push({ date, weekday: d.getUTCDay(), items });
+    d.setUTCDate(d.getUTCDate() + 1);
+    date = d.toISOString().slice(0, 10);
+  }
+  return days;
+}

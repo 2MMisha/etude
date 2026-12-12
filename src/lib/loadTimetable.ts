@@ -12,7 +12,7 @@
 // Sheet, then to src/data/timetable.json (a saved copy), instead of failing.
 import * as XLSX from 'xlsx';
 import fallback from '../data/timetable.json';
-import { parseTimetableWorkbook, minutesToTime, timeToMinutes, type Timetable, type TimetableItem } from './timetable';
+import { parseTimetableWorkbook, daysFromCrm, type CrmTimetableRow, type Timetable } from './timetable';
 import { SUPABASE_URL, SUPABASE_KEY } from './crmConfig';
 
 /** The shared "לוח זמנים" spreadsheet. It must stay viewable by anyone with the link. */
@@ -62,24 +62,8 @@ async function fromCrm(): Promise<Timetable> {
     body: JSON.stringify({ d1, d2 }),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const rows: { on_date: string; start_time: string; minutes: number; kind: string; title: string; trainer: string; hall: string }[] = await res.json();
-  const days = [];
-  for (let date = d1; date <= d2; date = isoPlus(date, 1)) {
-    const items: TimetableItem[] = rows
-      .filter((r) => r.on_date === date)
-      .map((r) => {
-        const start = r.start_time.slice(0, 5);
-        return {
-          start,
-          end: minutesToTime(timeToMinutes(start) + r.minutes),
-          title: r.kind === 'event' ? `★ ${r.title}` : r.title,
-          // As the Sheet had it: the trainer's column; a rental is "<hall> (rent)"; no trainer = the whole hall.
-          column: r.kind === 'rental' ? `${r.hall} (rent)` : r.trainer || r.hall,
-          hall: r.hall || undefined,
-        };
-      });
-    days.push({ date, weekday: new Date(`${date}T12:00:00Z`).getUTCDay(), items });
-  }
+  const rows: CrmTimetableRow[] = await res.json();
+  const days = daysFromCrm(rows, d1, d2);
   if (!rows.length) throw new Error('the CRM has no classes in these weeks');
   return { updatedAt: new Date().toISOString(), sourceFile: 'CRM', days };
 }
