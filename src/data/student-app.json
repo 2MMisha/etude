@@ -48,16 +48,16 @@
   "notice": {
     "active": true,
     "mode": "banner",
-    "until": "",
+    "until": "2026-12-18",
     "title": {
-      "he": "חשוב: הרשמה לאפליקציה — חובה",
-      "ru": "Важно: регистрация в приложении обязательна",
-      "en": "Important: registration in the app is required"
+      "he": "חפצים שנשכחו בסטודיו",
+      "ru": "Забытые вещи в студии",
+      "en": "Things left at the studio"
     },
     "body": {
-      "he": "**ההרשמה לאפליקציה היא חובה לכולם.**\n\nETUDE עוברת למערכת אקולוגית מלאה שפותחה על ידי סוכנות הקריאייטיב **2M Media**. מערכת השעות, המסמכים, התשלומים וההודעות יהיו עכשיו במקום אחד.\n\n**אם במשפחה יש יותר מתלמיד אחד**, אנא הירשמו **בחשבון אחד**. אין צורך לפתוח חשבון נפרד לכל אחד.\n\nההרשמה בלשונית \"החשבון\" בתפריט האפליקציה.\n\n**בינתיים אין צורך למלא טפסים.** בהמשך יהיה צורך למלא טפסים בחשבון, אבל רק אחרי שנודיע על כך.",
-      "ru": "**Регистрация в приложении обязательна для всех.**\n\nETUDE переходит на полную экосистему, разработанную креативным агентством **2M Media**. Расписание, документы, оплаты и уведомления теперь будут в одном месте.\n\n**Если в семье больше одного ученика**, пожалуйста, зарегистрируйтесь **одним аккаунтом**. Не нужно создавать отдельный аккаунт для каждого.\n\nЗарегистрироваться можно во вкладке «Аккаунт» в меню приложения.\n\n**Формы пока заполнять не нужно.** Позже в аккаунте нужно будет заполнить формы, но только после того, как мы сообщим.",
-      "en": "**Registration in the app is required for everyone.**\n\nETUDE is moving to a complete ecosystem developed by the creative agency **2M Media**. The schedule, documents, payments and notifications will now be in one place.\n\n**If your family has more than one student**, please register with **one account**. There's no need to create a separate account for each.\n\nYou can register in the \"Account\" tab in the app menu.\n\n**Please don't fill in the forms yet.** Later you will need to fill in forms in the account, but only once we let you know."
+      "he": "בסטודיו נשארו חפצים שנשכחו: מזרנים, תיק נעליים, בגדים, גומיות מתיחה ושקית עם בגדים.\n\n**נא לאסוף אותם עד יום שישי, 18.12.** כל מה שלא ייאסף עד אז ייזרק.\n\nהמספרים בתמונה עוזרים לנו למצוא את מה ששלכם: פשוט אמרו לנו את המספר.\n\n![](/images/notices/lost-and-found-2026-12.jpg)",
+      "ru": "В студии остались забытые вещи: коврики, сумка для обуви, одежда, резинки для растяжки и пакет с одеждой.\n\n**Пожалуйста, заберите их до пятницы, 18.12.** Всё, что не заберут до этого дня, будет выброшено.\n\nНомера на фото помогут нам найти вашу вещь: просто назовите номер.\n\n![](/images/notices/lost-and-found-2026-12.jpg)",
+      "en": "Some things have been left at the studio: mats, a shoe bag, clothes, stretch bands and a bag of clothes.\n\n**Please collect them by Friday 18.12.** Anything still here after that will be thrown away.\n\nThe numbers on the photo help us find yours: just tell us the number.\n\n![](/images/notices/lost-and-found-2026-12.jpg)"
     }
   },
   "payment": {
