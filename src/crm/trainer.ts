@@ -222,7 +222,9 @@ async function home() {
     )))))
   );
 
-  return h('div', { className: 'stack' }, dueCard, quick, weekCard, form, earnings);
+  // Sign out at the bottom too, where it is easy to find on a phone (the top bar's button is small).
+  const out = h('div', {}, h('button', { type: 'button', className: 'danger', textContent: t('signOut'), onclick: () => db?.auth.signOut() }));
+  return h('div', { className: 'stack' }, dueCard, quick, weekCard, form, earnings, out);
 }
 
 async function render() {
