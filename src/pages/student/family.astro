@@ -3,10 +3,14 @@
 // login, the account holder's details, their students and each student's forms;
 // /student/family/#/s/<token> opens one student's forms without a login. Its own
 // page (not a frame inside the app: an embedded page lost taps on phones), under
-// the app's scope so the installed app opens it as its own screen. The page is
-// src/crm/family.ts; what it may read or change is decided by database functions.
+// the app's scope so the installed app opens it as its own screen. It wears the
+// app's header and side menu (links back to the app's tabs) and the app's look
+// (body.family-page rules below over crm.css), so it reads as one more screen of
+// the app. The page is src/crm/family.ts; what it may read or change is decided
+// by database functions.
 import '../../styles/global.css';
 import '../../styles/crm.css';
+import { icon } from '../../lib/icons';
 ---
 
 <!doctype html>
@@ -22,28 +26,147 @@ import '../../styles/crm.css';
     <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Heebo:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Heebo:wght@400;500;600;700;800&display=swap"
     />
     <title>ETUDE</title>
     <script is:inline src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   </head>
   <body class="family-page">
+    <header class="fa-top">
+      <button type="button" class="fa-burger" id="menuBtn" aria-controls="faNav" aria-expanded="false"><Fragment set:html={icon('menu')} /></button>
+      <a href="/student/" class="fa-logo"><img src="/images/brand/logo-full-white.svg" alt="ETUDE" width="96" height="40" /></a>
+      <div class="fa-langs" id="langs" role="group" aria-label="Language"></div>
+    </header>
+
+    <div class="fa-shade" id="menuShade" hidden></div>
+    <nav class="fa-nav" id="faNav">
+      <a href="/student/#home" data-k="home"><Fragment set:html={icon('home')} /><b></b></a>
+      <a href="/student/#schedule" data-k="schedule"><Fragment set:html={icon('calendar')} /><b></b></a>
+      <a href="/student/#classes" data-k="classes"><Fragment set:html={icon('dance')} /><b></b></a>
+      <a href="/student/#request" data-k="request"><Fragment set:html={icon('request')} /><b></b></a>
+      <a href="#/" data-k="family" aria-current="page"><Fragment set:html={icon('user')} /><b></b></a>
+      <a href="/student/#studio" data-k="studio"><Fragment set:html={icon('info')} /><b></b></a>
+      <button type="button" class="fa-out" id="signOut" hidden><Fragment set:html={icon('logout')} /><b></b></button>
+    </nav>
+
     <div class="crm">
-      <div class="crm-top">
-        <a class="btn back-to-app" href="/student/">← ETUDE</a>
-        <span class="grow"></span>
-        <span class="langs" id="langs"></span>
-        <button id="signOut" hidden></button>
-      </div>
       <main id="view"></main>
       <div id="status" class="status" role="status" hidden></div>
     </div>
 
     <script>
       import '../../crm/family';
+      import { db } from '../../crm/ui';
+      import { getLang } from '../../crm/i18n';
       import { listenForPushClicks } from '../../lib/pushClick';
       // Open in the app's account page, a tapped notification still opens its place (src/lib/pushClick.ts).
       listenForPushClicks('064969bd-2602-4775-b49a-7b60231111d5', 'student');
+
+      // The app's side menu, in the page's language (the same words as /student/).
+      const WORDS = {
+        he: { home: 'ראשי', schedule: 'לוח זמנים', classes: 'שיעורים', request: 'בקשה', family: 'החשבון', studio: 'סטודיו', ask: 'לצאת מהאפליקציה? בכניסה הבאה יהיה צריך שוב את קוד הסטודיו או את הכניסה לחשבון.' },
+        ru: { home: 'Главная', schedule: 'Расписание', classes: 'Занятия', request: 'Заявка', family: 'Кабинет', studio: 'Студия', ask: 'Выйти из приложения? В следующий раз понадобится снова ввести код студии или войти в кабинет.' },
+        en: { home: 'Home', schedule: 'Schedule', classes: 'Classes', request: 'Request', family: 'Account', studio: 'Studio', ask: 'Sign out of the app? Next time you will need the studio code or your account sign-in again.' },
+      } as const;
+      const $ = (id: string) => document.getElementById(id)!;
+      const words = () => WORDS[getLang()] ?? WORDS.he;
+      const label = () => {
+        for (const a of document.querySelectorAll<HTMLElement>('#faNav a[data-k]')) a.querySelector('b')!.textContent = words()[a.dataset.k as keyof typeof WORDS.he];
+      };
+      label();
+      // family.ts redraws the language buttons; the menu follows.
+      $('langs').addEventListener('click', () => setTimeout(label));
+      const menu = (open: boolean) => {
+        $('faNav').classList.toggle('open', open);
+        $('menuBtn').setAttribute('aria-expanded', String(open));
+        $('menuShade').hidden = !open;
+      };
+      $('menuBtn').addEventListener('click', () => menu(!$('faNav').classList.contains('open')));
+      $('menuShade').addEventListener('click', () => menu(false));
+      $('faNav').addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a')) menu(false); });
+      addEventListener('keydown', (e) => { if (e.key === 'Escape') menu(false); });
+      // Sign out as in the app: the account, the remembered studio code, back to the app's start.
+      $('signOut').onclick = async () => {
+        if (!confirm(words().ask)) return;
+        menu(false);
+        await db?.auth.signOut().catch(() => {});
+        try { localStorage.removeItem('etude-student'); } catch {}
+        location.replace('/student/');
+      };
     </script>
+
+    <style is:global>
+      /* The app's look (src/pages/student/index.astro) over the CRM styles. */
+      body.family-page { margin: 0; background: var(--color-ground); font-family: 'Heebo', 'Montserrat', system-ui, sans-serif; }
+      :lang(en) body.family-page, :lang(ru) body.family-page { font-family: 'Montserrat', 'Heebo', system-ui, sans-serif; }
+      .family-page [hidden] { display: none !important; }
+      .fa-top {
+        position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px;
+        background: var(--color-navy-900); padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+      }
+      .fa-logo { margin-inline-end: auto; }
+      .fa-logo img { display: block; block-size: 32px; inline-size: auto; }
+      .fa-burger { border: 0; background: rgba(255, 255, 255, 0.1); color: #fff; border-radius: 12px; cursor: pointer; inline-size: 44px; block-size: 44px; display: grid; place-items: center; padding: 0; flex: none; }
+      .family-page .ic { inline-size: 1.45em; block-size: 1.45em; flex: none; vertical-align: -0.35em; }
+      .fa-burger .ic { inline-size: 26px; block-size: 26px; }
+      .fa-langs { display: flex; gap: 4px; background: rgba(255, 255, 255, 0.1); border-radius: 999px; padding: 3px; }
+      .fa-langs button { border: 0; background: none; color: #fff; font: inherit; font-size: 0.85rem; font-weight: 700; padding: 6px 10px; border-radius: 999px; cursor: pointer; min-inline-size: 44px; min-block-size: 44px; }
+      .fa-langs button[aria-pressed='true'] { background: #fff; color: var(--color-navy-900); }
+      .fa-shade { position: fixed; inset: 0; background: rgba(23, 34, 74, 0.35); z-index: 8; }
+      .fa-nav {
+        position: fixed; z-index: 9; inset-block: 0; inset-inline-start: 0; inline-size: min(280px, 82vw); box-sizing: border-box;
+        display: flex; flex-direction: column; gap: 4px; background: #fff; box-shadow: 0 0 28px rgba(23, 34, 74, 0.25);
+        padding: calc(16px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));
+        transform: translateX(-105%); transition: transform 0.2s ease; visibility: hidden;
+      }
+      [dir='rtl'] .fa-nav { transform: translateX(105%); }
+      .fa-nav.open { transform: none; visibility: visible; }
+      .fa-nav a { display: flex; align-items: center; gap: 14px; padding: 12px 14px; min-block-size: 52px; box-sizing: border-box; border-radius: 12px; text-decoration: none; color: var(--color-ink); font-size: 1.05rem; }
+      .fa-nav .ic { inline-size: 26px; block-size: 26px; color: var(--color-ink-soft); }
+      .fa-nav b { font-weight: 600; }
+      .fa-nav a[aria-current] { background: var(--color-blue-100, #e8edf8); color: var(--color-navy-900); }
+      .fa-nav a[aria-current] .ic { color: var(--color-blue-600); }
+      .fa-out { margin-block-start: auto; display: flex; align-items: center; gap: 14px; padding: 12px 14px; min-block-size: 52px; border: 0; border-block-start: 1px solid var(--color-silver-200, #e3e6ee); background: none; font: inherit; font-size: 1.05rem; color: #b42318; cursor: pointer; text-align: start; }
+      .fa-out .ic { color: #b42318; }
+      .family-page #signOut.fa-out { background: none; color: #b42318; border: 0; border-block-start: 1px solid var(--color-silver-200, #e3e6ee); border-radius: 0; }
+
+      .family-page .crm { max-inline-size: 640px; padding: 16px 16px calc(32px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+      .family-page .stack { gap: 12px; }
+      .family-page .card { border-radius: 16px; padding: 16px; box-shadow: none; gap: 12px; }
+      .family-page .card > :is(h1, h2):first-child, .family-page .card > :is(.card-head, header):first-child > :is(h1, h2) { border: 0; padding: 0; }
+      .family-page .card > :is(h1, h2):first-child, .family-page .card > :is(.card-head, header):first-child { border-block-end: 0; padding-block-end: 0; }
+      .family-page h1, .family-page h2, .family-page h3 { font-family: inherit; font-weight: 800; color: var(--color-navy-900); margin: 0; line-height: 1.25; }
+      .family-page h1 { font-size: 1.45rem; }
+      .family-page h2 { font-size: 1.15rem; }
+      .family-page h3 { font-size: 1rem; margin-block-start: 4px; }
+      .family-page h1 small, .family-page h2 small { display: block; font-weight: 500; font-size: 0.85rem; color: var(--color-ink-soft); margin-block-start: 2px; }
+      .family-page .muted { color: var(--color-ink-soft); }
+      .family-page .crm button, .family-page .crm a.btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 44px; padding: 0 16px; box-sizing: border-box;
+        border-radius: 12px; border: 1px solid var(--color-line); background: #fff; color: var(--color-navy-900);
+        font: inherit; font-weight: 600; font-size: 0.95rem; text-decoration: none; cursor: pointer;
+      }
+      .family-page .crm button.primary, .family-page .crm a.btn.primary { background: var(--color-navy-900); border-color: var(--color-navy-900); color: #fff; }
+      .family-page .crm button.big, .family-page .crm a.btn.big { display: flex; inline-size: 100%; min-block-size: 52px; font-size: 1.05rem; font-weight: 700; }
+      .family-page .crm button.link { border: 0; background: none; color: var(--color-blue-600); padding: 0; min-block-size: 44px; }
+      .family-page .crm button.danger { background: #b3261e; border-color: #b3261e; color: #fff; }
+      .family-page .crm button[aria-pressed='true'] { background: var(--color-navy-900); border-color: var(--color-navy-900); color: #fff; }
+      .family-page .crm :is(input[type='text'], input[type='tel'], input[type='email'], input[type='date'], input[type='number'], input[type='password'], select, textarea) {
+        min-block-size: 48px; border-radius: 12px; font-size: 16px; padding-inline: 12px; background: #fff; border: 1px solid var(--color-line); box-sizing: border-box;
+      }
+      .family-page .crm textarea { padding-block: 10px; }
+      .family-page .crm :is(input, select, textarea):focus { outline: 2px solid var(--color-blue-600); outline-offset: 0; border-color: var(--color-blue-600); }
+      /* A student's documents: each one a row with its state and one button. */
+      .family-page .docs { gap: 8px; }
+      .family-page .doc-row { padding: 12px; border: 1px solid var(--color-line); border-radius: 14px; background: var(--color-ground); }
+      .family-page .doc-row strong { color: var(--color-navy-900); }
+      .family-page .pill { padding: 4px 10px; font-size: 0.82rem; }
+      .family-page .row.spread > button { min-block-size: 40px; padding: 0 14px; font-size: 0.9rem; flex: none; }
+      .family-page .owe-big strong { font-size: 1.5rem; }
+      .family-page details > summary { font-weight: 700; color: var(--color-navy-900); min-block-size: 44px; display: flex; align-items: center; cursor: pointer; }
+      .family-page .status { border-radius: 14px; }
+      .family-page .card.sign { margin: 0; max-inline-size: none; }
+      .family-page .sign label:not(.tick) { gap: 6px; }
+    </style>
   </body>
 </html>

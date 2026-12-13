@@ -740,9 +740,9 @@ async function studentView(token: string, code?: string) {
 
 // --- the page -------------------------------------------------------------------------
 async function render() {
-  document.getElementById('langs')!.replaceChildren(...LANGS.map((x) => h('button', { type: 'button', textContent: x.toUpperCase(), ariaPressed: String(x === getLang()), onclick: () => { setLang(x); render(); } })));
+  document.getElementById('langs')!.replaceChildren(...LANGS.map((x) => h('button', { type: 'button', textContent: x === 'he' ? 'עב' : x.toUpperCase(), lang: x, ariaPressed: String(x === getLang()), onclick: () => { setLang(x); render(); } })));
   signOutBtn.hidden = !signedIn;
-  signOutBtn.textContent = crmT('signOut');
+  (signOutBtn.querySelector('b') ?? signOutBtn).textContent = crmT('signOut');
   const [, route, token, code] = location.hash.split('/');
   try {
     if (route === 's' && token) return view.replaceChildren(await studentView(token, code));
