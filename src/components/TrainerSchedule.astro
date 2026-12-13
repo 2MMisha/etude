@@ -38,6 +38,7 @@ const data = {
   pushAppId: ONESIGNAL_APP_ID,
 };
 const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG ? 'ETUDE — Rentals' : 'ETUDE — Schedule';
+const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit built: a new one means a new version of the page
 ---
 
 <!doctype html>
@@ -61,6 +62,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
     <title>{pageTitle}</title>
     <meta name="description" content={current ? `Weekly class schedule for ${current.name} at ETUDE Dance School.` : 'Weekly class schedule of ETUDE Dance School.'} />
     {ONESIGNAL_APP_ID && <script is:inline src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>}
+    <meta name="etude-build" content={BUILD} />
   </head>
   <body class="ts">
     <header class="ts-top">
@@ -179,6 +181,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
       import { holidayCards } from '../lib/holidayIcons';
       import { daysFor } from '../lib/trainers';
       import { startTrainerApp } from '../crm/trainerApp';
+      import { watchForChanges } from '../lib/freshness';
 
       type Lang = 'he' | 'en' | 'ru';
       const SHARE = '<svg class="share" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M7 10H5v11h14V10h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -416,6 +419,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
           push?.User.setLanguage?.(lang);
           render();
           app.relabel();
+          fresh.relabel();
         })
       );
       // Tap a class → its details and add-to-calendar buttons.
@@ -586,6 +590,8 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
 
       render();
       // The trainer's own part: fresh schedule, sign-in, adding and changing my lessons (src/crm/trainerApp.ts).
+      // "There are changes — refresh": a new version of the page, or the schedule changed in the CRM.
+      const fresh = watchForChanges({ lang: () => lang });
       const app = startTrainerApp({
         setDays: (days) => {
           byDate.clear();
@@ -595,7 +601,9 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
         showDate: (iso) => setWeek(weekOf(new Date(`${iso}T12:00:00`))[0]),
         lang: () => lang,
         hallName,
+        onFresh: () => fresh.reset(),
       });
+      fresh.add(app.check);
       // Refresh: the newest page and schedule (the offline worker asks the network first).
       $('refreshBtn').addEventListener('click', () => {
         $('refreshBtn').classList.add('is-spinning');

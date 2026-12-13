@@ -59,6 +59,8 @@ export interface TrainerAppHooks {
   lang: () => Lang;
   /** A hall's name on the screen. */
   hallName: (hall: string) => string;
+  /** Fresh data was drawn (the "there are changes" bar takes it as the new base). */
+  onFresh?: () => void;
 }
 
 export function startTrainerApp(o: TrainerAppHooks) {
@@ -76,14 +78,23 @@ export function startTrainerApp(o: TrainerAppHooks) {
   const syncLang = () => { if (getLang() !== o.lang()) setLang(o.lang()); };
 
   // ── The schedule, fresh from the database (the build's range: last week to five weeks ahead) ──
+  const range = () => {
+    const sunday = addDays(today(), -new Date(`${today()}T12:00:00Z`).getUTCDay());
+    return { d1: addDays(sunday, -7), d2: addDays(sunday, 41) };
+  };
   async function loadDays() {
     if (!db) return;
-    const sunday = addDays(today(), -new Date(`${today()}T12:00:00Z`).getUTCDay());
-    const d1 = addDays(sunday, -7);
-    const d2 = addDays(sunday, 41);
+    const { d1, d2 } = range();
     const { data, error } = await db.rpc('site_timetable', { d1, d2 });
     if (error || !data?.length) return; // offline or nothing: keep the built copy
     o.setDays(daysFromCrm(data as CrmTimetableRow[], d1, d2));
+    o.onFresh?.();
+  }
+  /** What the schedule in the CRM is now, as one string (src/lib/freshness.ts compares it). */
+  async function check() {
+    if (!db) return null;
+    const { data, error } = await db.rpc('site_timetable', range());
+    return error ? null : JSON.stringify(data);
   }
 
   // ── Who I am, my lessons, my students and rates ──
@@ -311,5 +322,5 @@ export function startTrainerApp(o: TrainerAppHooks) {
     });
   } else relabel();
 
-  return { actionsFor, tapEmpty, relabel, refresh: reload };
+  return { actionsFor, tapEmpty, relabel, refresh: reload, check };
 }

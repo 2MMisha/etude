@@ -123,6 +123,7 @@ const data = {
     city: SITE.address.cityLocalized,
   },
 };
+const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit built: a new one means a new version of the page
 ---
 
 <!doctype html>
@@ -146,6 +147,7 @@ const data = {
     />
     <title>ETUDE</title>
     {ONESIGNAL_APP_ID && <script is:inline src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>}
+    <meta name="etude-build" content={BUILD} />
   </head>
   <body class="sa">
     <header class="sa-top">
@@ -304,6 +306,7 @@ const data = {
 
     <script>
       import { weekOf, type TimetableItem } from '../../lib/timetable';
+      import { watchForChanges } from '../../lib/freshness';
       import { pushInit, followClicks } from '../../lib/pushClick';
       import { fitCards, weekGrid } from '../../lib/weekGrid';
       import { icon } from '../../lib/icons';
@@ -443,6 +446,8 @@ const data = {
         }
         return 'he';
       }
+      // What the schedule was asked with, so the "there are changes" check asks the same (src/lib/freshness.ts).
+      let schedArgs: { d1: string; d2: string } | null = null;
       let lang = pickLang();
       let t = L[lang];
 
@@ -1074,7 +1079,7 @@ const data = {
       let hiddenAt = 0;
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') hiddenAt = Date.now();
-        else if (hiddenAt && Date.now() - hiddenAt > 5 * 60 * 1000) loadTimetable();
+        else if (hiddenAt && Date.now() - hiddenAt > 5 * 60 * 1000) loadTimetable().then(() => fresh.reset());
       });
 
       // ----- Events -----
@@ -1106,7 +1111,7 @@ const data = {
         renderSchedule();
       });
       document.querySelectorAll<HTMLButtonElement>('.sa-langs button').forEach((b) =>
-        b.addEventListener('click', () => { lang = b.dataset.lang as Lang; t = L[lang]; store.set('etude-lang', lang); push?.User.setLanguage?.(lang); render(); })
+        b.addEventListener('click', () => { lang = b.dataset.lang as Lang; t = L[lang]; store.set('etude-lang', lang); push?.User.setLanguage?.(lang); render(); fresh.relabel(); })
       );
 
       // ----- The timetable from the CRM -----
@@ -1162,6 +1167,7 @@ const data = {
           const bd = await crm.rpc('school_birthdays');
           if (Array.isArray(bd.data))
             data.birthdays = bd.data.map((b: any) => ({ name: (lang === 'he' ? b.he : b.en || b.he) || b.he, he: b.he, en: b.en, day: b.day, month: b.month }));
+          schedArgs = { d1, d2: plus(27) };
           const { data: rows, error } = await crm.rpc('family_schedule', { d1, d2: plus(27) });
           if (error || !Array.isArray(rows)) return;
           const end = (start: string, minutes: number) => { const x = Math.min(toMin(start) + minutes, 24 * 60 - 1); return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
@@ -1293,6 +1299,15 @@ const data = {
 
       render();
       loadTimetable();
+      // "There are changes — refresh": a new version of the app, or the family's schedule changed.
+      const fresh = watchForChanges({
+        lang: () => lang,
+        checks: [async () => {
+          if (!crm || !schedArgs) return null;
+          const { data, error } = await crm.rpc('family_schedule', schedArgs);
+          return error ? null : JSON.stringify(data);
+        }],
+      });
       if (familyLink()) goFamily(true);
       else if (!installed && !preview) $('gate').hidden = false;
       else if (store.get('etude-student') === CODE) unlock();

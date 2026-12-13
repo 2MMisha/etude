@@ -11,6 +11,7 @@
 import '../../styles/global.css';
 import '../../styles/crm.css';
 import { icon } from '../../lib/icons';
+const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit built: a new one means a new version of the page
 ---
 
 <!doctype html>
@@ -30,6 +31,7 @@ import { icon } from '../../lib/icons';
     />
     <title>ETUDE</title>
     <script is:inline src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+    <meta name="etude-build" content={BUILD} />
   </head>
   <body class="family-page">
     <header class="fa-top">
@@ -60,6 +62,7 @@ import { icon } from '../../lib/icons';
       import { db } from '../../crm/ui';
       import { getLang } from '../../crm/i18n';
       import { listenForPushClicks } from '../../lib/pushClick';
+      import { watchForChanges } from '../../lib/freshness';
       // Open in the app's account page, a tapped notification still opens its place (src/lib/pushClick.ts).
       listenForPushClicks('064969bd-2602-4775-b49a-7b60231111d5', 'student');
 
@@ -77,6 +80,9 @@ import { icon } from '../../lib/icons';
         $('refreshBtn').title = words().refresh;
       };
       label();
+      // A new version of the page: "there are changes — refresh" (src/lib/freshness.ts).
+      const fresh = watchForChanges({ lang: getLang });
+      $('langs').addEventListener('click', () => setTimeout(fresh.relabel));
       $('refreshBtn').addEventListener('click', () => { $('refreshBtn').classList.add('is-spinning'); location.reload(); });
       // family.ts redraws the language buttons; the menu follows.
       $('langs').addEventListener('click', () => setTimeout(label));

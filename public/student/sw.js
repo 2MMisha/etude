@@ -5,14 +5,22 @@ const CACHE = 'etude-student';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
+// Pages and data are checked with the server every time (not taken from the browser's own
+// cache), so Refresh shows what is new. A page request cannot be copied with options, so it is
+// asked for by its address. Fallback: anything odd (a redirect, an error) and it is asked for
+// exactly as the browser asked, as before this change.
+function fresh(req) {
+  const asked = req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'manual' })
+    : req.url.includes('/data/') ? fetch(req.url, { cache: 'no-cache' }) : null;
+  if (!asked) return fetch(req);
+  return asked.then((res) => (res.ok ? res : fetch(req))).catch(() => fetch(req));
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
-    // Pages and data are checked with the server every time (not taken from the browser's own cache), so Refresh shows what is new.
-    // (A page request cannot be copied with options, so it is asked for by its address.)
-    (req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'manual' })
-      : req.url.includes('/data/') ? fetch(req.url, { cache: 'no-cache' }) : fetch(req))
+    fresh(req)
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
