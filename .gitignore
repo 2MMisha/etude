@@ -33,3 +33,6 @@ competitor-profiles/
 # Claude skills installed on this computer (npx skills add); not part of the site
 .claude/skills/
 skills-lock.json
+
+# graphify knowledge graph (local only)
+graphify-out/
