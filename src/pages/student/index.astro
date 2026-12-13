@@ -151,6 +151,7 @@ const data = {
     <header class="sa-top">
       <button type="button" class="sa-burger" id="menuBtn" aria-controls="nav" aria-expanded="false" hidden><Fragment set:html={icon('menu')} /></button>
       <img src="/images/brand/logo-full-white.svg" alt="ETUDE" width="96" height="40" />
+      <button type="button" class="sa-burger sa-refresh" id="refreshBtn"><Fragment set:html={icon('refresh')} /></button>
       <div class="sa-langs" role="group" aria-label="Language">
         <button type="button" data-lang="he" lang="he">עב</button>
         <button type="button" data-lang="ru" lang="ru">RU</button>
@@ -316,7 +317,7 @@ const data = {
       const SHARE = '<svg class="share" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M7 10H5v11h14V10h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       const L = {
         he: {
-          code: 'קוד הסטודיו', bad: 'קוד שגוי', home: 'ראשי', schedule: 'לוח זמנים', classes: 'שיעורים', request: 'בקשה', studio: 'סטודיו', family: 'החשבון', logout: 'יציאה', logoutAsk: 'לצאת מהאפליקציה? בכניסה הבאה יהיה צריך שוב את קוד הסטודיו או את הכניסה לחשבון.', onlyYours: 'מוצגים רק השיעורים שלכם (אתם מחוברים לחשבון).', signInFirst: 'היכנסו לחשבון כדי לראות את מערכת השעות שלכם.', myNext: 'השיעור הקרוב שלכם', register: 'הרשמה / כניסה לחשבון', registerHint: 'אין לכם קוד? הירשמו כמשפחה — אחרי אישור הסטודיו האפליקציה תיפתח בלי קוד.',
+          code: 'קוד הסטודיו', bad: 'קוד שגוי', home: 'ראשי', schedule: 'לוח זמנים', classes: 'שיעורים', request: 'בקשה', studio: 'סטודיו', family: 'החשבון', logout: 'יציאה', refresh: 'רענון', logoutAsk: 'לצאת מהאפליקציה? בכניסה הבאה יהיה צריך שוב את קוד הסטודיו או את הכניסה לחשבון.', onlyYours: 'מוצגים רק השיעורים שלכם (אתם מחוברים לחשבון).', signInFirst: 'היכנסו לחשבון כדי לראות את מערכת השעות שלכם.', myNext: 'השיעור הקרוב שלכם', register: 'הרשמה / כניסה לחשבון', registerHint: 'אין לכם קוד? הירשמו כמשפחה — אחרי אישור הסטודיו האפליקציה תיפתח בלי קוד.',
           hello: 'שלום!', next: 'השיעור הבא שלך', nextAll: 'השיעור הבא בסטודיו', pickMine: 'סמנו בלוח הזמנים את הקבוצות או השמות שלכם — אפשר כמה — והשיעורים הבאים יופיעו כאן.',
           noNext: 'אין שיעורים קרובים בלוח', choose: 'בחירה', news: 'חדשות', search: 'חיפוש: קבוצה או שם',
           all: 'הכול', mine: 'לעקוב', isMine: 'במעקב', unmine: 'הסרה', noMatch: 'לא נמצאו שיעורים',
@@ -340,7 +341,7 @@ const data = {
           sentTitle: 'הבקשה נשלחה!', sentText: 'תודה! זו עדיין בקשה בלבד — ניצור איתכם קשר בטלפון או בוואטסאפ כדי לאשר.', newReq: 'בקשה חדשה',
         },
         en: {
-          code: 'Studio code', bad: 'Wrong code', home: 'Home', schedule: 'Schedule', classes: 'Classes', request: 'Request', studio: 'Studio', family: 'Account', logout: 'Sign out', logoutAsk: 'Sign out of the app? Next time you will need the studio code or your account sign-in again.', onlyYours: 'Only your lessons are shown (you are signed in to your account).', signInFirst: 'Sign in to your account to see your schedule.', myNext: 'Your next class', register: 'Register / sign in', registerHint: 'No code? Register your family — once the studio approves, the app opens without a code.',
+          code: 'Studio code', bad: 'Wrong code', home: 'Home', schedule: 'Schedule', classes: 'Classes', request: 'Request', studio: 'Studio', family: 'Account', logout: 'Sign out', refresh: 'Refresh', logoutAsk: 'Sign out of the app? Next time you will need the studio code or your account sign-in again.', onlyYours: 'Only your lessons are shown (you are signed in to your account).', signInFirst: 'Sign in to your account to see your schedule.', myNext: 'Your next class', register: 'Register / sign in', registerHint: 'No code? Register your family — once the studio approves, the app opens without a code.',
           hello: 'Hi!', next: 'Your next class', nextAll: 'Next class at the studio', pickMine: 'Follow your groups or names in the schedule — as many as you like — and your next classes show up here.',
           noNext: 'No upcoming classes in the schedule', choose: 'Choose', news: 'News', search: 'Search: group or name',
           all: 'All', mine: 'Follow', isMine: 'Following', unmine: 'Remove', noMatch: 'No classes found',
@@ -364,7 +365,7 @@ const data = {
           sentTitle: 'Request sent!', sentText: "Thank you! This is just a request for now — we'll contact you by phone or WhatsApp to confirm.", newReq: 'New request',
         },
         ru: {
-          code: 'Код студии', bad: 'Неверный код', home: 'Главная', schedule: 'Расписание', classes: 'Занятия', request: 'Заявка', studio: 'Студия', family: 'Кабинет', logout: 'Выйти', logoutAsk: 'Выйти из приложения? В следующий раз понадобится снова ввести код студии или войти в кабинет.', onlyYours: 'Показаны только ваши уроки (вы вошли в кабинет).', signInFirst: 'Войдите в личный кабинет, чтобы видеть своё расписание.', myNext: 'Ваше ближайшее занятие', register: 'Регистрация / вход в кабинет', registerHint: 'Нет кода? Зарегистрируйте семью — после подтверждения Студии приложение будет открываться без кода.',
+          code: 'Код студии', bad: 'Неверный код', home: 'Главная', schedule: 'Расписание', classes: 'Занятия', request: 'Заявка', studio: 'Студия', family: 'Кабинет', logout: 'Выйти', refresh: 'Обновить', logoutAsk: 'Выйти из приложения? В следующий раз понадобится снова ввести код студии или войти в кабинет.', onlyYours: 'Показаны только ваши уроки (вы вошли в кабинет).', signInFirst: 'Войдите в личный кабинет, чтобы видеть своё расписание.', myNext: 'Ваше ближайшее занятие', register: 'Регистрация / вход в кабинет', registerHint: 'Нет кода? Зарегистрируйте семью — после подтверждения Студии приложение будет открываться без кода.',
           hello: 'Привет!', next: 'Ваше следующее занятие', nextAll: 'Ближайшее занятие в студии', pickMine: 'Отметьте в расписании свои группы или имена — можно несколько — и здесь появятся ваши следующие занятия.',
           noNext: 'Ближайших занятий в расписании нет', choose: 'Выбрать', news: 'Новости', search: 'Поиск: группа или имя',
           all: 'Все', mine: 'Следить', isMine: 'Слежу', unmine: 'Убрать', noMatch: 'Занятий не найдено',
@@ -1007,6 +1008,8 @@ const data = {
         $('regHint').textContent = t.registerHint;
         document.querySelectorAll<HTMLAnchorElement>('#nav a').forEach((a) => (a.querySelector('b')!.textContent = t[a.dataset.go as 'home']));
         $('logout').querySelector('b')!.textContent = t.logout;
+      $('refreshBtn').setAttribute('aria-label', t.refresh);
+      $('refreshBtn').title = t.refresh;
         renderAlerts();
         renderHome();
         renderNews();
@@ -1062,6 +1065,17 @@ const data = {
         location.replace(location.pathname + location.search);
       });
       addEventListener('keydown', (e) => { if (e.key === 'Escape') menu(false); });
+      // Refresh: the newest app and data (the offline worker asks the network first).
+      $('refreshBtn').addEventListener('click', () => {
+        $('refreshBtn').classList.add('is-spinning');
+        location.reload();
+      });
+      // Back to the app after a while (it stayed open in the background): fresh data without a tap.
+      let hiddenAt = 0;
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+        else if (hiddenAt && Date.now() - hiddenAt > 5 * 60 * 1000) loadTimetable();
+      });
 
       // ----- Events -----
       // The schedule may be drawn while its tab is hidden: refit the card text when it shows.
@@ -1432,6 +1446,9 @@ const data = {
         inline-size: 44px; block-size: 44px; display: grid; place-items: center; padding: 0; flex: none;
       }
       .sa-burger .ic { inline-size: 26px; block-size: 26px; }
+      .sa-refresh .ic { inline-size: 22px; block-size: 22px; }
+      .sa-refresh.is-spinning .ic { animation: sa-spin 0.8s linear infinite; }
+      @keyframes sa-spin { to { transform: rotate(360deg); } }
       .sa-top img { margin-inline-end: auto; }
       .sa-shade { position: fixed; inset: 0; background: rgba(23, 34, 74, 0.35); z-index: 8; }
       .sa-nav {

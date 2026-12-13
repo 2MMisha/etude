@@ -9,7 +9,10 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(req)
+    // Pages and data are checked with the server every time (not taken from the browser's own cache), so Refresh shows what is new.
+    // (A page request cannot be copied with options, so it is asked for by its address.)
+    (req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'manual' })
+      : req.url.includes('/data/') ? fetch(req.url, { cache: 'no-cache' }) : fetch(req))
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();

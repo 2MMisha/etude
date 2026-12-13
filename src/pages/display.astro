@@ -1,9 +1,9 @@
 ---
 // In-studio screen: today's classes from the timetable uploaded via /admin/.
 // Open https://etude.ristar.co/display/ full-screen on the studio TV (any
-// smart-TV browser, a Chromecast/Fire stick, or a mini PC). The page polls
-// /data/timetable.json every couple of minutes, so a new Excel upload shows
-// up on the TV within a few minutes of the site redeploying — no reload.
+// smart-TV browser, a Chromecast/Fire stick, or a mini PC). The page asks the
+// CRM (site_timetable) every couple of minutes, so a change shows on the TV
+// within minutes, no reload; /data/timetable.json is the fallback.
 //
 // A playlist with one full block per language, he → ru → en, each:
 // today's classes (1 min) → the week (1 min) → that language's next ad video
@@ -106,7 +106,7 @@ const promo = {
 
     <script type="application/json" id="promoData" set:html={JSON.stringify(promo).replace(/</g, '\\u003c')} />
     <script>
-      import { dayFor, timeToMinutes, weekOf, RENTAL_COLUMN, type Timetable, type TimetableItem } from '../lib/timetable';
+      import { dayFor, timeToMinutes, weekOf, daysFromCrm, RENTAL_COLUMN, type CrmTimetableRow, type Timetable, type TimetableItem } from '../lib/timetable';
       import { fitCards, weekGrid } from '../lib/weekGrid';
       import { SITE } from '../lib/site';
       import { holidaysAt, type HolidayToday } from '../lib/holidays';
@@ -851,8 +851,33 @@ const promo = {
         }
       }
 
+      /** The timetable straight from the CRM (site_timetable, public): a change shows within minutes, no rebuild needed. */
+      async function fromCrm(): Promise<Timetable | null> {
+        const iso = (d: Date) => d.toISOString().slice(0, 10);
+        const sunday = weekOf(new Date())[0];
+        const d1 = new Date(`${sunday}T12:00:00Z`);
+        d1.setUTCDate(d1.getUTCDate() - 7);
+        const d2 = new Date(`${sunday}T12:00:00Z`);
+        d2.setUTCDate(d2.getUTCDate() + 41);
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/site_timetable`, {
+          method: 'POST',
+          headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ d1: iso(d1), d2: iso(d2) }),
+        });
+        if (!res.ok) return null;
+        const rows = (await res.json()) as CrmTimetableRow[];
+        return rows.length ? { updatedAt: new Date().toISOString(), sourceFile: 'CRM', days: daysFromCrm(rows, iso(d1), iso(d2)) } : null;
+      }
+
       async function load() {
         try {
+          const live = await fromCrm().catch(() => null);
+          if (live) {
+            timetable = live;
+            offline = false;
+            return render();
+          }
+          // The CRM out of reach: the copy the site was built with.
           const res = await fetch(`/data/timetable.json?t=${Date.now()}`, { cache: 'no-store' });
           if (!res.ok) throw new Error(String(res.status));
           const data = (await res.json()) as Timetable;

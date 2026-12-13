@@ -67,6 +67,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
       <div class="ts-wrap ts-top__row">
         <a href="/trainers/" class="ts-brand"><img src="/images/brand/logo-full-white.svg" alt="ETUDE logo" width="120" height="50" /></a>
         <!-- My account: sign in, lessons to confirm, earnings, sign out (src/crm/trainerApp.ts). -->
+        <button type="button" class="ts-me ts-refresh" id="refreshBtn" aria-label="Refresh" set:html={svg('refresh')}></button>
         <button type="button" class="ts-me" id="meBtn" aria-label="My account" set:html={svg('user')}></button>
         <div class="ts-langs" role="group" aria-label="Language">
           <button type="button" data-lang="he" lang="he">עב</button>
@@ -189,7 +190,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
           noClasses: 'אין שיעורים', noWeek: 'אין שיעורים בשבוע הזה', noData: 'לוח הזמנים עדיין לא זמין',
           calendar: 'הוספה ליומן', calHint: 'הירשמו פעם אחת — היומן יתעדכן לבד כשהלוח משתנה.',
           subscribe: 'Apple / Outlook (מינוי)', google: 'Google Calendar (מינוי)', download: 'הורדת קובץ ICS',
-          addGoogle: 'הוספה ל-Google Calendar', addIcs: 'הוספה ליומן (ICS)', rent: 'השכרה', updated: 'עודכן', close: 'סגירה',
+          addGoogle: 'הוספה ל-Google Calendar', addIcs: 'הוספה ליומן (ICS)', refresh: 'רענון', rent: 'השכרה', updated: 'עודכן', close: 'סגירה',
           big: 'אולם גדול', small: 'אולם קטן', bigS: 'גדול', smallS: 'קטן',
           changes: 'שינויים בלוח הזמנים', pushOn: 'הפעלת התראות',
           gTitle: 'התקינו את אפליקציית ETUDE', gText: 'לוח הזמנים נפתח רק ממסך הבית של הטלפון. הוסיפו אותו — זה לוקח כמה שניות — ופתחו את הסמל של ETUDE.', gDone: 'מעולה! עכשיו פתחו את ETUDE מהסמל במסך הבית.',
@@ -203,7 +204,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
           noClasses: 'No classes', noWeek: 'No classes this week', noData: 'The schedule is not available yet',
           calendar: 'Add to calendar', calHint: 'Subscribe once — your calendar updates by itself when the schedule changes.',
           subscribe: 'Apple / Outlook (subscribe)', google: 'Google Calendar (subscribe)', download: 'Download .ics file',
-          addGoogle: 'Add to Google Calendar', addIcs: 'Add to calendar (.ics)', rent: 'Rental', updated: 'Updated', close: 'Close',
+          addGoogle: 'Add to Google Calendar', addIcs: 'Add to calendar (.ics)', refresh: 'Refresh', rent: 'Rental', updated: 'Updated', close: 'Close',
           big: 'Big hall', small: 'Small hall', bigS: 'Big', smallS: 'Small',
           changes: 'Schedule changes', pushOn: 'Turn on notifications',
           gTitle: 'Install the ETUDE app', gText: 'The schedule opens only from your phone’s home screen. Add it — it takes a few seconds — then open the ETUDE icon.', gDone: 'Done! Now open ETUDE from the icon on your home screen.',
@@ -217,7 +218,7 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
           noClasses: 'Нет занятий', noWeek: 'На этой неделе занятий нет', noData: 'Расписание пока недоступно',
           calendar: 'Добавить в календарь', calHint: 'Подпишитесь один раз — календарь сам обновится при изменениях.',
           subscribe: 'Apple / Outlook (подписка)', google: 'Google Календарь (подписка)', download: 'Скачать файл .ics',
-          addGoogle: 'Добавить в Google Календарь', addIcs: 'Добавить в календарь (.ics)', rent: 'Аренда', updated: 'Обновлено', close: 'Закрыть',
+          addGoogle: 'Добавить в Google Календарь', addIcs: 'Добавить в календарь (.ics)', refresh: 'Обновить', rent: 'Аренда', updated: 'Обновлено', close: 'Закрыть',
           big: 'Большой зал', small: 'Малый зал', bigS: 'Большой', smallS: 'Малый',
           changes: 'Изменения в расписании', pushOn: 'Включить уведомления',
           gTitle: 'Установите приложение ETUDE', gText: 'Расписание открывается только с экрана телефона. Добавьте его — это займёт несколько секунд — и откройте значок ETUDE.', gDone: 'Готово! Теперь откройте ETUDE со значка на экране телефона.',
@@ -305,6 +306,8 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
         $('title').textContent = title;
         $('holiday').innerHTML = holidayCards(lang);
         document.title = `${title} — ETUDE`;
+        $('refreshBtn').setAttribute('aria-label', t.refresh);
+        $('refreshBtn').title = t.refresh;
 
         $('trainers').innerHTML = [`<a href="/trainers/" ${isAll ? 'aria-current="page"' : ''}>${t.all}</a>`]
           .concat(
@@ -593,6 +596,17 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
         lang: () => lang,
         hallName,
       });
+      // Refresh: the newest page and schedule (the offline worker asks the network first).
+      $('refreshBtn').addEventListener('click', () => {
+        $('refreshBtn').classList.add('is-spinning');
+        location.reload();
+      });
+      // Back to the app after a while: the schedule and my lessons again, without a tap.
+      let hiddenAt = 0;
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+        else if (hiddenAt && Date.now() - hiddenAt > 5 * 60 * 1000) app.refresh();
+      });
       // Refit the card text once the web fonts are in and whenever the columns change width.
       document.fonts?.ready.then(() => fitCards($('week')));
       new ResizeObserver(() => fitCards($('week'))).observe($('week'));
@@ -730,6 +744,10 @@ const pageTitle = current ? `${current.name} — ETUDE` : slug === RENTALS_SLUG 
       .ts-foot a { color: var(--color-blue-600); display: inline-block; padding-block: 12px; }
       /* ── The trainer's own part (src/crm/trainerApp.ts) ── */
       button.ts-me { border: 0; cursor: pointer; font: inherit; position: relative; }
+      .ts-me.ts-refresh { margin-inline-start: auto; margin-inline-end: 6px; }
+      .ts-refresh + .ts-me { margin-inline-start: 0; }
+      .ts-refresh.is-spinning .ui-ico { animation: ts-spin 0.8s linear infinite; }
+      @keyframes ts-spin { to { transform: rotate(360deg); } }
       .ts-me .ui-ico { inline-size: 22px; block-size: 22px; }
       .ts-me.is-in::after { content: ''; position: absolute; inset-block-start: 6px; inset-inline-end: 8px; inline-size: 9px; block-size: 9px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 2px var(--color-navy-900); }
       .ts-add { font-size: 1.05rem; padding-inline: 20px; }

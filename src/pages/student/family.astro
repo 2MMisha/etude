@@ -35,6 +35,7 @@ import { icon } from '../../lib/icons';
     <header class="fa-top">
       <button type="button" class="fa-burger" id="menuBtn" aria-controls="faNav" aria-expanded="false"><Fragment set:html={icon('menu')} /></button>
       <a href="/student/" class="fa-logo"><img src="/images/brand/logo-full-white.svg" alt="ETUDE" width="96" height="40" /></a>
+      <button type="button" class="fa-burger fa-refresh" id="refreshBtn" aria-label="Refresh"><Fragment set:html={icon('refresh')} /></button>
       <div class="fa-langs" id="langs" role="group" aria-label="Language"></div>
     </header>
 
@@ -64,16 +65,19 @@ import { icon } from '../../lib/icons';
 
       // The app's side menu, in the page's language (the same words as /student/).
       const WORDS = {
-        he: { home: 'ראשי', schedule: 'לוח זמנים', classes: 'שיעורים', request: 'בקשה', family: 'החשבון', studio: 'סטודיו', ask: 'לצאת מהאפליקציה? בכניסה הבאה יהיה צריך שוב את קוד הסטודיו או את הכניסה לחשבון.' },
-        ru: { home: 'Главная', schedule: 'Расписание', classes: 'Занятия', request: 'Заявка', family: 'Кабинет', studio: 'Студия', ask: 'Выйти из приложения? В следующий раз понадобится снова ввести код студии или войти в кабинет.' },
-        en: { home: 'Home', schedule: 'Schedule', classes: 'Classes', request: 'Request', family: 'Account', studio: 'Studio', ask: 'Sign out of the app? Next time you will need the studio code or your account sign-in again.' },
+        he: { home: 'ראשי', schedule: 'לוח זמנים', classes: 'שיעורים', request: 'בקשה', family: 'החשבון', studio: 'סטודיו', refresh: 'רענון', ask: 'לצאת מהאפליקציה? בכניסה הבאה יהיה צריך שוב את קוד הסטודיו או את הכניסה לחשבון.' },
+        ru: { home: 'Главная', schedule: 'Расписание', classes: 'Занятия', request: 'Заявка', family: 'Кабинет', studio: 'Студия', refresh: 'Обновить', ask: 'Выйти из приложения? В следующий раз понадобится снова ввести код студии или войти в кабинет.' },
+        en: { home: 'Home', schedule: 'Schedule', classes: 'Classes', request: 'Request', family: 'Account', studio: 'Studio', refresh: 'Refresh', ask: 'Sign out of the app? Next time you will need the studio code or your account sign-in again.' },
       } as const;
       const $ = (id: string) => document.getElementById(id)!;
       const words = () => WORDS[getLang()] ?? WORDS.he;
       const label = () => {
         for (const a of document.querySelectorAll<HTMLElement>('#faNav a[data-k]')) a.querySelector('b')!.textContent = words()[a.dataset.k as keyof typeof WORDS.he];
+        $('refreshBtn').setAttribute('aria-label', words().refresh);
+        $('refreshBtn').title = words().refresh;
       };
       label();
+      $('refreshBtn').addEventListener('click', () => { $('refreshBtn').classList.add('is-spinning'); location.reload(); });
       // family.ts redraws the language buttons; the menu follows.
       $('langs').addEventListener('click', () => setTimeout(label));
       const menu = (open: boolean) => {
@@ -109,6 +113,9 @@ import { icon } from '../../lib/icons';
       .fa-burger { border: 0; background: rgba(255, 255, 255, 0.1); color: #fff; border-radius: 12px; cursor: pointer; inline-size: 44px; block-size: 44px; display: grid; place-items: center; padding: 0; flex: none; }
       .family-page .ic { inline-size: 1.45em; block-size: 1.45em; flex: none; vertical-align: -0.35em; }
       .fa-burger .ic { inline-size: 26px; block-size: 26px; }
+      .fa-refresh .ic { inline-size: 22px; block-size: 22px; }
+      .fa-refresh.is-spinning .ic { animation: fa-spin 0.8s linear infinite; }
+      @keyframes fa-spin { to { transform: rotate(360deg); } }
       .fa-langs { display: flex; gap: 4px; background: rgba(255, 255, 255, 0.1); border-radius: 999px; padding: 3px; }
       .fa-langs button { border: 0; background: none; color: #fff; font: inherit; font-size: 0.85rem; font-weight: 700; padding: 6px 10px; border-radius: 999px; cursor: pointer; min-inline-size: 44px; min-block-size: 44px; }
       .fa-langs button[aria-pressed='true'] { background: #fff; color: var(--color-navy-900); }

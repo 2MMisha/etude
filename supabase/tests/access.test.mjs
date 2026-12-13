@@ -1217,4 +1217,18 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   assert.deepEqual(bare, [], 'every is_staff() in a policy is wrapped in (select ...)');
 }
 
+// The site asks for a rebuild once the timetable has been quiet for a while (site_rebuild_check, pg_cron).
+{
+  await db.query(`update public.site_rebuild set changed_at = null, asked_at = null, note = null`);
+  await db.query(`update public.rentals set title = coalesce(title, '') where id = (select id from public.rentals limit 1)`);
+  await db.query(`update public.groups set name = name where id = (select id from public.groups limit 1)`);
+  const st = async () => (await db.query(`select changed_at is not null changed, asked_at, note from public.site_rebuild`)).rows[0];
+  assert.equal((await st()).changed, true, 'a change marks the timetable as changed');
+  assert.equal((await db.query(`select public.site_rebuild_check() r`)).rows[0].r, 'waiting for quiet');
+  assert.equal((await db.query(`select public.site_rebuild_check(interval '0') r`)).rows[0].r, 'no pg_net or vault', 'no GitHub token here, said so');
+  assert.equal((await db.query(`select public.site_rebuild_check(interval '0') r`)).rows[0].r, 'nothing new', 'one ask per burst of changes');
+  for (const who of ['nobody', 'anon']) await denied(as(who, `select public.site_rebuild_check()`), /permission denied/);
+  for (const who of ['nobody', 'anon']) await denied(as(who, `select * from public.site_rebuild`), /permission denied/);
+}
+
 console.log('access rules: all checks passed');

@@ -311,5 +311,5 @@ export function startTrainerApp(o: TrainerAppHooks) {
     });
   } else relabel();
 
-  return { actionsFor, tapEmpty, relabel };
+  return { actionsFor, tapEmpty, relabel, refresh: reload };
 }
