@@ -1,12 +1,10 @@
 // Export clients or students to Excel with only the columns chosen (owner,
 // 2026-11-14). Shown at the bottom of the Clients screen. The choice of columns
 // is remembered on this computer.
-import { getLang } from '../i18n';
+import { tr } from '../i18n';
 import { db, h, get, today, flash, type Row, nameIn, ico } from '../ui';
-import { FORMS, neededFor, W, STUDENT_REL, stateOf, pick, type L } from '../forms';
+import { FORMS, neededFor, W, STUDENT_REL, stateOf, pick, type L, l } from '../forms';
 
-const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
-const tr = (x: L) => pick(x, getLang());
 const S = {
   title: l('Выгрузка в Excel', 'ייצוא לאקסל', 'Export to Excel'),
   hint: l('Выберите, кого выгружать и какие данные. Выбор запоминается на этом компьютере.', 'בחרו את מי לייצא ואילו נתונים. הבחירה נשמרת במחשב הזה.', 'Choose who to export and which details. The choice is remembered on this computer.'),

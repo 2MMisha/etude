@@ -2,12 +2,10 @@
 // changes in activity_log (the database's log_change trigger); staff can read
 // it. This screen shows the latest changes in plain words, with filters by
 // what was changed, by person and by date.
-import { getLang } from '../i18n';
+import { tr } from '../i18n';
 import { db, h, get, ltr, type Row, nameIn } from '../ui';
-import { pick, type L } from '../forms';
+import { l, type L } from '../forms';
 
-const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
-const tr = (x: L) => pick(x, getLang());
 const S = {
   title: l('Журнал изменений', 'יומן שינויים', 'Activity log'),
   hint: l('Последние 300 изменений. Кто добавил, изменил или удалил запись, и что именно.', '300 השינויים האחרונים: מי הוסיף, שינה או מחק רשומה, ומה בדיוק.', 'The latest 300 changes: who added, changed or deleted a record, and what exactly.'),

@@ -3,12 +3,11 @@
 // confirmed it and when, the required answers that are missing, anything the
 // family asked the studio to contact them about, and staff comments. For a
 // family that registered online and is already in the CRM: join the two.
-import { getLang, t } from '../i18n';
+import { getLang, t, tr } from '../i18n';
 import { db, h, get, ok, nav, select, field, checkbox, tick, sureButton, flash, ltr, studentPicker, type Row, nameIn, ico } from '../ui';
-import { FORMS, formsOf, formName, neededFor, W, visible, missing, flags, answered, stateOf, dmy, shownAnswer, pick, STUDENT_REL, STATE_WORD, type Ctx, type Form, type L, type Q, type Sent } from '../forms';
+import { FORMS, formsOf, formName, neededFor, W, visible, missing, flags, answered, stateOf, dmy, shownAnswer, STUDENT_REL, STATE_WORD, type Ctx, type Form, type L, type Q, type Sent, l } from '../forms';
 
 
-const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
 const S = {
   paperOn: l('Сданы на бумаге', 'הוגשו על נייר', 'Handed in on paper'),
   blank: l('Пустые анкеты для заполнения от руки', 'טפסים ריקים למילוי בכתב יד', 'Blank forms to fill in by hand'),
@@ -41,7 +40,6 @@ const S = {
   holder: l('владелец аккаунта', 'בעל/ת החשבון', 'account holder'),
   older: l('Несовершеннолетний ученик старшего возраста', 'תלמיד/ה קטין/ה בוגר/ת', 'Older minor student'),
 };
-const tr = (x: L) => pick(x, getLang());
 export const regWord = (k: keyof typeof S) => tr(S[k]);
 
 const adult = (birth: string | null) => {

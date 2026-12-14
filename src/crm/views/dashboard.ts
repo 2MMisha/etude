@@ -2,12 +2,10 @@
 // paid, debts), how many students and families, what happens today, what
 // waits for an answer, and income over the last six months. Every number
 // leads to the screen where it is dealt with.
-import { getLang, LOCALE, type Lang } from '../i18n';
+import { getLang, LOCALE, type Lang, tr } from '../i18n';
 import { db, h, get, money, ltr, today, type Row, nameIn, iconNodes } from '../ui';
-import { pick, dmy, type L } from '../forms';
+import { dmy, l, type L } from '../forms';
 
-const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
-const tr = (x: L) => pick(x, getLang());
 const S = {
   title: l('Сводка', 'סיכום', 'Dashboard'),
   students: l('Активные ученики', 'תלמידים פעילים', 'Active students'),

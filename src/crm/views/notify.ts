@@ -2,12 +2,10 @@
 // client's page (with ready texts: missing documents, what is to pay) or to
 // every client a filtered Clients list shows. Sent by staff_push in the
 // database, through the same channel as the automatic messages; kept in push_log.
-import { getLang, type Lang } from '../i18n';
+import { type Lang, tr } from '../i18n';
 import { db, h, get, flash, nav, money, ltr, type Row, nameIn, ico } from '../ui';
-import { FORMS, neededFor, W, stateOf, pick, type L } from '../forms';
+import { FORMS, neededFor, W, stateOf, pick, type L, l } from '../forms';
 
-const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
-const tr = (x: L) => pick(x, getLang());
 const S = {
   title: l('Уведомление в приложение', 'הודעה לאפליקציה', 'Notification to the app'),
   many: l('Уведомление этим клиентам', 'הודעה ללקוחות האלה', 'Notify these clients'),

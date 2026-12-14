@@ -4,12 +4,10 @@
 // a rule to explain, legal limits on collecting a child), documents missing or
 // due for renewal, debts, trainers' requests, lessons and classes not yet
 // confirmed, money owed to trainers, online sign-ups and birthdays.
-import { getLang } from '../i18n';
+import { tr } from '../i18n';
 import { db, h, get, money, ltr, today, type Row, nameIn } from '../ui';
-import { FORMS, neededFor, stateOf, expired, dmy, pick, type L } from '../forms';
+import { FORMS, neededFor, stateOf, expired, dmy, type L, l } from '../forms';
 
-const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
-const tr = (x: L) => pick(x, getLang());
 const S = {
   title: l('Важное', 'חשוב', 'Important'),
   allClear: l('Всё в порядке: ничего не ждёт.', 'הכול בסדר: שום דבר לא ממתין.', 'All clear: nothing is waiting.'),

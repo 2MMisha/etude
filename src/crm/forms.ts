@@ -7,7 +7,7 @@
 export type Lang = 'he' | 'ru' | 'en';
 export type L = Record<Lang, string>;
 export type Answers = Record<string, any>;
-const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
+export const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
 export const pick = (x: L, lang: Lang) => x[lang] || x.ru;
 
 /** What a form knows before anyone types: the student, the account holder, the school's lists and texts. */

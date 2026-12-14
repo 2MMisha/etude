@@ -5,16 +5,15 @@
 // so it can go to the other parent or to an adult student who confirms their
 // own documents. Every call goes through database functions that work out
 // whose family it is (supabase/migrations/20261126000000_family_registration.sql).
-import { LANGS, getLang, setLang, t as crmT, type Lang } from './i18n';
+import { LANGS, getLang, setLang, t as crmT, type Lang, tr } from './i18n';
 import { db, h, flash, today, money, nameIn, skeleton, ico } from './ui';
 import { receiptParts, chargeLabel, dateText, methodText } from './views/payments';
 import { signInView, newPasswordView } from './auth';
-import { FORMS, PRIVACY, W, STUDENT_REL, STATE_WORD, formOf, validUntil, formName as formTitle, formsOf, textOf, missing, stopped, flags, visible, stateOf, resigned, dmy, expired, shownAnswer, pick, type Answers, type Ctx, type Form, type L, type Q, type Sent } from './forms';
+import { FORMS, PRIVACY, W, STUDENT_REL, STATE_WORD, formOf, validUntil, formName as formTitle, formsOf, textOf, missing, stopped, flags, visible, stateOf, resigned, dmy, expired, shownAnswer, pick, type Answers, type Ctx, type Form, type L, type Q, type Sent, l } from './forms';
 
 /** The person's name in the other language, shown small next to the main one. */
 const otherName = (r: Record<string, any>) => (nameIn(r) === r.full_name ? r.full_name_en ?? '' : r.full_name ?? '');
 
-const l = (ru: string, he: string, en: string): L => ({ ru, he, en });
 const T = {
   createTitle: l('Создание личного кабинета', 'יצירת אזור אישי', 'Create your account'),
   createIntro: l('Создайте личный кабинет, чтобы зарегистрировать себя или членов своей семьи в танцевальной школе. В одном аккаунте можно управлять несколькими учениками и их регистрационными документами.', 'צרו אזור אישי כדי לרשום את עצמכם או את בני המשפחה לבית הספר לריקוד. בחשבון אחד אפשר לנהל כמה תלמידים ואת מסמכי הרישום שלהם.', 'Create an account to register yourself or your family with the dance school. One account can hold several students and their registration documents.'),
@@ -127,7 +126,6 @@ const T = {
   error: l('Что-то пошло не так. Попробуйте ещё раз.', 'משהו השתבש. נסו שוב.', 'Something went wrong. Please try again.'),
 };
 const t = (k: keyof typeof T) => pick(T[k], getLang());
-const tr = (x: L) => pick(x, getLang());
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 
 const HOLDER_REL: [string, L][] = [

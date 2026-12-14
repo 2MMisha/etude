@@ -1,4 +1,5 @@
 // Every string of the CRM, in the three staff languages.
+import { pick, type L } from './forms';
 export type Lang = 'he' | 'ru' | 'en';
 export const LANGS: Lang[] = ['he', 'ru', 'en'];
 export const LOCALE: Record<Lang, string> = { he: 'he-IL', ru: 'ru-RU', en: 'en-GB' };
@@ -479,3 +480,5 @@ export function setLang(l: Lang) {
 export const t = (k: Key) => T[lang][k];
 /** A string in a given language: confirmations and reminders go out in the client's language, not the screen's. */
 export const tIn = (l: Lang, k: Key) => T[l][k];
+/** One of the { ru, he, en } texts written next to the code, in the screen's language. */
+export const tr = (x: L) => pick(x, lang);
