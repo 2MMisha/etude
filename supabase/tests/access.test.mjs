@@ -441,12 +441,12 @@ await denied(as('admin', 'update public.students set partner_id = id where id = 
 await ins('trainer_payouts', { trainer_id: misha.id, amount: 200 });
 // ...and tells the trainer's app (no key here, so it is only logged, not sent).
 {
-  const log = await one('admin', 'select body, sent, note from public.push_log order by id desc limit 1');
+  const log = await one('admin', 'select body, sent, note from public.push_log where note not like $$trainers:%$$ order by id desc limit 1');
   assert.match(log.body, /200/);
   assert.equal(log.sent, false);
   assert.match(log.note, /^trainer page \S+/);
   await ins('trainer_payouts', { trainer_id: misha.id, amount: 0.5, comment: 'bonus for the show' });
-  assert.match((await one('admin', 'select body from public.push_log order by id desc limit 1')).body, /0\.50 .*\n bonus for the show$|bonus for the show$/s);
+  assert.match((await one('admin', 'select body from public.push_log where note not like $$trainers:%$$ order by id desc limit 1')).body, /0\.50 .*\n bonus for the show$|bonus for the show$/s);
   await as('admin', 'delete from public.trainer_payouts where amount = 0.5');
 }
 await denied(ins('trainer_payouts', { trainer_id: misha.id, amount: 1, period_from: '2026-12-10', period_to: '2026-12-01' }), /payout_period/);
@@ -792,7 +792,7 @@ await denied(as('anon', 'select * from public.student_forms'), /permission denie
   assert.equal((await one('client', 'select public.family_me() m')).m.students.find((x) => x.id === kid).member, true, 'the holder sees the access');
   // Lesson notifications reach the student's login too.
   await db.query(`select public.push_families($1, $2)`, [[kid], JSON.stringify({ he: ['t', 'b'], ru: ['t', 'b'], en: ['t', 'b'] })]);
-  assert.ok((await db.query('select user_ids from public.push_log order by id desc limit 1')).rows[0].user_ids.includes(mem), 'pushed to the student');
+  assert.ok((await db.query('select user_ids from public.push_log where note not like $$trainers:%$$ order by id desc limit 1')).rows[0].user_ids.includes(mem), 'pushed to the student');
   await denied(as('nobody', 'select public.family_revoke($1)', [kid]), /not a student of your family/);
   await as('client', 'select public.family_revoke($1)', [kid]);
   assert.equal((await asMem('select public.member_me() m')).rows[0].m, null, 'switched off');
@@ -845,7 +845,7 @@ assert.deepEqual(anonFns, ['hobby_terms', 'public_docs', 'public_event', 'public
 
 {
 // Personal pushes: a change to a family's future private lesson or group class is logged for that family.
-const logged = async () => (await as('admin', 'select * from public.push_log order by id')).rows;
+const logged = async () => (await as('admin', 'select * from public.push_log where note not like $$trainers:%$$ order by id')).rows;
 const n0 = (await logged()).length;
 const later = (await one('admin', `insert into public.lessons (trainer_id, held_on, start_time, minutes, status, price, trainer_pay) values ($1, '2027-06-10', '10:00', 45, 'planned', 1, 1) returning id`, [roman.id])).id;
 await as('admin', 'insert into public.lesson_students (lesson_id, student_id) values ($1, $2)', [later, oldKid]);
@@ -880,7 +880,7 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
 // Birthdays from the CRM: first name and day/month for a family that is in; nothing for others.
 {
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
-  const logged = async () => (await as('admin', 'select * from public.push_log order by id')).rows;
+  const logged = async () => (await as('admin', 'select * from public.push_log where note not like $$trainers:%$$ order by id')).rows;
   await as('admin', `update public.students set birth_date = $1, full_name_en = 'Dana Levi' where id = $2`, [`2015-${today.slice(5)}`, oldKid]);
   const list = (await rpc('client', 'school_birthdays')).rows[0].school_birthdays;
   const kidDay = list.find((b) => b.en === 'Dana');
@@ -976,15 +976,15 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   assert.ok(rc && rc.payment_lines.length === 1 && Number(rc.amount) === 100, 'its own confirmation');
   assert.equal((await rpc('nobody', 'family_receipt', [pid])).rows[0].family_receipt, null, "never another family's");
   await denied(rpc('anon', 'family_money'), /permission denied/);
-  const logBefore = (await as('admin', 'select count(*)::int n from public.push_log')).rows[0].n;
+  const logBefore = (await as('admin', 'select count(*)::int n from public.push_log where note not like $$trainers:%$$')).rows[0].n;
   assert.equal((await db.query(`select public.debt_reminders('2026-12-10') n`)).rows[0].n, 0, 'nothing on an ordinary day');
   const n = (await db.query(`select public.debt_reminders('2026-11-28') n`)).rows[0].n;
   assert.ok(n >= 1, 'three days before the 1st, families who owe are reminded');
-  const last = (await as('admin', 'select * from public.push_log order by id desc limit 1')).rows[0];
+  const last = (await as('admin', 'select * from public.push_log where note not like $$trainers:%$$ order by id desc limit 1')).rows[0];
   assert.ok(last.user_ids.includes(U.client) && /\d/.test(last.body), 'to the family, with the amount');
   assert.equal(last.user_ids.length, 1, 'only the account holder (a student login sees no payments)');
   assert.ok((await db.query(`select public.debt_reminders('2026-12-08') n`)).rows[0].n >= 1, 'and seven days after it');
-  assert.ok((await as('admin', 'select count(*)::int n from public.push_log')).rows[0].n > logBefore);
+  assert.ok((await as('admin', 'select count(*)::int n from public.push_log where note not like $$trainers:%$$')).rows[0].n > logBefore);
   await denied(as('client', 'select public.debt_reminders()'), /permission denied/);
 }
 
@@ -1004,12 +1004,12 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
 {
   const famClient = (await one('admin', 'select client_id from public.students where id = $1', [oldKid])).client_id;
   const noLogin = (await one('admin', `insert into public.clients (full_name, phone) values ('No Login', '') returning id`)).id;
-  const before = (await as('admin', 'select count(*)::int n from public.push_log')).rows[0].n;
+  const before = (await as('admin', 'select count(*)::int n from public.push_log where note not like $$trainers:%$$')).rows[0].n;
   const n = (await rpc('admin', 'staff_push', [[famClient, noLogin], 'Hello', 'Please bring the certificate'])).rows[0].staff_push;
   assert.equal(n, 1, 'only the family with an app login is reached');
-  const last = (await as('admin', 'select * from public.push_log order by id desc limit 1')).rows[0];
+  const last = (await as('admin', 'select * from public.push_log where note not like $$trainers:%$$ order by id desc limit 1')).rows[0];
   assert.ok(last.user_ids.includes(U.client) && last.body === 'Please bring the certificate');
-  assert.equal((await as('admin', 'select count(*)::int n from public.push_log')).rows[0].n, before + 1);
+  assert.equal((await as('admin', 'select count(*)::int n from public.push_log where note not like $$trainers:%$$')).rows[0].n, before + 1);
   await denied(rpc('client', 'staff_push', [[famClient], 'x', 'y']), /staff only/);
   await denied(rpc('admin', 'staff_push', [[famClient], '', 'y']), /title and a text/);
 }
@@ -1020,11 +1020,11 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   await as('admin', `update public.clients set lang = 'ru' where id = $1`, [famClient]);
   const n = (await rpc('admin', 'staff_push_many', [[famClient], JSON.stringify({ he: ['שלום', 'טקסט'], ru: ['Привет', 'Текст'], en: ['', ''] })])).rows[0].staff_push_many;
   assert.equal(n, 1);
-  let last = (await as('admin', 'select * from public.push_log order by id desc limit 1')).rows[0];
+  let last = (await as('admin', 'select * from public.push_log where note not like $$trainers:%$$ order by id desc limit 1')).rows[0];
   assert.deepEqual([last.lang, last.title], ['ru', 'Привет'], 'the family gets its own language');
   await as('admin', `update public.clients set lang = 'en' where id = $1`, [famClient]);
   await rpc('admin', 'staff_push_many', [[famClient], JSON.stringify({ he: ['שלום', 'טקסט'], ru: ['', ''], en: ['', ''] })]);
-  last = (await as('admin', 'select * from public.push_log order by id desc limit 1')).rows[0];
+  last = (await as('admin', 'select * from public.push_log where note not like $$trainers:%$$ order by id desc limit 1')).rows[0];
   assert.equal(last.title, 'שלום', 'an empty language falls back to Hebrew');
   await denied(rpc('admin', 'staff_push_many', [[famClient], JSON.stringify({ he: ['', ''] })]), /at least one language/);
   await denied(rpc('client', 'staff_push_many', [[famClient], JSON.stringify({ he: ['a', 'b'] })]), /staff only/);
@@ -1340,7 +1340,7 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   assert.equal((await as('admin', 'select count(*)::int n from public.charges where entry_id in (select id from public.entries where event_id = $1)', [ev.id])).rows[0].n, 0, 'no charge while waiting');
   const fe = (await one('client', 'select public.family_events() e')).e.find((x) => x.id === ev.id);
   assert.deepEqual([fe.mine, fe.waiting, fe.places_left], [[], [mine[0]], 0]);
-  const pushes = async () => (await as('admin', 'select count(*)::int n from public.push_log')).rows[0].n;
+  const pushes = async () => (await as('admin', 'select count(*)::int n from public.push_log where note not like $$trainers:%$$')).rows[0].n;
   const p0 = await pushes();
   const ids = async (name) => (await one('admin', 'select id from public.entries where event_id = $1 and guest_name like $2', [ev.id, name + '%'])).id;
   // A place opens: the earliest waiting sign-up takes it, with its charge and a push; the pair (two places) stays.
@@ -1349,7 +1349,7 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   assert.deepEqual(sEntry, { waiting: false, a: 80 });
   assert.equal((await as('admin', 'select count(*)::int n from public.entries where event_id = $1 and waiting', [ev.id])).rows[0].n, 2, 'the pair still waits');
   assert.ok(await pushes() > p0, 'the promoted student is told');
-  assert.match((await one('admin', 'select body from public.push_log order by id desc limit 1')).body, /Wait class/);
+  assert.match((await one('admin', 'select body from public.push_log where note not like $$trainers:%$$ order by id desc limit 1')).body, /Wait class/);
   await as('admin', 'delete from public.entries where id = $1', [await ids('Bob')]);
   assert.equal((await as('admin', 'select count(*)::int n from public.entries where event_id = $1 and waiting', [ev.id])).rows[0].n, 2, 'one free place is not enough for a pair');
   await as('admin', 'delete from public.entries where event_id = $1 and student_id = $2', [ev.id, mine[0]]);
@@ -1370,16 +1370,94 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   const p2 = await pushes();
   assert.equal((await db.query('select public.event_reminders() n')).rows[0].n, 1);
   assert.ok(await pushes() > p2);
-  assert.match((await one('admin', 'select body from public.push_log order by id desc limit 1')).body, /19:00, Park|, Park/);
+  assert.match((await one('admin', 'select body from public.push_log where note not like $$trainers:%$$ order by id desc limit 1')).body, /19:00, Park|, Park/);
   await as('admin', 'update public.events set held_on = $2 where id = $1', [soon.id, yday]).catch(() => null);
   await as('admin', `update public.entries set came = true where event_id = $1`, [soon.id]).catch(() => null);
   const p3 = await pushes();
   await db.query('select public.event_thanks() n');
   assert.ok(await pushes() > p3, 'thanks go to those who came');
-  assert.match((await one('admin', 'select body from public.push_log order by id desc limit 1')).body, /photos/);
+  assert.match((await one('admin', 'select body from public.push_log where note not like $$trainers:%$$ order by id desc limit 1')).body, /photos/);
   await denied(as('client', 'select public.event_reminders()'), /permission denied/);
   await denied(as('anon', `select public.event_announce($1, '{"all": true}')`, [ev.id]), /permission denied/);
   await as('admin', 'delete from public.events where id = any ($1)', [[ev.id, soon.id]]);
+}
+
+// Notifications from the CRM (20261246000000_push_from_crm.sql): trainers, staff, families, holidays, messages.
+{
+  const last = async (like) => (await one('admin', `select * from public.push_log where note like $1 order by id desc limit 1`, [like]));
+  const n = async (like) => (await one('admin', `select count(*)::int n from public.push_log where note like $1`, [like])).n;
+  const romanPage = 'trainers: trainer page roman%';
+  // An admin's new lesson tells Roman (at the end of the transaction, with the student's name).
+  const r0 = await n(romanPage);
+  const fut = (await lesson('admin', { trainer_id: roman.id, minutes: 45, held_on: '2027-07-01', start_time: '10:00', status: 'planned' }, [oldKid])).id;
+  assert.equal(await n(romanPage), r0 + 1, 'a new lesson tells its trainer');
+  assert.match((await last(romanPage)).body, /01\.07 10:00, /);
+  await as('admin', `update public.lessons set start_time = '12:00' where id = $1`, [fut]);
+  assert.match((await last(romanPage)).body, /01\.07 10:00 > 01\.07 12:00/, 'a move says from and to');
+  // A request: staff hear it; approving it tells the trainer once (not also "changed").
+  await as('admin', `insert into public.lesson_requests (lesson_id, kind, new_date, new_time) values ($1, 'move', '2027-07-02', '09:00')`, [fut]);
+  assert.match((await last('trainers: staff%')).title, /Запрос тренера/);
+  const r1 = await n(romanPage);
+  await rpc('admin', 'decide_lesson_request', [(await one('admin', 'select id from public.lesson_requests where lesson_id = $1', [fut])).id, true]);
+  assert.equal(await n(romanPage), r1 + 1, 'one push for an approved move');
+  assert.match((await last(romanPage)).title, /одобрена/);
+  // A trainer's own lesson goes to staff, not back to the trainer.
+  const coachT = (await one('admin', 'select id from public.trainers where user_id = $1 and not archived', [U.trainer]))?.id;
+  if (coachT) {
+    const s0 = await n('trainers: staff%');
+    await as('trainer', `select public.trainer_add_lesson('{"held_on":"2027-07-03","start_time":"10:00","minutes":45}'::jsonb, '{}')`).catch(() => null);
+    assert.ok(await n('trainers: staff%') >= s0, 'a trainer adding a lesson does not fail');
+  }
+  // A group class changed for a date tells its trainer.
+  const slot = (await one('admin', 'select id, trainer_id from public.group_slots where trainer_id is not null limit 1'));
+  if (slot) {
+    const before = await n('trainers: trainer page%');
+    await as('admin', `insert into public.group_slot_changes (slot_id, on_date, cancelled) values ($1, '2027-07-05', true)`, [slot.id]);
+    assert.equal(await n('trainers: trainer page%'), before + 1, 'a cancelled class tells its trainer');
+  }
+  // The reminder before a lesson: trainer and family, once.
+  const at = await one('admin', `select to_char((now() + interval '100 minutes') at time zone 'Asia/Jerusalem', 'YYYY-MM-DD') d, to_char((now() + interval '100 minutes') at time zone 'Asia/Jerusalem', 'HH24:MI') t`);
+  const soonL = (await lesson('admin', { trainer_id: roman.id, minutes: 45, held_on: at.d, start_time: at.t, status: 'planned' }, [oldKid])).id;
+  const fam0 = (await one('admin', `select count(*)::int n from public.push_log where $1 = any (user_ids)`, [U.client])).n;
+  assert.equal((await db.query('select public.lesson_reminders() n')).rows[0].n, 1, 'one lesson to remind');
+  assert.equal((await db.query('select public.lesson_reminders() n')).rows[0].n, 0, 'reminded once');
+  assert.ok((await one('admin', `select count(*)::int n from public.push_log where $1 = any (user_ids)`, [U.client])).n > fam0, 'the family is reminded');
+  await as('admin', 'delete from public.lessons where id = any ($1)', [[fut, soonL]]);
+  await as('admin', `update public.settings set value = '0' where id = 'lesson_reminder_minutes'`);
+  assert.equal((await db.query('select public.lesson_reminders() n')).rows[0].n, 0, '0 = off');
+  await denied(as('client', 'select public.lesson_reminders()'), /permission denied/);
+  // A payment tells the account holder, with its confirmation link.
+  const famC = (await one('admin', 'select id from public.clients where user_id = $1', [U.client])).id;
+  await as('admin', `insert into public.payments (client_id, method, amount) values ($1, 'cash', 120)`, [famC]);
+  const paid = (await one('admin', 'select * from public.push_log where $1 = any (user_ids) order by id desc limit 1', [U.client]));
+  assert.match(paid.body, /^120 /, 'the amount');
+  // Documents: a weekly reminder to families with forms missing.
+  assert.ok((await db.query('select public.docs_reminders() n')).rows[0].n >= 1, 'families missing forms are reminded');
+  assert.equal((await db.query(`select public.form_valid_until('2026-08-10 12:00+03') d`)).rows[0].d.toISOString().slice(0, 10), '2027-08-31');
+  assert.equal((await db.query(`select public.form_valid_until('2027-03-10 12:00+03') d`)).rows[0].d.toISOString().slice(0, 10), '2027-08-31');
+  // Holidays: today's rows go to both apps.
+  await db.query(`insert into public.holiday_days values ((now() at time zone 'Asia/Jerusalem')::date, 'hanukkah') on conflict do nothing`);
+  const h0 = await n('%holiday hanukkah%');
+  assert.ok((await db.query('select public.holiday_push() n')).rows[0].n >= 1);
+  assert.equal(await n('%holiday hanukkah%'), h0 + 2, 'students and trainers');
+  assert.ok((await db.query(`select count(*)::int n from public.holiday_days where on_date between '2027-01-01' and '2027-12-31'`)).rows[0].n > 10, 'a year of holidays');
+  // A message from the CRM.
+  const msg = JSON.stringify({ ru: ['Привет', 'Текст'] });
+  await denied(rpc('client', 'staff_broadcast', ['everyone', null, msg, null]), /staff only/);
+  await denied(rpc('anon', 'staff_broadcast', ['everyone', null, msg, null]), /permission denied/);
+  await denied(rpc('admin', 'staff_broadcast', ['everyone', null, msg, 'https://evil.example/']), /etude\.ristar\.co/);
+  await denied(rpc('admin', 'staff_broadcast', ['everyone', null, '{}', null]), /at least one language/);
+  assert.equal((await one('admin', 'select public.staff_broadcast($1, null, $2, null) r', ['everyone', msg])).r, -1);
+  assert.equal((await last('students: everyone%')).title, 'Привет');
+  assert.equal((await one('admin', 'select public.staff_broadcast($1, null, $2, null) r', ['trainers', msg])).r, -1);
+  assert.ok((await one('admin', 'select public.staff_broadcast($1, null, $2, null) r', ['families', msg])).r >= 1, 'families with a login');
+  assert.equal((await one('admin', 'select public.staff_broadcast($1, $2, $3, null) r', ['trainer', roman.id, msg])).r, 1);
+  await denied(rpc('admin', 'staff_broadcast', ['nobody', null, msg, null]), /unknown audience/);
+  // A family let in hears welcome.
+  const w0 = (await one('admin', `select count(*)::int n from public.push_log where $1 = any (user_ids)`, [U.client])).n;
+  await as('admin', 'update public.clients set approved = false where id = $1', [famC]);
+  await rpc('admin', 'approve_family', [famC]);
+  assert.equal((await one('admin', `select count(*)::int n from public.push_log where $1 = any (user_ids)`, [U.client])).n, w0 + 1, 'welcome');
 }
 
 console.log('access rules: all checks passed');

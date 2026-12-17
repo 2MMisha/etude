@@ -1,14 +1,8 @@
 name: Student app push notifications
 
-# scripts/notify.mjs: news, events, the "important" notice, the payment day, birthdays and messages from /admin/.
+# Notifications now come from the database (supabase/migrations/20261246000000_push_from_crm.sql)
+# and the CRM, Notifications tab. This workflow stays only as a manual run of scripts/notify.mjs.
 on:
-  # Edits from /admin/ (news, events, the notice, a message).
-  push:
-    branches: [main]
-    paths: ['src/content/news/**', 'src/data/student-app.json', 'src/data/push.json']
-  # Every morning: news whose date has come, the payment day and birthdays (07:15 UTC = 9:15/10:15 in Israel).
-  schedule:
-    - cron: '15 7 * * *'
   workflow_dispatch: {}
 
 permissions:

@@ -14,11 +14,14 @@ import { homeView } from './views/home';
 import { dashboardView } from './views/dashboard';
 import { logView } from './views/log';
 import { servicesView } from './views/services';
+import { broadcastView } from './views/broadcast';
+import { pushSignedIn, pushSignedOut } from './push';
 
 const ROUTES: Record<string, (arg?: string, sub?: string, extra?: string) => Promise<HTMLElement>> = {
   home: homeView,
   dashboard: dashboardView,
   log: logView,
+  notify: broadcastView,
   clients: clientsView,
   client: clientView,
   month: monthView,
@@ -31,7 +34,7 @@ const ROUTES: Record<string, (arg?: string, sub?: string, extra?: string) => Pro
   settings: settingsView,
   accounts: accountsView,
 };
-const TABS: Key[] = ['dashboard', 'clients', 'month', 'lessons', 'debts', 'services', 'trainersTab', 'reports', 'settings', 'accounts', 'log'];
+const TABS: Key[] = ['dashboard', 'clients', 'month', 'lessons', 'debts', 'services', 'trainersTab', 'reports', 'settings', 'accounts', 'log', 'notify'];
 // On a phone the tabs are a bar at the bottom: these four, and "More" for the rest (crm.css).
 const MAIN: Key[] = ['dashboard', 'clients', 'lessons', 'debts'];
 // Line icons (24×24, drawn with the text colour), in the style of the Lucide set.
@@ -47,6 +50,7 @@ const ICON: Record<string, string> = {
   reports: 'M3 3v18h18M18 17V9M13 17V5M8 17v-3',
   settings: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
   accounts: 'M15.5 7.5 19 4M21 2l-2 2 3 3-3.5 3.5-3-3M11.4 11.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8z',
+  notify: 'M3 11l18-5v12L3 14v-3zM11.6 16.8a3 3 0 1 1-5.8-1.6',
   log: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   more: 'M4 6h16M4 12h16M4 18h16',
 };
@@ -170,7 +174,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/crm/sw.js',
 // On a computer a client opens in a window over the list it was chosen from;
 // closing it (×, Esc, a click outside, or Back) returns to that list as it was.
 // On a phone the client is its own screen, as before.
-const UNDER = new Set(['dashboard', 'clients', 'month', 'lessons', 'debts', 'services', 'trainersTab', 'reports', 'log', 'home', 'accounts', 'settings']);
+const UNDER = new Set(['dashboard', 'clients', 'month', 'lessons', 'debts', 'services', 'trainersTab', 'reports', 'log', 'notify', 'home', 'accounts', 'settings']);
 const roomy = () => matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)').matches;
 const status = document.getElementById('status')!;
 const popBody = h('div', {});
@@ -280,6 +284,8 @@ if (db) {
     setTimeout(async () => {
       state.me = session ? ((await db!.from('profiles').select('id, email, full_name, lang, roles, active').eq('id', session.user.id).single()).data as Profile | null) : null;
       if (state.me && !storedLang() && LANGS.includes(state.me.lang as Lang)) setLang(state.me.lang as Lang);
+      if (state.me?.active && (state.me.roles.includes('owner') || state.me.roles.includes('admin'))) pushSignedIn(state.me.id);
+      else pushSignedOut();
       render();
       updateBell();
     });
