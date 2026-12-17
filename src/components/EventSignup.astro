@@ -302,7 +302,8 @@ import { SITE } from '../lib/site';
           onclick: () => { try { localStorage.setItem('etude-next', location.pathname + location.search); } catch {} } });
         if (event === undefined) return card.replaceChildren(el('p', { className: 'su-note', textContent: '…' }));
         if (!event) return card.replaceChildren(...[el('p', { className: 'su-msg', textContent: t(waiting ? 'waiting' : 'notFound') }), signIn, wa].filter((x): x is HTMLElement => !!x));
-        document.title = `${event.title} — ETUDE`;
+        const evTitle = event.titles?.[lang] || event.title;
+        document.title = `${evTitle} — ETUDE`;
 
         const button = el('button', { type: 'submit', textContent: t('signUp') });
         const { parts, send } = people ? familyForm(button) : guestForm(button);
@@ -342,8 +343,8 @@ import { SITE } from '../lib/site';
           ? el('a', { href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.place)}`, target: '_blank', rel: 'noopener', textContent: event.place })
           : [event.hall, document.body.dataset.where].filter(Boolean).join(' · ');
         const items = [
-          event.poster && el('img', { className: 'su-poster', src: event.poster, alt: event.title, loading: 'eager' }),
-          el('h1', { textContent: event.title, dir: 'auto' }),
+          event.poster && el('img', { className: 'su-poster', src: event.poster, alt: evTitle, loading: 'eager' }),
+          el('h1', { textContent: evTitle, dir: 'auto' }),
           el('dl', { className: 'su-facts' },
             fact(t('when'), whenText(event)),
             fact(t('where'), where),

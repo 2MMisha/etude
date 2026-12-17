@@ -593,7 +593,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
           (soon.length ? `<div class="card sa-soon"><h3 class="sa-soon__t">${icon('cake')}${t.bdaySoon}</h3><ul>${soon.map((b) => `<li><b dir="auto">${esc(b.name)}</b><span class="hint">${esc(dayName(isoOf(b.d)))}</span></li>`).join('')}</ul></div>` : '');
         // Master classes the studio shows in the app (family_events): each opens its sign-up page.
         $('mclasses').innerHTML = ownOnly && mclasses.length
-          ? `<div class="card"><h2>${t.mcTitle}</h2><ul class="list">${mclasses.map((m) => `<li><a href="/student/signup/?e=${encodeURIComponent(m.id)}"><b dir="auto">${esc(m.title)}</b><span class="hint">${esc(dayName(m.held_on))} ${esc(m.start_time.slice(0, 5))}${Number(m.price) > 0 ? ` · ${Number(m.price)} ₪` : ''}${m.mine.length ? ` · ✓ ${t.mcIn}` : m.waiting?.length ? ` · ${t.mcWait}` : m.state === 'closed' ? ` · ${t.mcClosed}` : m.places_left != null ? ` · ${t.mcPlaces} ${Number(m.places_left)}` : ''}</span></a></li>`).join('')}</ul></div>`
+          ? `<div class="card"><h2>${t.mcTitle}</h2><ul class="list">${mclasses.map((m) => `<li><a href="/student/signup/?e=${encodeURIComponent(m.id)}"><b dir="auto">${esc(m.titles?.[lang] || m.title)}</b><span class="hint">${esc(dayName(m.held_on))} ${esc(m.start_time.slice(0, 5))}${Number(m.price) > 0 ? ` · ${Number(m.price)} ₪` : ''}${m.mine.length ? ` · ✓ ${t.mcIn}` : m.waiting?.length ? ` · ${t.mcWait}` : m.state === 'closed' ? ` · ${t.mcClosed}` : m.places_left != null ? ` · ${t.mcPlaces} ${Number(m.places_left)}` : ''}</span></a></li>`).join('')}</ul></div>`
           : '';
         const evs = upcomingEvents();
         $('eventsHome').innerHTML = evs.length

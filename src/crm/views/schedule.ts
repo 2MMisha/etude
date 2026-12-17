@@ -41,6 +41,9 @@ export const WEEKDAY = (n: number) => new Date(Date.UTC(2023, 0, 1 + n)).toLocal
 const fieldLabel = (f: { label?: Record<string, string> }) => f.label?.[getLang()] || f.label?.he || f.label?.ru || f.label?.en || '';
 /** A stored moment as the value of a datetime-local field, in this computer's time. */
 const localDT = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+/** "Title · עברית": which language a field is for, still shown once something is typed. */
+const LANG_NAME = { he: 'עברית', ru: 'Русский', en: 'English' } as const;
+const inLang = (label: string, el: HTMLElement) => `${label} · ${LANG_NAME[(el as HTMLElement).lang as keyof typeof LANG_NAME] ?? ''}`;
 const signupLink = (eventId: string) => `${SITE.siteUrl}/signup/?e=${eventId}`;
 
 interface Entry { key: string; item: TimetableItem; lesson?: Row; group?: Row; rental?: Row; event?: Row }
@@ -213,6 +216,16 @@ export async function scheduleView(arg?: string, focus?: string) {
     } }));
   };
 
+  // Title in he / ru / en: three inputs; the main title (events.title) is the first one filled.
+  const LANG3 = ['he', 'ru', 'en'] as const;
+  const titleInput = (l: (typeof LANG3)[number], value = '', onchange?: () => void) =>
+    h('input', { type: 'text', lang: l, dir: l === 'he' ? 'rtl' : 'ltr', maxLength: 120, value, placeholder: { he: 'עברית', ru: 'Русский', en: 'English' }[l], ariaLabel: t('title'), onchange });
+  const titlesOf = (inputs: HTMLInputElement[]) => {
+    const titles: Row = {};
+    LANG3.forEach((l, i) => { const v = inputs[i].value.trim(); if (v) titles[l] = v; });
+    return { titles, title: LANG3.map((l) => titles[l]).find(Boolean) ?? '' };
+  };
+
   // ── One-time groups (master classes) ──
   const eventPanel = (e: Row): Part[] => {
     const save = (patch: Row) => done(ok(db!.from('events').update(patch).eq('id', e.id)));
@@ -220,10 +233,14 @@ export async function scheduleView(arg?: string, focus?: string) {
       const v = (ev.target as HTMLInputElement).value.trim();
       if (v) save({ [key]: numeric ? Number(v) : v });
     };
+    const tIn: HTMLInputElement[] = LANG3.map((l) => titleInput(l, e.titles?.[l] ?? (e.titles && Object.keys(e.titles).length ? '' : l === 'he' ? e.title : ''), () => {
+      const r = titlesOf(tIn);
+      if (r.title) save(r); else flash(t('needTitle'), true);
+    }));
     return [
       h('p', { className: 'quote' }, ico('star'), ` ${e.title} · `, ltr(`${dayText(e.held_on)} ${hhmm(e.start_time)}–${plus(e.start_time, e.minutes)}`), ` · ${e.hall || '—'} · ${trainerName(e.trainer_id) || '—'} · `, ltr(money(e.price))),
       h('div', { className: 'grid' },
-        field(t('title'), h('input', { type: 'text', value: e.title, onchange: onChange('title') })),
+        ...tIn.map((x) => field(inLang(t('title'), x), x)),
         field(t('date'), h('input', { type: 'date', value: e.held_on, onchange: onChange('held_on') })),
         field(t('time'), h('input', { type: 'time', step: 300, value: hhmm(e.start_time), onchange: onChange('start_time') })),
         field(t('minutes'), h('input', { type: 'number', min: 1, className: 'num', value: e.minutes, onchange: onChange('minutes', true) })),
@@ -288,7 +305,7 @@ export async function scheduleView(arg?: string, focus?: string) {
           const lang = getLang();
           const price = Number(e.price) > 0 ? ` · ${money(e.price)}` : '';
           openShare({
-            lang, url: signupLink(e.id), title: e.title,
+            lang, url: signupLink(e.id), title: e.titles?.[lang] || e.title,
             lead: [e.place, e.description?.[lang] || e.description?.he || e.description?.ru || e.description?.en].filter(Boolean).join('\n'),
             date: `${dayText(e.held_on)} ${hhmm(e.start_time)}–${plus(e.start_time, e.minutes)}${price}`,
             image: e.poster || undefined
@@ -563,7 +580,8 @@ export async function scheduleView(arg?: string, focus?: string) {
   };
 
   // ── Add a one-time group (master class) ──
-  const eTitle = h('input', { type: 'text', required: true });
+  const eTitles = LANG3.map((l) => titleInput(l));
+  const eDesc = LANG3.map((l) => h('textarea', { rows: 3, maxLength: 2000, lang: l, dir: l === 'he' ? 'rtl' : 'ltr', placeholder: { he: 'עברית', ru: 'Русский', en: 'English' }[l], ariaLabel: t('evDescription') }));
   const eDate = h('input', { type: 'date', value: firstDay, required: true });
   const eTime = h('input', { type: 'time', step: 300, required: true });
   const eMinutes = h('input', { type: 'number', min: 1, value: 90, className: 'num', required: true });
@@ -572,7 +590,7 @@ export async function scheduleView(arg?: string, focus?: string) {
   const ePrice = h('input', { type: 'number', min: 0, step: 'any', className: 'num', required: true });
   const eClientPrice = h('input', { type: 'number', min: 0, step: 'any', className: 'num', placeholder: '=' });
   const saveEvent = async () => {
-    const saved = await ok(db!.from('events').insert({ title: eTitle.value.trim(), held_on: eDate.value, start_time: eTime.value, minutes: Number(eMinutes.value), hall: eHall.value, trainer_id: eTrainer.value || null, price: Number(ePrice.value) || 0, client_price: eClientPrice.value === '' ? null : Number(eClientPrice.value) }));
+    const saved = await ok(db!.from('events').insert({ ...titlesOf(eTitles), description: Object.fromEntries(LANG3.map((l, i) => [l, eDesc[i].value.trim()]).filter(([, v]) => v)), held_on: eDate.value, start_time: eTime.value, minutes: Number(eMinutes.value), hall: eHall.value, trainer_id: eTrainer.value || null, price: Number(ePrice.value) || 0, client_price: eClientPrice.value === '' ? null : Number(eClientPrice.value) }));
     if (saved) goTo(eDate.value);
   };
 
@@ -604,7 +622,7 @@ export async function scheduleView(arg?: string, focus?: string) {
       { title: 'stepMoney', parts: [field(t('price'), price), field(t('comment'), note, 'wide'), h('p', { className: 'muted full', textContent: t('lessonPriceHint') })] },
     ] },
     event: { label: 'kindEvent', save: saveEvent, steps: [
-      { title: 'stepWhat', parts: [field(t('title'), eTitle, 'wide'), field(t('trainer'), eTrainer)] },
+      { title: 'stepWhat', check: () => !!titlesOf(eTitles).title || (flash(t('needTitle'), true), false), parts: [...eTitles.map((x) => field(inLang(t('title'), x), x, 'wide')), field(t('trainer'), eTrainer), ...eDesc.map((x) => field(inLang(t('evDescription'), x), x, 'wide'))] },
       { title: 'stepWhen', parts: [field(t('date'), eDate), field(t('time'), eTime), field(t('minutes'), eMinutes), field(t('hall'), eHall)] },
       { title: 'stepMoney', parts: [field(t('guestPrice'), ePrice), field(t('clientPrice'), eClientPrice), h('p', { className: 'muted full', textContent: t('wizEventMoney') })] },
     ] },
