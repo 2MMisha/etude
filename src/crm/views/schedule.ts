@@ -36,6 +36,10 @@ const dayText = (iso: string) => fmt(iso, { weekday: 'short', day: 'numeric', mo
 export const WEEKDAY = (n: number) => new Date(Date.UTC(2023, 0, 1 + n)).toLocaleDateString(LOCALE[getLang()], { weekday: 'long', timeZone: 'UTC' });
 
 /** The public page where people sign themselves up to a one-time group. */
+/** A sign-up field's title in the screen's language, else any language it has. */
+const fieldLabel = (f: { label?: Record<string, string> }) => f.label?.[getLang()] || f.label?.he || f.label?.ru || f.label?.en || '';
+/** A stored moment as the value of a datetime-local field, in this computer's time. */
+const localDT = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 const signupLink = (eventId: string) => `${SITE.siteUrl}/signup/?e=${eventId}`;
 
 interface Entry { key: string; item: TimetableItem; lesson?: Row; group?: Row; rental?: Row; event?: Row }
@@ -137,9 +141,12 @@ export async function scheduleView(arg?: string, focus?: string) {
             e.students ? h('a', { href: `#/client/${e.students.client_id}/pay`, textContent: nameIn(e.students) }) : e.guest_name,
             e.phone && ' · ', e.phone && h('a', { href: `tel:${e.phone}`, dir: 'ltr', textContent: e.phone }), ' · ', ltr(money(e.amount)),
             e.online && h('small', {}, t('signedOnline')),
-            // What they filled in on the sign-up page, beyond the name and phone.
-            (e.details?.email || e.details?.id_number || e.details?.comment) && h('small', {},
-              [e.details.email, e.details.id_number && `${t('idNumber')}: ${e.details.id_number}`, e.details.comment].filter(Boolean).join(' · ')),
+            e.partner_of && h('small', {}, t('partnerOf')),
+            // What they filled in on the sign-up page, beyond the name and phone: "title: answer" per field of the event.
+            e.online && h('small', {}, Object.entries(e.details ?? {}).filter(([k]) => !k.startsWith('name_')).map(([k, v]) => {
+              const f = (events.find((x) => x.id === e.event_id)?.signup_fields ?? []).find((x: Row) => x.key === k);
+              return `${f ? fieldLabel(f) : k}: ${f?.type === 'yesno' ? t(v === 'yes' ? 'yes' : 'no') : v}`;
+            }).join(' · ')),
             e.students ? h('small', {}, t('onClientAccount')) : paid >= Number(e.amount) && h('small', {}, `✓ ${t('paid')}`)
           ),
           !e.students && paid < Number(e.amount) && guestPay(e.guest_name, what, Number(e.amount) - paid, { entry_id: e.id }),
@@ -153,6 +160,38 @@ export async function scheduleView(arg?: string, focus?: string) {
         nav.refresh();
       } })),
     ];
+  };
+
+  // ── The online sign-up form of a master class: name and phone always, then the fields staff choose ──
+  const FIELD_TYPES = ['text', 'textarea', 'number', 'counter', 'phone', 'email', 'id', 'date', 'yesno', 'choice'] as const;
+  const typeKey = (x: string) => `ft${x[0].toUpperCase()}${x.slice(1)}` as Key;
+  const fieldsBuilder = (fields: Row[], store: (list: Row[]) => void) => {
+    const list = fields.map((f) => ({ ...f, label: { ...f.label } }));
+    const put = () => store(list);
+    const row = (f: Row, i: number) => {
+      const move = (by: number) => { list.splice(i + by, 0, ...list.splice(i, 1)); put(); };
+      const label = (l: 'he' | 'ru' | 'en') => h('input', { type: 'text', value: f.label[l] ?? '', placeholder: { he: 'עברית', ru: 'Русский', en: 'English' }[l], lang: l, dir: l === 'he' ? 'rtl' : 'ltr', maxLength: 120,
+        onchange: (ev: Event) => { f.label[l] = (ev.target as HTMLInputElement).value.trim(); if (Object.values(f.label).some(Boolean)) put(); else flash(t('fieldNoTitle'), true); } });
+      return h('div', { className: 'row' },
+        select(FIELD_TYPES.map((x): [string, string] => [x, t(typeKey(x))]), f.type, (v) => { f.type = v; put(); }, { ariaLabel: t('fieldType') }),
+        label('he'), label('ru'), label('en'),
+        f.type === 'choice' && h('input', { type: 'text', value: (f.options ?? []).join(', '), placeholder: t('fieldOptions'), ariaLabel: t('fieldOptions'),
+          onchange: (ev: Event) => { f.options = (ev.target as HTMLInputElement).value.split(',').map((x) => x.trim()).filter(Boolean); put(); } }),
+        h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: !!f.required, onchange: (ev: Event) => { f.required = (ev.target as HTMLInputElement).checked; put(); } }), t('fieldRequired')),
+        i > 0 && h('button', { type: 'button', textContent: '↑', ariaLabel: '↑', onclick: () => move(-1) }),
+        i < list.length - 1 && h('button', { type: 'button', textContent: '↓', ariaLabel: '↓', onclick: () => move(1) }),
+        sureButton('×', () => { list.splice(i, 1); put(); }, { title: t('del'), ariaLabel: t('del') })
+      );
+    };
+    return h('div', { className: 'stack' },
+      h('h3', { textContent: t('signupForm') }),
+      h('p', { className: 'muted', textContent: t('signupFormHint') }),
+      ...list.map(row),
+      list.length < 30 && h('div', {}, h('button', { type: 'button', textContent: t('addField'), onclick: () => {
+        list.push({ key: `f${Date.now().toString(36)}`, type: 'text', required: false, label: { [getLang()]: t('fieldTitle') } });
+        put();
+      } }))
+    );
   };
 
   // ── One-time groups (master classes) ──
@@ -171,7 +210,15 @@ export async function scheduleView(arg?: string, focus?: string) {
         field(t('minutes'), h('input', { type: 'number', min: 1, className: 'num', value: e.minutes, onchange: onChange('minutes', true) })),
         field(t('hall'), select(hallOptions, e.hall, (v) => save({ hall: v }))),
         field(t('trainer'), select([['', '—'], ...trainerOptions], e.trainer_id ?? '', (v) => save({ trainer_id: v || null }))),
-        field(t('pricePerEntry'), h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: Number(e.price), onchange: onChange('price', true) }))
+        field(t('guestPrice'), h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: Number(e.price), onchange: onChange('price', true) })),
+        field(t('clientPrice'), h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: e.client_price ?? '', onchange: (ev: Event) => { const v = (ev.target as HTMLInputElement).value; save({ client_price: v === '' ? null : Number(v) }); } })),
+        field(t('earlyOff'), h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: e.early_off ?? '', onchange: (ev: Event) => { const v = (ev.target as HTMLInputElement).value; save({ early_off: v === '' ? null : Number(v) }); } })),
+        field(t('earlyUntil'), h('input', { type: 'date', value: e.early_until ?? '', onchange: (ev: Event) => save({ early_until: (ev.target as HTMLInputElement).value || null }) })),
+        field(t('signupUntil'), h('input', { type: 'datetime-local', value: e.signup_until ? localDT(e.signup_until) : '', onchange: (ev: Event) => { const v = (ev.target as HTMLInputElement).value; save({ signup_until: v ? new Date(v).toISOString() : null }); } }))
+      ),
+      h('div', { className: 'row' },
+        h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.in_app, onchange: (ev: Event) => save({ in_app: (ev.target as HTMLInputElement).checked }) }), t('showInApp')),
+        h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.pairs, onchange: (ev: Event) => save({ pairs: (ev.target as HTMLInputElement).checked }) }), t('allowPairs'))
       ),
       // Online sign-up: off by default. When on, anyone with the link can add themselves as a guest (name and phone).
       h('div', { className: 'row' },
@@ -183,6 +230,7 @@ export async function scheduleView(arg?: string, focus?: string) {
         h('button', { type: 'button', textContent: t('copyLink'), onclick: () => navigator.clipboard.writeText(signupLink(e.id)).then(() => flash(t('copied'))) }),
         h('a', { className: 'btn', href: signupLink(e.id), target: '_blank', rel: 'noopener', textContent: t('open') })
       ),
+      (e.public_signup || e.in_app) && fieldsBuilder(e.signup_fields ?? [], (list) => save({ signup_fields: list })),
       ...entriesBlock({ event_id: e.id }, Number(e.price), `${e.title}, ${dayText(e.held_on)}`),
       h('div', { className: 'row' }, sureButton(t('del'), () => done(ok(db!.from('events').delete().eq('id', e.id))))),
     ];
@@ -394,21 +442,13 @@ export async function scheduleView(arg?: string, focus?: string) {
     if (location.hash === target) nav.refresh();
     else location.hash = target;
   };
-  const lessonForm = h('form', { className: 'stack' },
-    h('h2', { textContent: t('scheduleLesson') }),
-    h('div', { className: 'grid' },
-      field(t('date'), date), field(t('time'), time), field(t('trainer'), trainer), field(t('minutes'), minutes),
-      field(t('hall'), hall), field(t('student'), first), field(t('guestName'), guest), field(t('price'), price), field(t('comment'), note, 'wide'),
-      field(t('secondStudent'), h('div', { className: 'row' }, ...others), 'full')
-    ),
-    notice.el,
-    h('p', { className: 'muted', textContent: t('lessonPriceHint') }),
-    h('div', {}, h('button', { className: 'primary', type: 'submit', textContent: t('scheduleLesson') }))
-  );
-  lessonForm.onsubmit = async (ev) => {
-    ev.preventDefault();
+  const lessonWho = async () => {
     const group = [first.value, ...others.map((o) => o.value)].filter((id, i, all) => id && all.indexOf(id) === i);
-    if (!group.length && !guest.value.trim()) return flash(t('needName'), true);
+    if (!group.length && !guest.value.trim()) return flash(t('needName'), true), false;
+    return true;
+  };
+  const saveLesson = async () => {
+    const group = [first.value, ...others.map((o) => o.value)].filter((id, i, all) => id && all.indexOf(id) === i);
     if (await recheck()) return flash(t('hallBlocked'), true);
     await get(db!.rpc('record_lesson', {
       l: { trainer_id: trainer.value, held_on: date.value, start_time: time.value, minutes: Number(minutes.value), hall: hall.value, price: price.value, note: note.value.trim(), guest_name: guest.value.trim() },
@@ -443,18 +483,7 @@ export async function scheduleView(arg?: string, focus?: string) {
   const rNote = h('input', { type: 'text' });
   const rTitle = h('input', { type: 'text' });
   const rFull = h('input', { type: 'checkbox' });
-  const rentalForm = h('form', { className: 'stack' },
-    h('h2', { textContent: t('addRental') }),
-    h('div', { className: 'grid' },
-      field(t('date'), rDate), field(t('time'), rTime), field(t('minutes'), rMinutes), field(t('hall'), rHall),
-      field(t('who'), rWho), field(t('title'), rTitle), field(t('price'), rPrice), field(t('comment'), rNote, 'wide')
-    ),
-    h('label', { className: 'row' }, rFull, t('fullRental'), h('small', { className: 'muted', textContent: ` — ${t('fullRentalHint')}` })),
-    h('div', {}, h('button', { className: 'primary', type: 'submit', textContent: t('addRental') }))
-  );
-  rentalForm.onsubmit = async (ev) => {
-    ev.preventDefault();
-    if (!rWho.text) return flash(t('needName'), true);
+  const saveRental = async () => {
     const saved = await ok(db!.from('rentals').insert({ held_on: rDate.value, start_time: rTime.value, minutes: Number(rMinutes.value), hall: rHall.value, who: rWho.text, title: rTitle.value.trim(), student_id: rWho.value || null, price: rPrice.value === '' ? null : Number(rPrice.value), note: rNote.value.trim(), full_hall: rFull.checked }));
     if (saved) goTo(rDate.value);
   };
@@ -467,17 +496,9 @@ export async function scheduleView(arg?: string, focus?: string) {
   const eHall = select(halls.map((x): [string, string] => [x, x]), halls[0] ?? '', () => {});
   const eTrainer = select([['', '—'], ...trainerOptions], '', () => {});
   const ePrice = h('input', { type: 'number', min: 0, step: 'any', className: 'num', required: true });
-  const eventForm = h('form', { className: 'stack' },
-    h('h2', { textContent: t('addEvent') }),
-    h('div', { className: 'grid' },
-      field(t('title'), eTitle, 'wide'), field(t('date'), eDate), field(t('time'), eTime), field(t('minutes'), eMinutes),
-      field(t('hall'), eHall), field(t('trainer'), eTrainer), field(t('pricePerEntry'), ePrice)
-    ),
-    h('div', {}, h('button', { className: 'primary', type: 'submit', textContent: t('addEvent') }))
-  );
-  eventForm.onsubmit = async (ev) => {
-    ev.preventDefault();
-    const saved = await ok(db!.from('events').insert({ title: eTitle.value.trim(), held_on: eDate.value, start_time: eTime.value, minutes: Number(eMinutes.value), hall: eHall.value, trainer_id: eTrainer.value || null, price: Number(ePrice.value) || 0 }));
+  const eClientPrice = h('input', { type: 'number', min: 0, step: 'any', className: 'num', placeholder: '=' });
+  const saveEvent = async () => {
+    const saved = await ok(db!.from('events').insert({ title: eTitle.value.trim(), held_on: eDate.value, start_time: eTime.value, minutes: Number(eMinutes.value), hall: eHall.value, trainer_id: eTrainer.value || null, price: Number(ePrice.value) || 0, client_price: eClientPrice.value === '' ? null : Number(eClientPrice.value) }));
     if (saved) goTo(eDate.value);
   };
 
@@ -499,19 +520,64 @@ export async function scheduleView(arg?: string, focus?: string) {
     ))
   );
 
-  // The add forms open in windows over the week, from the buttons beside its dates.
-  const popup = (label: Key, form: HTMLElement) => {
-    const status = () => document.getElementById('status')!;
-    const dlg = h('dialog', { className: 'popup sched-pop' },
-      h('button', { type: 'button', className: 'popup-close', textContent: '×', ariaLabel: t('close'), onclick: () => dlg.close() }), form);
-    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // the dimmed area outside
-    dlg.addEventListener('close', () => document.getElementById('view')!.after(status())); // messages show over the page again
-    const btn = h('button', { type: 'button', className: 'primary', textContent: t(label), onclick: () => { dlg.append(status()); dlg.showModal(); } });
-    return { dlg, btn };
+  // ── New event: one button, then step by step: what it is, who, when and where, the price ──
+  type Step = { title: Key; parts: Part[]; check?: () => boolean | Promise<boolean> };
+  const flows: Record<'lesson' | 'event' | 'rental', { label: Key; steps: Step[]; save: () => Promise<unknown> }> = {
+    lesson: { label: 'kindLesson', save: saveLesson, steps: [
+      { title: 'stepWho', check: lessonWho, parts: [field(t('trainer'), trainer), field(t('student'), first), field(t('secondStudent'), h('div', { className: 'row' }, ...others), 'full'),
+        field(t('guestName'), guest), h('p', { className: 'muted full', textContent: t('wizLessonWho') })] },
+      { title: 'stepWhen', check: async () => !(await recheck()) || (flash(t('hallBlocked'), true), false), parts: [field(t('date'), date), field(t('time'), time), field(t('minutes'), minutes), field(t('hall'), hall), h('div', { className: 'full' }, notice.el)] },
+      { title: 'stepMoney', parts: [field(t('price'), price), field(t('comment'), note, 'wide'), h('p', { className: 'muted full', textContent: t('lessonPriceHint') })] },
+    ] },
+    event: { label: 'kindEvent', save: saveEvent, steps: [
+      { title: 'stepWhat', parts: [field(t('title'), eTitle, 'wide'), field(t('trainer'), eTrainer)] },
+      { title: 'stepWhen', parts: [field(t('date'), eDate), field(t('time'), eTime), field(t('minutes'), eMinutes), field(t('hall'), eHall)] },
+      { title: 'stepMoney', parts: [field(t('guestPrice'), ePrice), field(t('clientPrice'), eClientPrice), h('p', { className: 'muted full', textContent: t('wizEventMoney') })] },
+    ] },
+    rental: { label: 'kindRental', save: saveRental, steps: [
+      { title: 'stepWho', check: () => !!rWho.text || (flash(t('needName'), true), false), parts: [field(t('who'), rWho, 'wide'), field(t('title'), rTitle), h('p', { className: 'muted full', textContent: t('wizRentalWho') })] },
+      { title: 'stepWhen', parts: [field(t('date'), rDate), field(t('time'), rTime), field(t('minutes'), rMinutes), field(t('hall'), rHall),
+        h('label', { className: 'row full' }, rFull, t('fullRental'), h('small', { className: 'muted', textContent: ` — ${t('fullRentalHint')}` }))] },
+      { title: 'stepMoney', parts: [field(t('price'), rPrice), field(t('comment'), rNote, 'wide')] },
+    ] },
   };
-  const lessonPop = popup('btnLesson', lessonForm);
-  const eventPop = popup('btnEvent', eventForm);
-  const rentalPop = popup('btnRental', rentalForm);
+  let kind: keyof typeof flows | '' = '';
+  let step = 0;
+  const wiz = h('form', { className: 'stack wizard' });
+  const drawWiz = () => {
+    if (!kind) return wiz.replaceChildren(
+      h('h2', { textContent: t('newEvent') }),
+      h('p', { className: 'muted', textContent: t('wizWhat') }),
+      h('div', { className: 'wiz-kinds' }, ...(['lesson', 'event', 'rental'] as const).map((k) =>
+        h('button', { type: 'button', className: 'wiz-kind', textContent: t(flows[k].label), onclick: () => { kind = k; step = 0; drawWiz(); } })))
+    );
+    const f = flows[kind];
+    const last = step === f.steps.length - 1;
+    wiz.replaceChildren(
+      h('h2', { textContent: t(f.label) }),
+      h('ol', { className: 'wiz-steps' }, ...f.steps.map((x, i) => h('li', { className: i === step ? 'on' : i < step ? 'done' : '', textContent: t(x.title) }))),
+      h('div', { className: 'grid' }, ...f.steps[step].parts),
+      h('div', { className: 'row' },
+        h('button', { type: 'button', textContent: t('wizBack'), onclick: () => { if (step) step--; else kind = ''; drawWiz(); } }),
+        h('span', { className: 'grow' }),
+        h('button', { type: 'submit', className: 'primary', textContent: t(last ? 'save' : 'wizNext') }))
+    );
+    wiz.querySelector<HTMLElement>('.grid input, .grid select')?.focus();
+  };
+  // The browser checks the step's required fields before this runs; hidden steps are not on the page, so only this one counts.
+  wiz.onsubmit = async (ev) => {
+    ev.preventDefault();
+    if (!kind) return;
+    const f = flows[kind];
+    if (f.steps[step].check && !(await f.steps[step].check!())) return;
+    if (step < f.steps.length - 1) { step++; drawWiz(); } else await f.save();
+  };
+  const status = () => document.getElementById('status')!;
+  const newDlg = h('dialog', { className: 'popup sched-pop' },
+    h('button', { type: 'button', className: 'popup-close', textContent: '×', ariaLabel: t('close'), onclick: () => newDlg.close() }), wiz);
+  newDlg.addEventListener('click', (e) => { if (e.target === newDlg) newDlg.close(); }); // the dimmed area outside
+  newDlg.addEventListener('close', () => document.getElementById('view')!.after(status())); // messages show over the page again
+  const newBtn = h('button', { type: 'button', className: 'primary', textContent: t('btnNewEvent'), onclick: () => { kind = ''; step = 0; drawWiz(); newDlg.append(status()); newDlg.showModal(); } });
 
   // Under the grid: what is not on it — cancelled lessons and classes, lessons without a time.
   const offLessons = lessons.filter((l) => !l.start_time || l.status === 'cancelled');
@@ -527,7 +593,7 @@ export async function scheduleView(arg?: string, focus?: string) {
         h('a', { href: `#/lessons/${addDays(start, 7)}`, className: 'btn', textContent: '›', ariaLabel: addDays(start, 7) }),
         !dates.includes(today()) && h('a', { href: '#/lessons', className: 'btn', textContent: t('thisWeek') }),
         h('span', { className: 'grow' }),
-        lessonPop.btn, eventPop.btn, rentalPop.btn
+        newBtn
       ),
       overdue.length > 0 && h('p', { className: 'warn' }, `${t('needsConfirming')} `,
         ...overdue.flatMap((w, i) => [i > 0 && ', ', h('a', { href: `#/lessons/${w}`, textContent: fmt(w, { day: 'numeric', month: 'short' }) })])),
@@ -546,6 +612,6 @@ export async function scheduleView(arg?: string, focus?: string) {
         ))
       )
     ),
-    lessonPop.dlg, eventPop.dlg, rentalPop.dlg
+    newDlg
   );
 }

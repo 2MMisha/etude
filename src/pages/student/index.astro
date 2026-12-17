@@ -192,6 +192,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
         <div id="push"></div>
         <div id="holiday"></div>
         <div id="bday"></div>
+        <div id="mclasses"></div>
         <div id="next"></div>
         <div id="eventsHome"></div>
         <h2 id="newsTitle"></h2>
@@ -337,6 +338,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
           reqTitle: 'בקשה לשיעור פרטי או להשכרת אולם', reqOnly: 'זו בקשה בלבד ולא הזמנה — ניצור איתכם קשר כדי לאשר את המועד.', reqType: 'מה מעניין אתכם?', private: 'שיעור פרטי', rental: 'השכרת אולם',
           fullName: 'שם מלא', phone: 'טלפון', phoneBad: 'הזינו מספר טלפון תקין', nameBad: 'הזינו שם מלא', pickOne: 'בחרו אחת מהאפשרויות', trainer: 'עם איזה מאמן?', date: 'תאריך', dateBad: 'בחרו תאריך מהיום והלאה', from: 'משעה', to: 'עד שעה', toBad: 'שעת הסיום צריכה להיות אחרי שעת ההתחלה', hall: 'איזה אולם?', note: 'הערה (לא חובה)', time: 'שעות', type: 'סוג הבקשה', trainerS: 'מאמן', length: 'משך השיעור', lengthS: 'משך', min: 'דק׳', hallS: 'אולם', noteS: 'הערה',
           continue: 'המשך', sumTitle: 'בדקו את הבקשה', editReq: 'עריכה', send: 'שליחת הבקשה', sending: 'שולחים…', sendErr: 'השליחה נכשלה. בדקו את החיבור לאינטרנט או שלחו את הבקשה בוואטסאפ.', viaWa: 'שליחה בוואטסאפ',
+          mcTitle: 'כיתות אמן', mcIn: 'רשומים', mcClosed: 'ההרשמה סגורה', mcPlaces: 'מקומות:',
           events: 'אירועים', allEvents: 'כל האירועים', eventsSub: 'כל האירועים ביומן — חדשים יתווספו לבד', addCal: 'הוספה ליומן', allDay: 'כל היום',
           music: 'מוזיקה לשיעורים', forAll: 'לכולם', bdayToday: 'היום יום הולדת!', bdayWish: 'מזל טוב ל{names}!', bdaySoon: 'ימי הולדת בקרוב',
           pushTitle: 'התראות מהסטודיו', pushText: 'הודעות חשובות, חדשות, אירועים ותזכורת לתשלום — ישר לטלפון.', pushOn: 'הפעלת התראות',
@@ -361,6 +363,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
           reqTitle: 'Private lesson or hall rental request', reqOnly: "This is only a request, not a booking — we'll get in touch to confirm the time.", reqType: 'What would you like?', private: 'Private lesson', rental: 'Hall rental',
           fullName: 'Full name', phone: 'Phone', phoneBad: 'Enter a valid phone number', nameBad: 'Enter your full name', pickOne: 'Choose one of the options', trainer: 'With which trainer?', date: 'Date', dateBad: 'Choose a date from today on', from: 'From', to: 'To', toBad: 'The end time must be after the start', hall: 'Which hall?', note: 'Comment (optional)', time: 'Time', type: 'Request', trainerS: 'Trainer', length: 'Lesson length', lengthS: 'Length', min: 'min', hallS: 'Hall', noteS: 'Comment',
           continue: 'Next', sumTitle: 'Check your request', editReq: 'Edit', send: 'Send request', sending: 'Sending…', sendErr: "Couldn't send. Check your connection or send the request on WhatsApp.", viaWa: 'Send on WhatsApp',
+          mcTitle: 'Master classes', mcIn: 'signed up', mcClosed: 'sign-up closed', mcPlaces: 'places:',
           events: 'Events', allEvents: 'All events', eventsSub: 'All events in your calendar — new ones appear by themselves', addCal: 'Add to calendar', allDay: 'All day',
           music: 'Music for classes', forAll: 'For everyone', bdayToday: "It's a birthday today!", bdayWish: 'Happy birthday, {names}!', bdaySoon: 'Birthdays coming up',
           pushTitle: 'Studio notifications', pushText: 'Important notices, news, events and the payment reminder — straight to your phone.', pushOn: 'Turn on notifications',
@@ -385,6 +388,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
           reqTitle: 'Заявка на личный урок или аренду зала', reqOnly: 'Это только просьба, а не бронирование — мы свяжемся с вами, чтобы подтвердить время.', reqType: 'Что вас интересует?', private: 'Личный урок', rental: 'Аренда зала',
           fullName: 'Полное имя', phone: 'Телефон', phoneBad: 'Введите правильный номер телефона', nameBad: 'Введите имя и фамилию', pickOne: 'Выберите один из вариантов', trainer: 'С каким тренером?', date: 'Дата', dateBad: 'Выберите дату не раньше сегодняшней', from: 'С', to: 'До', toBad: 'Время окончания должно быть позже начала', hall: 'Какой зал?', note: 'Комментарий (необязательно)', time: 'Время', type: 'Заявка', trainerS: 'Тренер', length: 'Длительность урока', lengthS: 'Длительность', min: 'мин', hallS: 'Зал', noteS: 'Комментарий',
           continue: 'Далее', sumTitle: 'Проверьте заявку', editReq: 'Изменить', send: 'Отправить заявку', sending: 'Отправляем…', sendErr: 'Не получилось отправить. Проверьте интернет или отправьте заявку в WhatsApp.', viaWa: 'Отправить в WhatsApp',
+          mcTitle: 'Мастер-классы', mcIn: 'вы записаны', mcClosed: 'запись закрыта', mcPlaces: 'мест:',
           events: 'События', allEvents: 'Все события', eventsSub: 'Все события в календаре — новые появятся сами', addCal: 'Добавить в календарь', allDay: 'Весь день',
           music: 'Музыка к занятиям', forAll: 'Для всех', bdayToday: 'Сегодня день рождения!', bdayWish: 'Поздравляем: {names}!', bdaySoon: 'Скоро день рождения',
           pushTitle: 'Уведомления от студии', pushText: 'Важные объявления, новости, мероприятия и напоминание об оплате — сразу на телефон.', pushOn: 'Включить уведомления',
@@ -587,6 +591,10 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
         $('bday').innerHTML =
           (todays.length ? `<div class="card sa-bday">${icon('cake')}<div><h2>${t.bdayToday}</h2><p dir="auto">${esc(t.bdayWish.replace('{names}', todays.join(', ')))}</p></div></div>` : '') +
           (soon.length ? `<div class="card sa-soon"><h3 class="sa-soon__t">${icon('cake')}${t.bdaySoon}</h3><ul>${soon.map((b) => `<li><b dir="auto">${esc(b.name)}</b><span class="hint">${esc(dayName(isoOf(b.d)))}</span></li>`).join('')}</ul></div>` : '');
+        // Master classes the studio shows in the app (family_events): each opens its sign-up page.
+        $('mclasses').innerHTML = ownOnly && mclasses.length
+          ? `<div class="card"><h2>${t.mcTitle}</h2><ul class="list">${mclasses.map((m) => `<li><a href="/student/signup/?e=${encodeURIComponent(m.id)}"><b dir="auto">${esc(m.title)}</b><span class="hint">${esc(dayName(m.held_on))} ${esc(m.start_time.slice(0, 5))}${Number(m.price) > 0 ? ` · ${Number(m.price)} ₪` : ''}${m.mine.length ? ` · ✓ ${t.mcIn}` : m.state === 'closed' ? ` · ${t.mcClosed}` : m.places_left != null ? ` · ${t.mcPlaces} ${Number(m.places_left)}` : ''}</span></a></li>`).join('')}</ul></div>`
+          : '';
         const evs = upcomingEvents();
         $('eventsHome').innerHTML = evs.length
           ? `<div class="sa-head"><h2>${t.events}</h2>${evs.length > 3 ? `<a href="#events">${t.allEvents}</a>` : ''}</div><ul class="list">${evs.slice(0, 3).map(eventItem).join('')}</ul>`
@@ -1123,6 +1131,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
       const crm = SUPABASE_URL && SUPABASE_KEY ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
       let ownOnly = false;
       let known = !crm; // false until the account and its schedule have been asked for: until then, outlines instead of "sign in"
+      let mclasses: any[] = []; // master classes shown in the app, for a signed-in family
       let owes = 0; // what the signed-in family still has to pay (the payment banner shows only then)
       async function loadTimetable() {
         if (!crm) return;
@@ -1164,6 +1173,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
             const r = st.reminder ?? {};
             data.payment = { ...data.payment, day: Number(r.day) || data.payment.day, before: Number(r.before ?? data.payment.before), after: Number(r.after ?? data.payment.after) };
           }
+          mclasses = (await crm.rpc('family_events')).data ?? [];
           const bd = await crm.rpc('school_birthdays');
           if (Array.isArray(bd.data))
             data.birthdays = bd.data.map((b: any) => ({ name: (lang === 'he' ? b.he : b.en || b.he) || b.he, he: b.he, en: b.en, day: b.day, month: b.month }));

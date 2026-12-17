@@ -476,7 +476,9 @@ const signUp = (id, form) => pub('public_signup', [id, JSON.stringify(form)]);
 assert.equal(await signUp(open.id, { name_en: 'Dana Levi', phone: '054-111-2222' }), 'closed');
 await as('admin', 'update public.events set public_signup = true where id = $1', [open.id]);
 // Switched on: its public details, and nothing about who is coming.
-assert.deepEqual(await pub('public_event', [open.id]), { title: 'Open class', held_on: '2027-03-01', start_time: '18:00:00', minutes: 60, hall: 'Big Hall', price: 90, trainer: 'Roman', state: 'open' });
+const { fields: defaultFields, ...shown } = await pub('public_event', [open.id]);
+assert.deepEqual(shown, { title: 'Open class', held_on: '2027-03-01', start_time: '18:00:00', minutes: 60, hall: 'Big Hall', price: 90, client_price: 90, trainer: 'Roman', state: 'open', pairs: false, places_left: 2, early_until: null, signup_until: null });
+assert.deepEqual(defaultFields.map((f) => f.key), ['id_number', 'comment']); // the form as it was; email is in the base form now
 // A sign-up needs at least one real-looking name and a phone; what else is given must look right.
 for (const form of [
   { phone: '054-111-2222', id_number: '123456782' }, // no name in any language
@@ -508,6 +510,35 @@ assert.equal((await pub('public_event', [gone.id])).state, 'closed');
 for (const table of ['events', 'entries', 'clients', 'students']) await denied(as('anon', `select * from public.${table}`), /permission denied/);
 await denied(as('anon', `select public.add_entry('{}'::jsonb)`), /permission denied|row-level security|null value/);
 await as('admin', 'delete from public.events where id in ($1, $2)', [open.id, gone.id]);
+// An event with its own fields: each answer is checked by its type, required ones must be there.
+const custom = await ins('events', { title: 'Party', held_on: '2027-03-02', start_time: '20:00', minutes: 60, price: 0, public_signup: true, signup_fields: JSON.stringify([
+  { key: 'f1', type: 'counter', required: true, label: { en: 'How many people' } },
+  { key: 'f2', type: 'choice', required: false, options: ['Latin', 'Standard'], label: { en: 'Style' } },
+  { key: 'f3', type: 'yesno', required: true, label: { en: 'I agree' } },
+  { key: 'f4', type: 'number', required: false, label: { en: 'Age' } },
+]) });
+const who = { name_en: 'Dana Levi', phone: '054-111-2222' };
+for (const extra of [{}, { f1: '0', f3: 'yes' }, { f1: '2', f3: 'no' }, { f1: '2', f3: 'yes', f2: 'Salsa' }, { f1: 'x', f3: 'yes' }, { f1: '2', f3: 'yes', f4: 'old' }])
+  assert.equal(await signUp(custom.id, { ...who, ...extra }), 'invalid', JSON.stringify(extra));
+assert.equal(await signUp(custom.id, { ...who, f1: '3', f2: 'Latin', f3: 'yes', f4: '30', id_number: 'ignored' }), 'ok');
+assert.deepEqual((await one('admin', 'select details from public.entries where event_id = $1', [custom.id])).details, { name_en: 'Dana Levi', f1: '3', f2: 'Latin', f3: 'yes', f4: '30' });
+// A phone or an email: neither is refused, an email alone is enough and is recognised again; no partner unless the event takes pairs.
+assert.equal(await signUp(custom.id, { name_en: 'Noa', f1: '1', f3: 'yes' }), 'invalid');
+assert.equal(await signUp(custom.id, { name_en: 'Noa Bar', email: 'Noa@x.co', f1: '1', f3: 'yes', partner: 'Avi' }), 'invalid');
+assert.equal(await signUp(custom.id, { name_en: 'Noa Bar', email: 'Noa@x.co', f1: '1', f3: 'yes' }), 'ok');
+assert.equal(await signUp(custom.id, { name_en: 'Noa B', email: 'noa@x.co', f1: '1', f3: 'yes' }), 'already');
+// Pairs: the partner is a second guest entry, two places; a deadline that has passed closes it; early price.
+await as('admin', `update public.events set pairs = true, capacity = 3, early_off = 20, early_until = '2099-01-01', client_price = 50, price = 90 where id = $1`, [custom.id]);
+assert.equal((await pub('public_event', [custom.id])).price, 70);
+assert.equal((await pub('public_event', [custom.id])).client_price, 30);
+assert.equal(await signUp(custom.id, { name_en: 'Tal Or', phone: '052-999-8888', f1: '1', f3: 'yes', partner: 'Gil Or' }), 'full');
+await as('admin', 'update public.events set capacity = 4 where id = $1', [custom.id]);
+assert.equal(await signUp(custom.id, { name_en: 'Tal Or', phone: '052-999-8888', f1: '1', f3: 'yes', partner: 'Gil Or' }), 'ok');
+assert.deepEqual((await one('admin', `select guest_name, amount::float, partner_of is not null p from public.entries where event_id = $1 and guest_name = 'Gil Or'`, [custom.id])), { guest_name: 'Gil Or', amount: 70, p: true });
+await as('admin', `update public.events set signup_until = now() - interval '1 minute' where id = $1`, [custom.id]);
+assert.equal((await pub('public_event', [custom.id])).state, 'closed');
+assert.equal(await signUp(custom.id, { name_en: 'Late One', phone: '050-121-2121', f1: '1', f3: 'yes' }), 'closed');
+await as('admin', 'delete from public.events where id = $1', [custom.id]);
 
 // ── Stage 3b: a trainer in their own app ─────────────────────────────────────
 // The "trainer" login is linked to Misha. Everything goes through functions; the tables stay shut.
@@ -1229,6 +1260,33 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   assert.equal((await db.query(`select public.site_rebuild_check(interval '0') r`)).rows[0].r, 'nothing new', 'one ask per burst of changes');
   for (const who of ['nobody', 'anon']) await denied(as(who, `select public.site_rebuild_check()`), /permission denied/);
   for (const who of ['nobody', 'anon']) await denied(as(who, `select * from public.site_rebuild`), /permission denied/);
+}
+
+// A signed-in family signs up its own students to a master class shown in the app; the entry is a charge on its account.
+{
+  const ev = await ins('events', { title: 'Family class', held_on: '2027-04-01', start_time: '18:00', minutes: 60, price: 100, client_price: 80, in_app: true, capacity: 3,
+    signup_fields: JSON.stringify([{ key: 'id_number', type: 'id', required: true, label: { en: 'ID' } }, { key: 'f1', type: 'text', required: true, label: { en: 'Shoe size' } }]) });
+  assert.ok((await one('client', 'select public.family_events() e')).e.some((x) => x.id === ev.id && Number(x.price) === 80), 'in the app at the client price');
+  assert.equal((await one('nobody', 'select public.family_events() e')).e.length, 0, 'not for a stranger');
+  assert.equal(await pub('public_event', [ev.id]), null, 'not public: no link');
+  const sign = (who, sids, answers = {}, partner = null) =>
+    one(who, 'select public.family_event_signup($1, $2, $3, $4) r', [ev.id, sids, partner && JSON.stringify(partner), JSON.stringify(answers)]).then((x) => x.r);
+  const mine = (await one('client', 'select array(select public.my_students()) a')).a;
+  const other = (await one('admin', 'select id from public.students where not (id = any ($1)) limit 1', [mine])).id;
+  assert.equal(await sign('client', [other], { [other]: { f1: '1', id_number: '123456782' } }), 'invalid', "another family's student");
+  assert.equal(await sign('nobody', [mine[0]]), 'invalid', 'a stranger');
+  assert.deepEqual((await one('client', 'select public.my_signup_people() p')).p.map((x) => x.id).sort(), [...mine].sort(), 'its own students only');
+  assert.equal((await one('nobody', 'select public.my_signup_people() p')).p.length, 0);
+  assert.equal(await sign('client', [mine[0]], {}), 'invalid', 'a required field missing');
+  assert.equal(await sign('client', [mine[0]], { [mine[0]]: { f1: '38', id_number: '123456782' } }, { name: 'Guest' }), 'invalid', 'no pairs here');
+  assert.equal(await sign('client', [mine[0]], { [mine[0]]: { f1: '38', id_number: '123456782' } }), 'ok');
+  const row = await one('admin', 'select x.details, c.amount::float from public.entries x join public.charges c on c.entry_id = x.id where x.event_id = $1 and x.student_id = $2', [ev.id, mine[0]]);
+  assert.equal(row.amount, 80);
+  assert.equal(row.details.f1, '38');
+  assert.equal(await sign('client', [mine[0]], { [mine[0]]: { f1: '38', id_number: '123456782' } }), 'already');
+  assert.ok((await one('client', 'select public.family_events() e')).e.find((x) => x.id === ev.id).mine.includes(mine[0]), 'shown as signed up');
+  await denied(as('anon', 'select public.family_event_signup($1, $2)', [ev.id, mine]), /permission denied/);
+  await as('admin', 'delete from public.events where id = $1', [ev.id]);
 }
 
 console.log('access rules: all checks passed');

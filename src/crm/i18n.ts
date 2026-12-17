@@ -5,6 +5,12 @@ export const LANGS: Lang[] = ['he', 'ru', 'en'];
 export const LOCALE: Record<Lang, string> = { he: 'he-IL', ru: 'ru-RU', en: 'en-GB' };
 
 const en = {
+  guestPrice: 'Price for a guest', clientPrice: 'Price for our students (empty = the same)', earlyOff: 'Early sign-up: ₪ off', earlyUntil: 'Early price until', signupUntil: 'Sign-up closes', showInApp: 'Show in the students\' app (sign-up there)', allowPairs: 'Sign up as a couple', partnerOf: 'partner',
+  btnNewEvent: '＋ New event', newEvent: 'New event', wizWhat: 'What are you adding?', kindLesson: 'Private lesson', kindEvent: 'Master class (or just a one-time event)', kindRental: 'Hall rental',
+  stepWhat: 'What', stepWho: 'Who', stepWhen: 'When and where', stepMoney: 'Price', wizBack: 'Back', wizNext: 'Next',
+  wizLessonWho: 'The students in the lesson are charged on their family accounts; a guest (not a client) pays at the studio.', wizRentalWho: 'Choose a student from the list and the rental goes on that family\'s account; or type any name for a guest who pays here.', wizEventMoney: 'Each entry is charged this price. Who comes is added later, or they sign up online.',
+  signupForm: 'Sign-up form', fieldType: 'Field type', yes: 'yes', no: 'no', signupFormHint: 'Name and phone are always asked. What else to ask:', addField: '＋ Field', fieldTitle: 'Title', fieldRequired: 'Required', fieldOptions: 'Choices, separated by commas', fieldNoTitle: 'Give the field a title in at least one language.',
+  ftText: 'Text (one line)', ftTextarea: 'Text (several lines)', ftNumber: 'Number', ftCounter: 'Counter (0–99)', ftPhone: 'Phone', ftEmail: 'Email', ftId: 'ID / passport number', ftDate: 'Date', ftYesno: 'Tick (yes / no)', ftChoice: 'Choice from a list',
   trainerFull: 'The trainer gets the full amount, even with a discount',
   till: 'Receipt 58 mm', tillUsb: 'USB', tillBt: 'Bluetooth', tillFile: 'File (.bin)', tillSent: 'Sent to the receipt printer.', tillFileHint: 'The receipt was saved as a .bin file. On the Mac print it with:  lp -d GEZHI_micro_printer -o raw <file>', tillTest: 'Test receipt', rcSignature: 'Signature', rcThanks: 'Thank you!',
   more: 'More', filters: 'Filters', call: 'Call', loading: 'Loading…',
@@ -103,7 +109,7 @@ const en = {
   entries: "One-time entries",
   pricePerEntry: "Price per entry",
   title: "Title",
-  addEvent: "Add a one-time group (master class)",
+ 
   gridHint: "Click anything on the table to change it; hold a lesson or a rental and drag it to move it. ★ = one-time group, ✎ = changed for this date, ✓ = took place, ✗ = missed but charged, ⚠ = waiting to be confirmed, 🔑 = rental.",
   noRate: "That trainer has no price for a lesson of this length.",
   backToUsual: "Back to the usual",
@@ -111,7 +117,7 @@ const en = {
   everyWeek: "Every week",
   onlyThisDate: "Only on",
   who: "Who",
-  addRental: "Add a hall rental",
+ 
   rent: "Rent",
   editInSettings: "change it in Settings",
   cancelledList: "Not on the table (cancelled, or no time set)",
@@ -154,13 +160,19 @@ const en = {
   voidReason: "Reason for voiding", voided: "Voided", refund: "Refund", refundReason: "Reason for the refund",
   noPayments: "No payments yet.", rcTitle: "Payment confirmation", rcRefund: "Refund confirmation", rcFrom: "Received from",
   rcTo: "Returned to", rcFor: "For", businessNo: "Business no.", print: "Print / save as PDF",
-  sendWhatsApp: "Send by WhatsApp", debtsTitle: "Who owes", btnLesson: "＋ Lesson", btnEvent: "＋ Master class", btnRental: "＋ Rental", services: "Services", guestDebts: "Not clients: still to pay", what: "What", noDebts: "Nobody owes anything.", remind: "Remind on WhatsApp",
+  sendWhatsApp: "Send by WhatsApp", debtsTitle: "Who owes", services: "Services", guestDebts: "Not clients: still to pay", what: "What", noDebts: "Nobody owes anything.", remind: "Remind on WhatsApp",
   remindText: "Hello {name}! A reminder from ETUDE Dance School: the balance to pay is {amount}. Thank you!", received: "Received", charged: "To pay for the month", stillOwed: "Still owed for the month",
   exportExcel: "Export to Excel", business: "School details on confirmations", bizNumber: "Business number",
 };
 export type Key = keyof typeof en;
 
 const ru: Record<Key, string> = {
+  guestPrice: 'Цена для гостя', clientPrice: 'Цена для наших учеников (пусто = та же)', earlyOff: 'Ранняя запись: скидка ₪', earlyUntil: 'Ранняя цена до', signupUntil: 'Запись закрывается', showInApp: 'Показать в приложении учеников (запись там)', allowPairs: 'Запись парой', partnerOf: 'партнёр',
+  btnNewEvent: '＋ Новое событие', newEvent: 'Новое событие', wizWhat: 'Что добавляем?', kindLesson: 'Индивидуальный урок', kindEvent: 'Мастер-класс (или просто разовое событие)', kindRental: 'Аренда зала',
+  stepWhat: 'Что', stepWho: 'Кто', stepWhen: 'Когда и где', stepMoney: 'Цена', wizBack: 'Назад', wizNext: 'Далее',
+  wizLessonWho: 'Ученикам урок ставится на счёт их семьи; гость (не клиент) платит в студии.', wizRentalWho: 'Выберите ученика из базы, и аренда встанет на счёт его семьи; или напишите любое имя: это гость, он платит здесь.', wizEventMoney: 'Каждому участнику ставится эта цена. Участников добавляют потом, или они записываются онлайн.',
+  signupForm: 'Форма записи', fieldType: 'Тип поля', yes: 'да', no: 'нет', signupFormHint: 'Имя и телефон спрашиваются всегда. Что ещё спросить:', addField: '＋ Поле', fieldTitle: 'Заголовок', fieldRequired: 'Обязательно', fieldOptions: 'Варианты через запятую', fieldNoTitle: 'Дайте полю заголовок хотя бы на одном языке.',
+  ftText: 'Текст (одна строка)', ftTextarea: 'Текст (несколько строк)', ftNumber: 'Число', ftCounter: 'Счётчик (0–99)', ftPhone: 'Телефон', ftEmail: 'Эл. почта', ftId: 'Номер удостоверения / паспорта', ftDate: 'Дата', ftYesno: 'Галочка (да / нет)', ftChoice: 'Выбор из списка',
   trainerFull: 'Тренер получает полную сумму, даже со скидкой',
   till: 'Чек 58 мм', tillUsb: 'USB', tillBt: 'Bluetooth', tillFile: 'Файл (.bin)', tillSent: 'Чек отправлен на принтер.', tillFileHint: 'Чек сохранён файлом .bin. На Mac напечатайте его командой:  lp -d GEZHI_micro_printer -o raw <файл>', tillTest: 'Пробный чек', rcSignature: 'Подпись', rcThanks: 'Спасибо!',
   more: 'Ещё', filters: 'Фильтры', call: 'Позвонить', loading: 'Загрузка…',
@@ -252,7 +264,7 @@ const ru: Record<Key, string> = {
   entries: "Разовые посещения",
   pricePerEntry: "Цена за участие",
   title: "Название",
-  addEvent: "Добавить разовую группу (мастер-класс)",
+ 
   gridHint: "Нажмите на любую запись в таблице, чтобы изменить её; урок или аренду можно перенести: зажмите и перетащите. ★ = разовая группа, ✎ = изменено на эту дату, ✓ = состоялся, ✗ = пропущен, но оплачивается, ⚠ = ждёт отметки, 🔑 = аренда.",
   noRate: "У этого тренера нет цены для урока такой длительности.",
   backToUsual: "Вернуть как обычно",
@@ -260,7 +272,7 @@ const ru: Record<Key, string> = {
   everyWeek: "Каждую неделю",
   onlyThisDate: "Только",
   who: "Кто",
-  addRental: "Добавить аренду зала",
+ 
   rent: "Аренда",
   editInSettings: "изменить в настройках",
   cancelledList: "Не в таблице (отменены или без времени)",
@@ -303,12 +315,18 @@ const ru: Record<Key, string> = {
   voidReason: "Причина аннулирования", voided: "Аннулировано", refund: "Возврат", refundReason: "Причина возврата",
   noPayments: "Оплат пока нет.", rcTitle: "Подтверждение оплаты", rcRefund: "Подтверждение возврата", rcFrom: "Получено от",
   rcTo: "Возвращено", rcFor: "За что", businessNo: "Номер бизнеса", print: "Печать / сохранить PDF",
-  sendWhatsApp: "Отправить в WhatsApp", debtsTitle: "Кто должен", btnLesson: "＋ Урок", btnEvent: "＋ Мастер-класс", btnRental: "＋ Аренда", services: "Услуги", guestDebts: "Не клиенты: ещё не оплатили", what: "Что", noDebts: "Никто ничего не должен.", remind: "Напомнить в WhatsApp",
+  sendWhatsApp: "Отправить в WhatsApp", debtsTitle: "Кто должен", services: "Услуги", guestDebts: "Не клиенты: ещё не оплатили", what: "Что", noDebts: "Никто ничего не должен.", remind: "Напомнить в WhatsApp",
   remindText: "Здравствуйте, {name}! Напоминание от школы танцев ETUDE: к оплате {amount}. Спасибо!", received: "Получено", charged: "К оплате за месяц", stillOwed: "Не оплачено за месяц",
   exportExcel: "Выгрузить в Excel", business: "Данные школы на подтверждениях", bizNumber: "Номер бизнеса",
 };
 
 const he: Record<Key, string> = {
+  guestPrice: 'מחיר לאורח/ת', clientPrice: 'מחיר לתלמידים שלנו (ריק = אותו מחיר)', earlyOff: 'הרשמה מוקדמת: הנחה ב-₪', earlyUntil: 'מחיר מוקדם עד', signupUntil: 'ההרשמה נסגרת', showInApp: 'להציג באפליקציית התלמידים (הרשמה שם)', allowPairs: 'הרשמה בזוג', partnerOf: 'בן/בת זוג',
+  btnNewEvent: '＋ אירוע חדש', newEvent: 'אירוע חדש', wizWhat: 'מה מוסיפים?', kindLesson: 'שיעור פרטי', kindEvent: 'כיתת אמן (או סתם אירוע חד-פעמי)', kindRental: 'השכרת אולם',
+  stepWhat: 'מה', stepWho: 'מי', stepWhen: 'מתי ואיפה', stepMoney: 'מחיר', wizBack: 'חזרה', wizNext: 'הבא',
+  wizLessonWho: 'התלמידים בשיעור מחויבים בחשבון המשפחה; אורח/ת (לא לקוח/ה) משלם/ת בסטודיו.', wizRentalWho: 'בחרו תלמיד/ה מהרשימה וההשכרה תיכנס לחשבון המשפחה; או כתבו כל שם לאורח/ת שמשלם/ת כאן.', wizEventMoney: 'כל משתתף/ת מחויב/ת במחיר הזה. את המשתתפים מוסיפים אחר כך, או שהם נרשמים אונליין.',
+  signupForm: 'טופס הרשמה', fieldType: 'סוג שדה', yes: 'כן', no: 'לא', signupFormHint: 'שם וטלפון נשאלים תמיד. מה עוד לשאול:', addField: '＋ שדה', fieldTitle: 'כותרת', fieldRequired: 'חובה', fieldOptions: 'אפשרויות, מופרדות בפסיקים', fieldNoTitle: 'תנו לשדה כותרת לפחות בשפה אחת.',
+  ftText: 'טקסט (שורה אחת)', ftTextarea: 'טקסט (כמה שורות)', ftNumber: 'מספר', ftCounter: 'מונה (0–99)', ftPhone: 'טלפון', ftEmail: 'אימייל', ftId: 'מספר ת״ז / דרכון', ftDate: 'תאריך', ftYesno: 'סימון (כן / לא)', ftChoice: 'בחירה מרשימה',
   trainerFull: 'המאמן מקבל את הסכום המלא, גם עם הנחה',
   till: 'קבלה 58 מ״מ', tillUsb: 'USB', tillBt: 'Bluetooth', tillFile: 'קובץ (.bin)', tillSent: 'הקבלה נשלחה למדפסת.', tillFileHint: 'הקבלה נשמרה כקובץ .bin. במק מדפיסים אותה כך:  lp -d GEZHI_micro_printer -o raw <קובץ>', tillTest: 'קבלת ניסיון', rcSignature: 'חתימה', rcThanks: 'תודה!',
   more: 'עוד', filters: 'סינון', call: 'התקשרות', loading: 'טוען…',
@@ -400,7 +418,7 @@ const he: Record<Key, string> = {
   entries: "כניסות חד-פעמיות",
   pricePerEntry: "מחיר לכניסה",
   title: "כותרת",
-  addEvent: "הוספת קבוצה חד-פעמית (מאסטר קלאס)",
+ 
   gridHint: "לחצו על כל פריט בטבלה כדי לשנות אותו; שיעור או השכרה אפשר להזיז: ללחוץ ממושך ולגרור. ★ = קבוצה חד-פעמית, ✎ = שונה לתאריך הזה, ✓ = התקיים, ✗ = לא התקיים אך מחויב, ⚠ = ממתין לסימון, 🔑 = השכרה.",
   noRate: "למאמן/ת אין מחיר לשיעור באורך הזה.",
   backToUsual: "החזרה לרגיל",
@@ -408,7 +426,7 @@ const he: Record<Key, string> = {
   everyWeek: "כל שבוע",
   onlyThisDate: "רק ב-",
   who: "מי",
-  addRental: "הוספת השכרת אולם",
+ 
   rent: "השכרה",
   editInSettings: "לשנות בהגדרות",
   cancelledList: "לא בטבלה (בוטלו או ללא שעה)",
@@ -451,7 +469,7 @@ const he: Record<Key, string> = {
   voidReason: "סיבת הביטול", voided: "בוטל", refund: "החזר", refundReason: "סיבת ההחזר",
   noPayments: "עדיין אין תשלומים.", rcTitle: "אישור תשלום", rcRefund: "אישור החזר", rcFrom: "התקבל מאת",
   rcTo: "הוחזר ל", rcFor: "עבור", businessNo: "ע.מ", print: "הדפסה / שמירה כ-PDF",
-  sendWhatsApp: "שליחה בוואטסאפ", debtsTitle: "מי חייב", btnLesson: "＋ שיעור", btnEvent: "＋ מאסטר קלאס", btnRental: "＋ השכרה", services: "שירותים", guestDebts: "לא לקוחות: עוד לא שילמו", what: "מה", noDebts: "אף אחד לא חייב.", remind: "תזכורת בוואטסאפ",
+  sendWhatsApp: "שליחה בוואטסאפ", debtsTitle: "מי חייב", services: "שירותים", guestDebts: "לא לקוחות: עוד לא שילמו", what: "מה", noDebts: "אף אחד לא חייב.", remind: "תזכורת בוואטסאפ",
   remindText: "שלום {name}! תזכורת מסטודיו ETUDE: היתרה לתשלום היא {amount}. תודה!", received: "התקבל", charged: "לתשלום עבור החודש", stillOwed: "טרם שולם עבור החודש",
   exportExcel: "ייצוא לאקסל", business: "פרטי בית הספר על האישורים", bizNumber: "מספר עוסק",
 };

@@ -759,6 +759,12 @@ async function render() {
       const { error } = await db!.rpc('accept_invite', { tok });
       flash(error ? error.message : t('joinDone'), !!error);
     }
+    // Came from a master class's sign-up page ("Our student? Sign in"): back there once signed in.
+    const next = (() => { try { return localStorage.getItem('etude-next') ?? ''; } catch { return ''; } })();
+    if (signedIn && next) {
+      try { localStorage.removeItem('etude-next'); } catch { /* nothing kept */ }
+      if (/^\/(student\/)?signup\/\?e=[0-9a-f-]{36}$/i.test(next)) return location.replace(next);
+    }
     if (route === 'new') {
       editing = 'new';
       history.replaceState(null, '', '#/'); // so Save and Cancel come back to the account
