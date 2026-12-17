@@ -44,7 +44,8 @@ const localDT = (iso: string) => { const d = new Date(iso); return new Date(d.ge
 /** "Title · עברית": which language a field is for, still shown once something is typed. */
 const LANG_NAME = { he: 'עברית', ru: 'Русский', en: 'English' } as const;
 const inLang = (label: string, el: HTMLElement) => `${label} · ${LANG_NAME[(el as HTMLElement).lang as keyof typeof LANG_NAME] ?? ''}`;
-const signupLink = (eventId: string) => `${SITE.siteUrl}/signup/?e=${eventId}`;
+// Inside the students' app scope, so on Android an installed app opens it; /signup/ keeps working for links sent before.
+const signupLink = (eventId: string) => `${SITE.siteUrl}/student/signup/?e=${eventId}`;
 
 interface Entry { key: string; item: TimetableItem; lesson?: Row; group?: Row; rental?: Row; event?: Row }
 type Part = HTMLElement | false | null | undefined | '';
