@@ -52,7 +52,7 @@ export async function scheduleView(arg?: string, focus?: string) {
   const start = addDays(day, -weekdayOf(day));
   const end = addDays(start, 6);
   const dates = Array.from({ length: 7 }, (_, i) => addDays(start, i));
-  const [lessons, classes, slots, rentals, trainers, rates, students, settings, waiting, events, entries, guestPaid, entryPrices, asked, changes, earnings] = await Promise.all([
+  const [lessons, classes, slots, rentals, trainers, rates, students, settings, waiting, events, entries, guestPaid, entryPrices, asked, changes, earnings, groupList] = await Promise.all([
     get<Row[]>(db!.from('lessons').select('*, trainers(full_name), lesson_students(id, discount_pct, discount_ils, students(full_name, full_name_en))').gte('held_on', start).lte('held_on', end).order('held_on').order('start_time')),
     get<Row[]>(db!.rpc('group_classes_between', { d1: start, d2: end })),
     get<Row[]>(db!.from('group_slots').select('*')),
@@ -71,6 +71,7 @@ export async function scheduleView(arg?: string, focus?: string) {
     get<Row[]>(db!.from('lesson_requests').select('*, lessons(held_on, start_time, minutes, trainers(full_name), lesson_students(students(full_name, full_name_en)))').eq('status', 'pending').order('created_at')),
     // What each lesson earns its trainer: the rate times the part of the price charged after discounts.
     get<Row[]>(db!.from('lesson_earnings').select('lesson_id, earned').gte('held_on', start).lte('held_on', end)),
+    get<Row[]>(db!.from('groups').select('id, name').eq('archived', false).order('name')),
   ]);
   const entryPrice = Number(entryPrices[0]?.amount ?? 0);
   const halls: string[] = settings[0]?.value ?? [];
@@ -133,12 +134,12 @@ export async function scheduleView(arg?: string, focus?: string) {
     const guestName = h('input', { type: 'text', placeholder: t('name') });
     const who = studentPicker(students, '', (v) => (guestName.hidden = !!v), { empty: t('guest'), ariaLabel: t('student') });
     const amount = h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: defaultAmount, ariaLabel: t('amount') });
-    return [
-      h('h3', { textContent: `${t('entries')} (${list.length})` }),
-      ...list.map((e) => {
+    const waitingList = list.filter((e) => e.waiting);
+    const entryRow = (e: Row, no?: number) => {
         const paid = paidFor('entry_id', e.id);
         return h('div', { className: 'row' },
           h('span', { className: 'grow' },
+            no && `${no}. `,
             e.students ? h('a', { href: `#/client/${e.students.client_id}/pay`, textContent: nameIn(e.students) }) : e.guest_name,
             e.phone && ' · ', e.phone && h('a', { href: `tel:${e.phone}`, dir: 'ltr', textContent: e.phone }), ' · ', ltr(money(e.amount)),
             e.online && h('small', {}, t('signedOnline')),
@@ -150,10 +151,16 @@ export async function scheduleView(arg?: string, focus?: string) {
             }).join(' · ')),
             e.students ? h('small', {}, t('onClientAccount')) : paid >= Number(e.amount) && h('small', {}, `✓ ${t('paid')}`)
           ),
-          !e.students && paid < Number(e.amount) && guestPay(e.guest_name, what, Number(e.amount) - paid, { entry_id: e.id }),
+          !e.waiting && !e.students && paid < Number(e.amount) && guestPay(e.guest_name, what, Number(e.amount) - paid, { entry_id: e.id }),
+          !e.waiting && h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.came, onchange: (ev: Event) => { void ok(db!.from('entries').update({ came: (ev.target as HTMLInputElement).checked }).eq('id', e.id)); } }), t('evCame')),
           sureButton('×', () => done(ok(db!.from('entries').delete().eq('id', e.id))), { title: t('del'), ariaLabel: t('del') })
         );
-      }),
+    };
+    return [
+      h('h3', { textContent: `${t('entries')} (${list.length - waitingList.length})` }),
+      ...list.filter((e) => !e.waiting).map((e) => entryRow(e)),
+      waitingList.length > 0 && h('h3', { textContent: `${t('evWaitingList')} (${waitingList.length})` }),
+      ...waitingList.map((e, i) => entryRow(e, i + 1)),
       h('div', { className: 'row' }, who, guestName, amount, h('button', { type: 'button', textContent: t('addEntry'), onclick: async () => {
         if (!who.value && !guestName.value.trim()) return flash(t('needName'), true);
         await get(db!.rpc('add_entry', { e: { ...target, student_id: who.value, guest_name: who.value ? '' : guestName.value.trim(), amount: Number(amount.value) || 0 } }));
@@ -193,6 +200,17 @@ export async function scheduleView(arg?: string, focus?: string) {
         put();
       } }))
     );
+  };
+
+  // ── Tell the families about a master class (push to the students' app) ──
+  const notifyBlock = (e: Row) => {
+    const aud = select([['all', t('evAudAll')], ...groupList.map((g): [string, string] => [`g:${g.id}`, g.name]), ['kids', t('evAudKids')], ['adults', t('evAudAdults')]], 'all', () => {}, { ariaLabel: t('evNotify') });
+    return h('div', { className: 'row' }, h('strong', { textContent: t('evNotify') }), aud, h('button', { type: 'button', textContent: t('evSend'), onclick: async () => {
+      const v = aud.value;
+      const audience = v === 'all' ? { all: true } : v.startsWith('g:') ? { group_id: v.slice(2) } : { age: v };
+      const n = await get<number>(db!.rpc('event_announce', { eid: e.id, audience }));
+      flash(t('evSentTo').replace('{n}', String(n)));
+    } }));
   };
 
   // ── One-time groups (master classes) ──
@@ -280,6 +298,12 @@ export async function scheduleView(arg?: string, focus?: string) {
           });
         } })
       ),
+      h('div', { className: 'row' },
+        h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.remind, onchange: (ev: Event) => save({ remind: (ev.target as HTMLInputElement).checked }) }), t('evRemind')),
+        h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.thanks, onchange: (ev: Event) => save({ thanks: (ev.target as HTMLInputElement).checked }) }), t('evThanks')),
+        field(t('evAfterLink'), h('input', { type: 'url', dir: 'ltr', value: e.after_link ?? '', onchange: (ev: Event) => save({ after_link: (ev.target as HTMLInputElement).value.trim() }) }))
+      ),
+      (e.public_signup || e.in_app) && notifyBlock(e),
       (e.public_signup || e.in_app) && fieldsBuilder(e.signup_fields ?? [], (list) => save({ signup_fields: list })),
       ...entriesBlock({ event_id: e.id }, Number(e.price), `${e.title}, ${dayText(e.held_on)}`),
       h('div', { className: 'row' }, sureButton(t('del'), () => done(ok(db!.from('events').delete().eq('id', e.id))))),

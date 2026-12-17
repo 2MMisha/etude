@@ -48,6 +48,7 @@ const LAYOUT = {
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    img.crossOrigin = 'anonymous'; // a poster from Supabase Storage: without this the canvas is tainted and cannot be saved
     img.onload = () => resolve(img);
     img.onerror = reject;
     img.src = src;

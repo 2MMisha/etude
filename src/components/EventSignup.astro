@@ -76,6 +76,10 @@ import { SITE } from '../lib/site';
       .su-wa { text-align: center; font-size: 0.9rem; }
       .su-who { display: grid; gap: 8px; }
       .su-who h2 { margin: 0; font-size: 1rem; }
+      .su-member { display: grid; gap: 8px; padding: 14px 16px; border-radius: var(--radius-md); background: var(--color-blue-100); }
+      .su-member .su-note { margin: 0; }
+      .su-member .su-alt { background: var(--su-accent, var(--color-navy-900)); color: var(--su-on, #fff); }
+      .su-or { margin: 0; font-weight: 600; }
       .su-alt { font: inherit; font-weight: 600; padding: 0.75em 1em; border-radius: var(--radius-md); border: 1px solid var(--su-accent, var(--color-navy-900)); background: transparent; color: var(--su-accent, var(--color-navy-900)); text-align: center; text-decoration: none; display: block; }
       .su-group { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--color-line); border-radius: var(--radius-md); }
       .su-group h3 { margin: 0; font-size: 0.95rem; }
@@ -106,10 +110,10 @@ import { SITE } from '../lib/site';
           nameHe: 'Full name in Hebrew', nameRu: 'Full name in Russian', nameEn: 'Full name in English', nameHint: 'Fill in at least one; more than one is welcome.',
           phone: 'Phone', email: 'Email', contactHint: 'A phone or an email: at least one.', partner: "Partner's full name", alone: 'Alone', withPartner: 'With {name}', withGuest: 'With a partner who is not a student',
           optional: 'optional', signUp: 'Sign up', sending: 'Sending…', earlyTill: 'early price until {date}', forStudents: 'for our students',
-          client: 'Our student? Sign in', signedAs: 'Signed in', whoComes: 'Who is coming?', pickOne: 'Choose at least one.', onAccount: 'The price goes on your account in the app.', waiting: 'Your account is waiting for the studio to let it in.',
+          client: 'Sign in to my ETUDE account', clientQ: 'Already a student at ETUDE?', clientHint: "No need to fill in the form: sign in to your account and your details are filled in for you.", orForm: 'Not a student yet? Fill in the form:', signedAs: 'Signed in', whoComes: 'Who is coming?', pickOne: 'Choose at least one.', onAccount: 'The price goes on your account in the app.', waiting: 'Your account is waiting for the studio to let it in.',
           pay: 'Payment is at the studio.', consent: 'We use these details only for this class and to contact you about it.', privacy: 'Privacy policy',
           ok: "You're signed up! See you on {when}.", already: 'Already on the list. See you there!',
-          full: 'Sorry, there are not enough places.', closed: 'Sign-up for this class is closed.', notFound: 'This link is not active.',
+          full: 'Sorry, there are not enough places.', waitlist: "The class is full: you are on the waiting list. If a place opens, we'll contact you.", waitlistApp: "The class is full: you are on the waiting list. If a place opens, we'll sign you up and let you know.", fullNote: 'The class is full. If you sign up now, you go on the waiting list.', closed: 'Sign-up for this class is closed.', notFound: 'This link is not active.',
           invalid: 'Please check the form: a full name, a phone or an email, and every required field.', busy: 'Too many sign-ups right now. Please try again in a little while.',
           error: 'Something went wrong. Please try again, or write to us on WhatsApp.', wa: 'Questions? Write to us on WhatsApp',
         },
@@ -118,10 +122,10 @@ import { SITE } from '../lib/site';
           nameHe: 'Имя и фамилия на иврите', nameRu: 'Имя и фамилия на русском', nameEn: 'Имя и фамилия на английском', nameHint: 'Заполните хотя бы одно; можно несколько.',
           phone: 'Телефон', email: 'Эл. почта', contactHint: 'Телефон или эл. почта: хотя бы одно.', partner: 'Имя и фамилия партнёра', alone: 'Один / одна', withPartner: 'С партнёром: {name}', withGuest: 'С партнёром не из школы',
           optional: 'необязательно', signUp: 'Записаться', sending: 'Отправляем…', earlyTill: 'ранняя цена до {date}', forStudents: 'для наших учеников',
-          client: 'Учитесь у нас? Войти', signedAs: 'Вы вошли', whoComes: 'Кто придёт?', pickOne: 'Выберите хотя бы одного.', onAccount: 'Цена встанет на ваш счёт в приложении.', waiting: 'Ваш кабинет ждёт подтверждения студии.',
+          client: 'Войти в личный кабинет ETUDE', clientQ: 'Уже учитесь в ETUDE?', clientHint: 'Форму можно не заполнять: войдите в личный кабинет, и данные подставятся сами.', orForm: 'Ещё не учитесь у нас? Заполните форму:', signedAs: 'Вы вошли', whoComes: 'Кто придёт?', pickOne: 'Выберите хотя бы одного.', onAccount: 'Цена встанет на ваш счёт в приложении.', waiting: 'Ваш кабинет ждёт подтверждения студии.',
           pay: 'Оплата в студии.', consent: 'Эти данные нужны только для этого занятия и для связи по нему.', privacy: 'Политика конфиденциальности',
           ok: 'Вы записаны! Ждём вас: {when}.', already: 'Уже в списке. До встречи!',
-          full: 'К сожалению, мест не хватает.', closed: 'Запись на это занятие закрыта.', notFound: 'Эта ссылка не активна.',
+          full: 'К сожалению, мест не хватает.', waitlist: 'Мест нет: вы в листе ожидания. Если место освободится, мы свяжемся с вами.', waitlistApp: 'Мест нет: вы в листе ожидания. Если место освободится, мы запишем вас и сообщим.', fullNote: 'Мест нет. Если записаться сейчас, вы попадёте в лист ожидания.', closed: 'Запись на это занятие закрыта.', notFound: 'Эта ссылка не активна.',
           invalid: 'Проверьте форму: нужны имя и фамилия, телефон или эл. почта и все обязательные поля.', busy: 'Сейчас слишком много записей. Попробуйте чуть позже.',
           error: 'Что-то пошло не так. Попробуйте ещё раз или напишите нам в WhatsApp.', wa: 'Вопросы? Напишите нам в WhatsApp',
         },
@@ -130,10 +134,10 @@ import { SITE } from '../lib/site';
           nameHe: 'שם מלא בעברית', nameRu: 'שם מלא ברוסית', nameEn: 'שם מלא באנגלית', nameHint: 'מלאו לפחות אחד; אפשר יותר מאחד.',
           phone: 'טלפון', email: 'אימייל', contactHint: 'טלפון או אימייל: לפחות אחד.', partner: 'שם מלא של בן/בת הזוג', alone: 'לבד', withPartner: 'עם {name}', withGuest: 'עם בן/בת זוג שלא לומד/ת אצלנו',
           optional: 'לא חובה', signUp: 'הרשמה', sending: 'שולחים…', earlyTill: 'מחיר מוקדם עד {date}', forStudents: 'לתלמידים שלנו',
-          client: 'לומדים אצלנו? כניסה', signedAs: 'מחובר/ת', whoComes: 'מי מגיע?', pickOne: 'בחרו לפחות אחד/ת.', onAccount: 'המחיר ייכנס לחשבון שלכם באפליקציה.', waiting: 'החשבון שלכם ממתין לאישור הסטודיו.',
+          client: 'כניסה לאזור האישי ב-ETUDE', clientQ: 'כבר לומדים ב-ETUDE?', clientHint: 'אין צורך למלא את הטופס: היכנסו לאזור האישי והפרטים יתמלאו לבד.', orForm: 'עדיין לא לומדים אצלנו? מלאו את הטופס:', signedAs: 'מחובר/ת', whoComes: 'מי מגיע?', pickOne: 'בחרו לפחות אחד/ת.', onAccount: 'המחיר ייכנס לחשבון שלכם באפליקציה.', waiting: 'החשבון שלכם ממתין לאישור הסטודיו.',
           pay: 'התשלום בסטודיו.', consent: 'הפרטים משמשים רק לשיעור הזה וליצירת קשר לגביו.', privacy: 'מדיניות פרטיות',
           ok: 'נרשמתם! נתראה: {when}.', already: 'כבר ברשימה. נתראה!',
-          full: 'מצטערים, אין מספיק מקומות.', closed: 'ההרשמה לשיעור הזה סגורה.', notFound: 'הקישור הזה אינו פעיל.',
+          full: 'מצטערים, אין מספיק מקומות.', waitlist: 'השיעור מלא: נרשמתם לרשימת המתנה. אם יתפנה מקום, ניצור אתכם קשר.', waitlistApp: 'השיעור מלא: נרשמתם לרשימת המתנה. אם יתפנה מקום, נרשום אתכם ונעדכן.', fullNote: 'השיעור מלא. הרשמה עכשיו תכניס אתכם לרשימת המתנה.', closed: 'ההרשמה לשיעור הזה סגורה.', notFound: 'הקישור הזה אינו פעיל.',
           invalid: 'נא לבדוק את הטופס: שם מלא, טלפון או אימייל, וכל שדות החובה.', busy: 'יותר מדי הרשמות כרגע. נסו שוב בעוד מעט.',
           error: 'משהו השתבש. נסו שוב או כתבו לנו בוואטסאפ.', wa: 'שאלות? כתבו לנו בוואטסאפ',
         },
@@ -310,6 +314,7 @@ import { SITE } from '../lib/site';
           button.textContent = t('sending');
           try {
             outcome = await send();
+            try { event = (await rpc('public_event', { eid: id })) ?? event; } catch { /* keep what is shown */ } // places left after this sign-up
             if (outcome === 'closed') event!.state = outcome;
           } catch {
             outcome = 'error';
@@ -317,7 +322,8 @@ import { SITE } from '../lib/site';
           draw();
         };
 
-        const settled = outcome === 'ok' || outcome === 'already';
+        const settled = outcome === 'ok' || outcome === 'already' || outcome === 'waitlist';
+        const full = event.state === 'full' && event.capacity != null;
         const closed = event.state === 'closed';
         const price = Number(people ? event.client_price : event.price);
         const priceText = [price > 0 ? `${price} ₪` : '', !people && Number(event.client_price) !== Number(event.price) ? `${Number(event.client_price)} ₪ ${t('forStudents')}` : '',
@@ -348,10 +354,13 @@ import { SITE } from '../lib/site';
           ),
           description && el('p', { className: 'su-desc', dir: 'auto', textContent: description }),
           people && el('p', { className: 'su-note', textContent: t('signedAs') }),
-          outcome && el('p', { className: `su-msg ${settled ? 'good' : 'bad'}`, textContent: t(outcome).replace('{when}', whenText(event)) }),
+          outcome && el('p', { className: `su-msg ${settled ? 'good' : 'bad'}`, textContent: t(outcome === 'waitlist' && people ? 'waitlistApp' : outcome).replace('{when}', whenText(event)) }),
           !outcome && closed && el('p', { className: 'su-msg', textContent: t('closed') }),
+          !settled && !closed && full && el('p', { className: 'su-note', textContent: t('fullNote') }),
+          !settled && !closed && signIn && el('div', { className: 'su-member' },
+            el('b', { textContent: t('clientQ') }), el('p', { className: 'su-note', textContent: t('clientHint') }), signIn),
+          !settled && !closed && signIn && el('p', { className: 'su-or', textContent: t('orForm') }),
           !settled && !closed && form,
-          !settled && !closed && signIn,
           wa,
         ];
         card.replaceChildren(...items.filter((x): x is HTMLElement => !!x));
