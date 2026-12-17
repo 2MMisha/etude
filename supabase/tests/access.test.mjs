@@ -477,7 +477,12 @@ assert.equal(await signUp(open.id, { name_en: 'Dana Levi', phone: '054-111-2222'
 await as('admin', 'update public.events set public_signup = true where id = $1', [open.id]);
 // Switched on: its public details, and nothing about who is coming.
 const { fields: defaultFields, ...shown } = await pub('public_event', [open.id]);
-assert.deepEqual(shown, { title: 'Open class', held_on: '2027-03-01', start_time: '18:00:00', minutes: 60, hall: 'Big Hall', price: 90, client_price: 90, trainer: 'Roman', state: 'open', pairs: false, places_left: 2, early_until: null, signup_until: null });
+assert.deepEqual(shown, { title: 'Open class', held_on: '2027-03-01', start_time: '18:00:00', minutes: 60, hall: 'Big Hall', price: 90, client_price: 90, trainer: 'Roman', state: 'open', pairs: false, places_left: 2, early_until: null, signup_until: null, description: {}, poster: null, place: '', colors: {} });
+await as('admin', `update public.events set description = '{"en":"Hello"}', place = 'Hall 5' where id = $1`, [open.id]);
+assert.equal((await pub('public_event', [open.id])).description.en, 'Hello');
+assert.equal((await pub('public_event', [open.id])).place, 'Hall 5');
+await denied(as('admin', `update public.events set colors = '{"accent":"red"}' where id = $1`, [open.id]), /events_colors_hex/);
+await as('admin', `update public.events set place = '' where id = $1`, [open.id]);
 assert.deepEqual(defaultFields.map((f) => f.key), ['id_number', 'comment']); // the form as it was; email is in the base form now
 // A sign-up needs at least one real-looking name and a phone; what else is given must look right.
 for (const form of [

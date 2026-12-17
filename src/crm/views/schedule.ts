@@ -11,6 +11,7 @@ import { SITE } from '../../lib/site';
 import { hallNotice, quickAdd } from '../quickLesson';
 import { guestPay } from './payments';
 import { dragCards } from '../dragMove';
+import { openShare } from '../../lib/shareCard';
 
 const CHARGED = ['done', 'no_show', 'late_cancel'] as const;
 /** What was open before the last change, so the panel comes back after the redraw. */
@@ -216,6 +217,42 @@ export async function scheduleView(arg?: string, focus?: string) {
         field(t('earlyUntil'), h('input', { type: 'date', value: e.early_until ?? '', onchange: (ev: Event) => save({ early_until: (ev.target as HTMLInputElement).value || null }) })),
         field(t('signupUntil'), h('input', { type: 'datetime-local', value: e.signup_until ? localDT(e.signup_until) : '', onchange: (ev: Event) => { const v = (ev.target as HTMLInputElement).value; save({ signup_until: v ? new Date(v).toISOString() : null }); } }))
       ),
+      h('div', { className: 'stack' },
+        ...(['he', 'ru', 'en'] as const).map((l) => h('textarea', {
+          rows: 3, maxLength: 2000, lang: l, dir: l === 'he' ? 'rtl' : 'ltr', placeholder: { he: 'עברית', ru: 'Русский', en: 'English' }[l],
+          value: e.description?.[l] ?? '', ariaLabel: t('evDescription'),
+          onchange: (ev: Event) => save({ description: { ...(e.description ?? {}), [l]: (ev.target as HTMLTextAreaElement).value.trim() } })
+        }))
+      ),
+      h('div', { className: 'row' },
+        field(t('evPlace'), h('input', { type: 'text', value: e.place ?? '', placeholder: t('evPlaceHint'), onchange: (ev: Event) => save({ place: (ev.target as HTMLInputElement).value.trim() }) })),
+        field(t('evColor'), h('input', { type: 'color', value: e.colors?.accent ?? '#17224a', onchange: (ev: Event) => save({ colors: { ...(e.colors ?? {}), accent: (ev.target as HTMLInputElement).value } }) })),
+        field(t('evBackground'), h('input', { type: 'color', value: e.colors?.background ?? '#ffffff', onchange: (ev: Event) => save({ colors: { ...(e.colors ?? {}), background: (ev.target as HTMLInputElement).value } }) })),
+        h('button', { type: 'button', textContent: t('defaultColors'), onclick: () => save({ colors: {} }) })
+      ),
+      h('div', { className: 'row' },
+        field(t('evPoster'), h('input', {
+          type: 'file', accept: 'image/*',
+          onchange: async (ev: Event) => {
+            const f = (ev.target as HTMLInputElement).files?.[0];
+            if (!f) return;
+            if (f.size > 5 * 1024 * 1024) return flash(t('posterBig'), true);
+            const path = `events/${e.id}-${Date.now()}.${(f.name.split('.').pop() ?? 'jpg').toLowerCase()}`;
+            const up = await db!.storage.from('docs').upload(path, f, { contentType: f.type });
+            if (up.error) return flash(up.error.message, true);
+            const url = db!.storage.from('docs').getPublicUrl(path).data.publicUrl;
+            if (await ok(db!.from('events').update({ poster: url, poster_path: path }).eq('id', e.id))) {
+              if (e.poster_path) await db!.storage.from('docs').remove([e.poster_path]);
+              nav.refresh();
+            }
+          }
+        })),
+        e.poster && h('img', { src: e.poster, alt: e.title, style: 'max-width:160px;height:auto' }),
+        e.poster && sureButton(t('remove'), async () => {
+          if (e.poster_path) await db!.storage.from('docs').remove([e.poster_path]);
+          save({ poster: null, poster_path: null });
+        })
+      ),
       h('div', { className: 'row' },
         h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.in_app, onchange: (ev: Event) => save({ in_app: (ev.target as HTMLInputElement).checked }) }), t('showInApp')),
         h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.pairs, onchange: (ev: Event) => save({ pairs: (ev.target as HTMLInputElement).checked }) }), t('allowPairs'))
@@ -228,7 +265,20 @@ export async function scheduleView(arg?: string, focus?: string) {
       e.public_signup && h('div', { className: 'row' },
         h('input', { type: 'text', readOnly: true, value: signupLink(e.id), ariaLabel: t('shareLink'), dir: 'ltr', onfocus: (ev: Event) => (ev.target as HTMLInputElement).select() }),
         h('button', { type: 'button', textContent: t('copyLink'), onclick: () => navigator.clipboard.writeText(signupLink(e.id)).then(() => flash(t('copied'))) }),
-        h('a', { className: 'btn', href: signupLink(e.id), target: '_blank', rel: 'noopener', textContent: t('open') })
+        h('a', { className: 'btn', href: signupLink(e.id), target: '_blank', rel: 'noopener', textContent: t('open') }),
+        h('button', { type: 'button', textContent: t('shareCardBtn'), onclick: () => {
+          const lang = getLang();
+          const price = Number(e.price) > 0 ? ` · ${money(e.price)}` : '';
+          openShare({
+            lang, url: signupLink(e.id), title: e.title,
+            lead: [e.place, e.description?.[lang] || e.description?.he || e.description?.ru || e.description?.en].filter(Boolean).join('\n'),
+            date: `${dayText(e.held_on)} ${hhmm(e.start_time)}–${plus(e.start_time, e.minutes)}${price}`,
+            image: e.poster || undefined
+          }, {
+            title: t('shTitle'), story: t('shStory'), post: t('shPost'), cardHint: t('shCardHint'), download: t('shDownload'), shareImage: t('shShareImage'),
+            link: t('shLink'), copyLink: t('shCopyLink'), copied: t('shCopied'), more: t('shMore'), instagramHint: t('shInstaHint'), scanToRead: t('shScan'), close: t('shClose')
+          });
+        } })
       ),
       (e.public_signup || e.in_app) && fieldsBuilder(e.signup_fields ?? [], (list) => save({ signup_fields: list })),
       ...entriesBlock({ event_id: e.id }, Number(e.price), `${e.title}, ${dayText(e.held_on)}`),
