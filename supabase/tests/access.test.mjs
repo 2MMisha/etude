@@ -486,7 +486,7 @@ assert.equal((await pub('public_event', [open.id])).title, 'Open class');
 assert.equal((await pub('public_event', [open.id])).place, 'Hall 5');
 await denied(as('admin', `update public.events set colors = '{"accent":"red"}' where id = $1`, [open.id]), /events_colors_hex/);
 await as('admin', `update public.events set place = '' where id = $1`, [open.id]);
-assert.deepEqual(defaultFields.map((f) => f.key), ['id_number', 'comment']); // the form as it was; email is in the base form now
+assert.deepEqual(defaultFields.map((f) => f.key), ['name_he', 'name_ru', 'name_en', 'phone', 'email', 'id_number', 'comment']);
 // A sign-up needs at least one real-looking name and a phone; what else is given must look right.
 for (const form of [
   { phone: '054-111-2222', id_number: '123456782' }, // no name in any language
@@ -503,7 +503,7 @@ for (const form of [
 assert.equal(await signUp(open.id, { name_he: ' דנה  לוי ', name_en: 'Dana Levi', phone: '054-111-2222', email: ' Dana@Example.com ', id_number: '123456782', comment: 'First time' }), 'ok');
 assert.deepEqual(await one('admin', 'select guest_name, phone, amount::float, online, student_id, details from public.entries where event_id = $1', [open.id]), {
   guest_name: 'דנה לוי / Dana Levi', phone: '054-111-2222', amount: 90, online: true, student_id: null,
-  details: { name_he: 'דנה לוי', name_en: 'Dana Levi', email: 'dana@example.com', id_number: '123456782', comment: 'First time' },
+  details: { name_he: 'דנה לוי', name_en: 'Dana Levi', phone: '054-111-2222', email: 'dana@example.com', id_number: '123456782', comment: 'First time' },
 });
 // The same phone again is recognised, however it is typed; a name, the phone and the ID are enough; then the class fills up.
 assert.equal(await signUp(open.id, { name_ru: 'Дана', phone: '0541112222', id_number: '987654321' }), 'already');
@@ -521,6 +521,9 @@ await denied(as('anon', `select public.add_entry('{}'::jsonb)`), /permission den
 await as('admin', 'delete from public.events where id in ($1, $2)', [open.id, gone.id]);
 // An event with its own fields: each answer is checked by its type, required ones must be there.
 const custom = await ins('events', { title: 'Party', held_on: '2027-03-02', start_time: '20:00', minutes: 60, price: 0, public_signup: true, signup_fields: JSON.stringify([
+  { key: 'name_en', type: 'name_en', required: false, label: { en: 'Name' } },
+  { key: 'phone', type: 'phone', required: false, label: { en: 'Phone' } },
+  { key: 'email', type: 'email', required: false, label: { en: 'Email' } },
   { key: 'f1', type: 'counter', required: true, label: { en: 'How many people' } },
   { key: 'f2', type: 'choice', required: false, options: ['Latin', 'Standard'], label: { en: 'Style' } },
   { key: 'f3', type: 'yesno', required: true, label: { en: 'I agree' } },
@@ -530,7 +533,7 @@ const who = { name_en: 'Dana Levi', phone: '054-111-2222' };
 for (const extra of [{}, { f1: '0', f3: 'yes' }, { f1: '2', f3: 'no' }, { f1: '2', f3: 'yes', f2: 'Salsa' }, { f1: 'x', f3: 'yes' }, { f1: '2', f3: 'yes', f4: 'old' }])
   assert.equal(await signUp(custom.id, { ...who, ...extra }), 'invalid', JSON.stringify(extra));
 assert.equal(await signUp(custom.id, { ...who, f1: '3', f2: 'Latin', f3: 'yes', f4: '30', id_number: 'ignored' }), 'ok');
-assert.deepEqual((await one('admin', 'select details from public.entries where event_id = $1', [custom.id])).details, { name_en: 'Dana Levi', f1: '3', f2: 'Latin', f3: 'yes', f4: '30' });
+assert.deepEqual((await one('admin', 'select details from public.entries where event_id = $1', [custom.id])).details, { name_en: 'Dana Levi', phone: '054-111-2222', f1: '3', f2: 'Latin', f3: 'yes', f4: '30' });
 // A phone or an email: neither is refused, an email alone is enough and is recognised again; no partner unless the event takes pairs.
 assert.equal(await signUp(custom.id, { name_en: 'Noa', f1: '1', f3: 'yes' }), 'invalid');
 assert.equal(await signUp(custom.id, { name_en: 'Noa Bar', email: 'Noa@x.co', f1: '1', f3: 'yes', partner: 'Avi' }), 'invalid');
@@ -549,6 +552,27 @@ await as('admin', `update public.events set signup_until = now() - interval '1 m
 assert.equal((await pub('public_event', [custom.id])).state, 'closed');
 assert.equal(await signUp(custom.id, { name_en: 'Late One', phone: '050-121-2121', f1: '1', f3: 'yes' }), 'closed');
 await as('admin', 'delete from public.events where id = $1', [custom.id]);
+// No fixed fields: a form of only a required phone and an English name works; a form with no name field names the guest by the phone.
+const lean = await ins('events', { title: 'Lean', held_on: '2027-03-03', start_time: '20:00', minutes: 60, price: 0, public_signup: true, signup_fields: JSON.stringify([
+  { key: 'phone', type: 'phone', required: true, label: { en: 'Phone' } },
+  { key: 'name_en', type: 'name_en', required: false, label: { en: 'Name' } },
+]) });
+assert.equal(await signUp(lean.id, { name_en: 'Dana Levi' }), 'invalid', 'phone is required');
+assert.equal(await signUp(lean.id, { phone: '054-111-2222' }), 'invalid', 'a form with a name field needs a name');
+assert.equal(await signUp(lean.id, { name_en: 'Dana Levi', phone: '054-111-2222', email: 'x@y.co' }), 'ok');
+assert.deepEqual(await one('admin', 'select guest_name, phone, email, details from public.entries where event_id = $1', [lean.id]), { guest_name: 'Dana Levi', phone: '054-111-2222', email: '', details: { name_en: 'Dana Levi', phone: '054-111-2222' } });
+await as('admin', `update public.events set signup_fields = '[{"key": "phone", "type": "phone", "required": true, "label": {"en": "Phone"}}]' where id = $1`, [lean.id]);
+assert.equal(await signUp(lean.id, { phone: '052-333-4444' }), 'ok');
+assert.equal((await one('admin', `select guest_name from public.entries where event_id = $1 and phone = '052-333-4444'`, [lean.id])).guest_name, '052-333-4444');
+await as('admin', 'delete from public.events where id = $1', [lean.id]);
+// A migrated-style form (names, phone, email, none required) still refuses neither a phone nor an email.
+const oldStyle = await ins('events', { title: 'Old style', held_on: '2027-03-04', start_time: '20:00', minutes: 60, price: 0, public_signup: true, signup_fields: JSON.stringify([
+  { key: 'name_he', type: 'name_he', required: false, label: { en: 'He' } }, { key: 'name_en', type: 'name_en', required: false, label: { en: 'En' } },
+  { key: 'phone', type: 'phone', required: false, label: { en: 'Phone' } }, { key: 'email', type: 'email', required: false, label: { en: 'Email' } },
+]) });
+assert.equal(await signUp(oldStyle.id, { name_en: 'Dana Levi' }), 'invalid');
+assert.equal(await signUp(oldStyle.id, { name_en: 'Dana Levi', email: 'dana@x.co' }), 'ok');
+await as('admin', 'delete from public.events where id = $1', [oldStyle.id]);
 
 // ── Stage 3b: a trainer in their own app ─────────────────────────────────────
 // The "trainer" login is linked to Misha. Everything goes through functions; the tables stay shut.
@@ -1304,7 +1328,7 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
 
 // Waiting list, pushes and the came mark.
 {
-  const ev = await ins('events', { title: 'Wait class', held_on: '2027-05-01', start_time: '18:00', minutes: 60, price: 100, client_price: 80, in_app: true, public_signup: true, capacity: 2, pairs: true, signup_fields: '[]' });
+  const ev = await ins('events', { title: 'Wait class', held_on: '2027-05-01', start_time: '18:00', minutes: 60, price: 100, client_price: 80, in_app: true, public_signup: true, capacity: 2, pairs: true, signup_fields: JSON.stringify([{ key: 'name_en', type: 'name_en', required: true, label: { en: 'Name' } }, { key: 'phone', type: 'phone', required: true, label: { en: 'Phone' } }]) });
   const guest = (n, partner) => pub('public_signup', [ev.id, JSON.stringify({ name_en: n, phone: `050-000-00${n.length}${n.charCodeAt(0)}`, ...(partner && { partner }) })]);
   const mine = (await one('client', 'select array(select public.my_students()) a')).a;
   const gA = await guest('Ann A'), gB = await guest('Bob BB');

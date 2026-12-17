@@ -175,7 +175,26 @@ export async function scheduleView(arg?: string, focus?: string) {
   };
 
   // ── The online sign-up form of a master class: name and phone always, then the fields staff choose ──
-  const FIELD_TYPES = ['text', 'textarea', 'number', 'counter', 'phone', 'email', 'id', 'date', 'yesno', 'choice'] as const;
+  const FIELD_TYPES = ['name_he', 'name_ru', 'name_en', 'phone', 'email', 'text', 'textarea', 'number', 'counter', 'id', 'date', 'yesno', 'choice'] as const;
+  // The title a field gets in each language when it is added or its type changes (never over a title the owner typed).
+  const TYPE_TITLE: Record<string, Record<'he' | 'ru' | 'en', string>> = {
+    name_he: { he: 'שם מלא בעברית', ru: 'Имя и фамилия на иврите', en: 'Full name in Hebrew' },
+    name_ru: { he: 'שם מלא ברוסית', ru: 'Имя и фамилия на русском', en: 'Full name in Russian' },
+    name_en: { he: 'שם מלא באנגלית', ru: 'Имя и фамилия на английском', en: 'Full name in English' },
+    phone: { he: 'טלפון', ru: 'Телефон', en: 'Phone' },
+    email: { he: 'אימייל', ru: 'Эл. почта', en: 'Email' },
+    id: { he: 'מספר תעודת זהות', ru: 'Номер удостоверения личности', en: 'ID number' },
+    date: { he: 'תאריך', ru: 'Дата', en: 'Date' },
+    counter: { he: 'כמות', ru: 'Количество', en: 'How many' },
+    yesno: { he: 'כן / לא', ru: 'Да / нет', en: 'Yes / no' },
+    choice: { he: 'בחרו אפשרות', ru: 'Выберите вариант', en: 'Choose one' },
+    number: { he: 'מספר', ru: 'Число', en: 'Number' },
+    text: { he: 'טקסט', ru: 'Текст', en: 'Text' },
+    textarea: { he: 'הערות', ru: 'Комментарии', en: 'Comments' },
+  };
+  const retitle = (f: Row, from: string | null) => {
+    for (const l of ['he', 'ru', 'en'] as const) if (!f.label[l] || (from && f.label[l] === TYPE_TITLE[from]?.[l])) f.label[l] = TYPE_TITLE[f.type][l];
+  };
   const typeKey = (x: string) => `ft${x[0].toUpperCase()}${x.slice(1)}` as Key;
   const fieldsBuilder = (fields: Row[], store: (list: Row[]) => void) => {
     const list = fields.map((f) => ({ ...f, label: { ...f.label } }));
@@ -185,7 +204,7 @@ export async function scheduleView(arg?: string, focus?: string) {
       const label = (l: 'he' | 'ru' | 'en') => h('input', { type: 'text', value: f.label[l] ?? '', placeholder: { he: 'עברית', ru: 'Русский', en: 'English' }[l], lang: l, dir: l === 'he' ? 'rtl' : 'ltr', maxLength: 120,
         onchange: (ev: Event) => { f.label[l] = (ev.target as HTMLInputElement).value.trim(); if (Object.values(f.label).some(Boolean)) put(); else flash(t('fieldNoTitle'), true); } });
       return h('div', { className: 'row' },
-        select(FIELD_TYPES.map((x): [string, string] => [x, t(typeKey(x))]), f.type, (v) => { f.type = v; put(); }, { ariaLabel: t('fieldType') }),
+        select(FIELD_TYPES.map((x): [string, string] => [x, t(typeKey(x))]), f.type, (v) => { const from = f.type; f.type = v; retitle(f, from); if (/^(name_|phone$|email$)/.test(v) && !list.some((x) => x.key === v)) f.key = v; put(); }, { ariaLabel: t('fieldType') }),
         label('he'), label('ru'), label('en'),
         f.type === 'choice' && h('input', { type: 'text', value: (f.options ?? []).join(', '), placeholder: t('fieldOptions'), ariaLabel: t('fieldOptions'),
           onchange: (ev: Event) => { f.options = (ev.target as HTMLInputElement).value.split(',').map((x) => x.trim()).filter(Boolean); put(); } }),
@@ -200,7 +219,9 @@ export async function scheduleView(arg?: string, focus?: string) {
       h('p', { className: 'muted', textContent: t('signupFormHint') }),
       ...list.map(row),
       list.length < 30 && h('div', {}, h('button', { type: 'button', textContent: t('addField'), onclick: () => {
-        list.push({ key: `f${Date.now().toString(36)}`, type: 'text', required: false, label: { [getLang()]: t('fieldTitle') } });
+        const f: Row = { key: `f${Date.now().toString(36)}`, type: 'text', required: false, label: {} };
+        retitle(f, null);
+        list.push(f);
         put();
       } }))
     );
