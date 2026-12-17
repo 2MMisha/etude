@@ -36,3 +36,8 @@ skills-lock.json
 
 # graphify knowledge graph (local only)
 graphify-out/
+
+# Android TV app: build output and the signing key (keep the key on this Mac)
+android-tv/build/
+android-tv/release.keystore
+android-tv/etude-display.apk*
