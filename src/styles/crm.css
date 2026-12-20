@@ -45,9 +45,9 @@ body[data-route='lessons'] .crm { max-width: none; }
 .subtabs a { padding: 0.45em 1em; border-radius: 999px; border: 1px solid var(--color-line); background: var(--color-surface); color: var(--color-ink); text-decoration: none; font-weight: 600; font-size: 0.92rem; }
 .subtabs a[aria-current='page'] { background: var(--color-navy-900); border-color: var(--color-navy-900); color: #fff; }
 
-.card { background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: var(--space-sm); display: grid; gap: 0.9rem; }
+.card { background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: var(--space-sm); display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
 .card.off { opacity: 0.6; }
-.stack { display: grid; gap: var(--space-sm); }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-sm); }
 .crm h1 { font-size: 1.35rem; margin: 0; }
 .crm h2 { font-size: 1.1rem; margin: 0; font-family: var(--font-body); font-weight: 700; }
 /* A block's own heading reads as its title: a blue bar before it and a line under it, so it is clear what belongs to it. */
@@ -387,7 +387,20 @@ body.embed .crm { max-width: none; }
   table.cards tfoot :is(td, th):empty { display: none; }
   table.cards tfoot :is(td, th) { padding: 0.15rem 0; border: 0; }
   table.cards tfoot td::before { display: none; }
+  /* Nothing in a card may be wider than the card (iOS zooms the whole page out when anything is): cells wrap, rows of controls wrap. */
+  table.cards tr { grid-template-columns: minmax(0, 1fr); min-inline-size: 0; }
+  table.cards :is(td, th) { flex-wrap: wrap; overflow-wrap: anywhere; }
+  table.cards td.actions { white-space: normal; }
+  table.cards td .row { flex-wrap: wrap; min-inline-size: 0; max-inline-size: 100%; }
+  table.cards td :is(input, select, button) { min-inline-size: 0; max-inline-size: 100%; }
+  /* Payout row: amount and comment on one line, the button full width below. */
+  table.cards td .payout-row > input { flex: 1 1 8rem; }
+  table.cards td .payout-row > input.num { flex: 0 1 7rem; }
+  table.cards td .payout-row > button { flex: 1 1 100%; }
+  .crm :is(input, select, textarea)[type='date'], .crm input[type='time'], .crm input[type='number'] { max-inline-size: 100%; }
 }
+/* Safety net on phones; every source is also fixed where it comes from. clip (not hidden) keeps position: sticky working. */
+@media (max-width: 700px) { html, body { overflow-x: clip; } }
 @media print { #nav { display: none !important; } }
 
 /* Loading outlines (skeleton() in src/crm/ui.ts): the screen's shape in grey, with a soft shimmer. */
@@ -541,3 +554,4 @@ body.family-page details > summary { cursor: pointer; font-weight: 600; min-heig
 .ci-door summary { cursor: pointer; font-weight: 700; min-height: 48px; display: flex; align-items: center; color: var(--color-navy-900); }
 .ci-door-form { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
 .ci-door-form input { min-height: 48px; width: 100%; box-sizing: border-box; }
+.ci-head .ci-copy { justify-self: start; padding: 0.3em 0.8em; min-block-size: 44px; }

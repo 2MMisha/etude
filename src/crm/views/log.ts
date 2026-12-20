@@ -48,6 +48,13 @@ const COLUMNS: Record<string, L> = {
   description: l('Описание', 'תיאור', 'Description'), archived: l('В архиве', 'בארכיון', 'Archived'), birth_date: l('Дата рождения', 'תאריך לידה', 'Birth date'),
   voided: l('Аннулировано', 'מבוטל', 'Voided'), void_reason: l('Причина', 'סיבה', 'Reason'), who: l('Кто', 'מי', 'Who'), guest_name: l('Гость', 'אורח/ת', 'Guest'),
   weekday: l('День недели', 'יום בשבוע', 'Weekday'), capacity: l('Мест', 'מקומות', 'Places'), address: l('Адрес', 'כתובת', 'Address'), kind: l('Тип', 'סוג', 'Type'),
+  list_amount: l('Сумма до скидок', 'סכום לפני הנחות', 'Price before discounts'), seats: l('Человек', 'אנשים', 'People'), came: l('Пришёл', 'הגיע/ה', 'Came'),
+  waiting: l('В листе ожидания', 'ברשימת המתנה', 'On waiting list'), partner_of: l('Пара для', 'בן/בת זוג של', 'Partner of'), details: l('Подробности', 'פרטים', 'Details'),
+  day: l('День', 'יום', 'Day'), discount_pct: l('Скидка, %', 'הנחה, %', 'Discount, %'), discount_ils: l('Скидка, ₪', 'הנחה, ₪', 'Discount, ₪'),
+  trainer_pay: l('Оплата тренеру', 'תשלום למאמן/ת', 'Trainer pay'), trainer_full: l('Тренеру полностью', 'למאמן/ת במלואו', 'Trainer gets full'), lang: l('Язык', 'שפה', 'Language'),
+  active: l('Активен', 'פעיל', 'Active'), hall_name: l('Зал', 'אולם', 'Hall'), full_hall: l('Весь зал', 'כל האולם', 'Full hall'), payer_name: l('Плательщик', 'משלם/ת', 'Payer'),
+  what: l('За что', 'עבור מה', 'For'), number: l('Номер', 'מספר', 'Number'), reason: l('Причина', 'סיבה', 'Reason'), place: l('Место', 'מקום', 'Place'),
+  per_week: l('В неделю', 'בשבוע', 'Per week'), pay_value: l('Размер оплаты', 'גובה התשלום', 'Pay amount'), pay_kind: l('Вид оплаты', 'סוג תשלום', 'Pay type'),
 };
 const colName = (k: string) => (COLUMNS[k] ? tr(COLUMNS[k]) : k);
 // Fields that say nothing to a person.

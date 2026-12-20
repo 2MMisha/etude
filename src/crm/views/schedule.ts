@@ -74,6 +74,8 @@ const localDT = (iso: string) => { const d = new Date(iso); return new Date(d.ge
 const LANG_NAME = { he: 'עברית', ru: 'Русский', en: 'English' } as const;
 const inLang = (label: string, el: HTMLElement) => `${label} · ${LANG_NAME[(el as HTMLElement).lang as keyof typeof LANG_NAME] ?? ''}`;
 // Inside the students' app scope, so on Android an installed app opens it; /signup/ keeps working for links sent before.
+/** The staff check-in page: opens in the CRM after signing in. */
+const checkinLink = (eventId: string) => `${location.origin}/crm/#/event/${eventId}`;
 const signupLink = (eventId: string) => `${SITE.siteUrl}/student/signup/?e=${eventId}`;
 
 interface Entry { key: string; item: TimetableItem; lesson?: Row; group?: Row; rental?: Row; event?: Row }
@@ -360,7 +362,13 @@ export async function scheduleView(arg?: string, focus?: string) {
         h('p', { className: 'ev-line' }, `${e.hall || '—'} · ${trainerName(e.trainer_id) || '—'}`),
         h('p', { className: 'ev-line' }, ...(price.filter(Boolean) as (Node | string)[])),
         h('p', { className: 'ev-line' }, `${t('evPlacesTaken')}: `, ltr(places)),
-        h('a', { className: 'btn primary', href: `#/event/${e.id}`, textContent: t('ciBtn') })
+        h('a', { className: 'btn primary', href: `#/event/${e.id}`, textContent: t('ciBtn') }),
+        h('div', { className: 'stack ev-link' },
+          h('input', { type: 'text', readOnly: true, value: checkinLink(e.id), ariaLabel: t('ciLink'), dir: 'ltr', onfocus: (ev: Event) => (ev.target as HTMLInputElement).select() }),
+          h('div', { className: 'row' },
+            h('button', { type: 'button', textContent: t('copyLink'), onclick: () => navigator.clipboard.writeText(checkinLink(e.id)).then(() => flash(t('copied'))) }),
+            h('a', { className: 'btn', href: `https://wa.me/?text=${encodeURIComponent(checkinLink(e.id))}`, target: '_blank', rel: 'noopener', textContent: t('sendWhatsApp') })),
+          h('small', { className: 'muted', textContent: t('ciLinkHint') }))
       ),
 
       sect('who', `${t('secWho')} (\u2066${places}\u2069)`, 'secWhoHint', ...entriesBlock({ event_id: e.id }, Number(e.price), `${e.title}, ${dayText(e.held_on)}`)),

@@ -226,7 +226,8 @@ export async function checkinView(id?: string) {
     h('header', { className: 'card ci-head' },
       h('h1', { textContent: eventTitle(event) }),
       h('p', { className: 'ci-when' }, day, ' ', ltr(`${hhmm(event.start_time)}–${plus(event.start_time, event.minutes)}`)),
-      where && h('p', { className: 'muted', textContent: where })),
+      where && h('p', { className: 'muted', textContent: where }),
+      h('button', { type: 'button', className: 'ci-copy', textContent: t('copyLink'), onclick: () => navigator.clipboard.writeText(`${location.origin}/crm/#/event/${event.id}`).then(() => flash(t('copied'))) })),
     totals, search, chipBox, listBox, doorBox);
   search.addEventListener('input', paint);
   paint();
