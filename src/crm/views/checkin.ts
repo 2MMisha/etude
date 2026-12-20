@@ -152,7 +152,11 @@ export async function checkinView(id?: string) {
     const seats = seatsOf(e);
     const what = `${eventTitle(event)}, ${new Date(`${event.held_on}T12:00:00Z`).toLocaleDateString(LOCALE[getLang()], { timeZone: 'UTC', day: 'numeric', month: 'numeric' })}`;
     const answersText = fields(e);
-    const state = e.waiting || (m.total === 0 && m.paid === 0) ? ''
+    // A guest partner is paid for by whoever signed up (their entry carries the amount).
+    const signer = e.partner_of && !s && Number(e.amount) === 0 ? entries.find((x) => x.id === e.partner_of) : null;
+    const payer = signer ? (signer.students ? nameIn(signer.students) : signer.guest_name) : '';
+    const state = payer ? t('paidBy').replace('{name}', payer)
+      : e.waiting || (m.total === 0 && m.paid === 0) ? ''
       : m.owed > 0 ? (s ? t('ciFamilyOwes') : t('ciOwes')).replace('{x}', money(m.owed)) : s ? t('ciFamilyPaid') : t('ciPaidOk');
     return h('article', { className: `ci-card${e.came ? ' came' : ''}` },
       h('div', { className: 'ci-top' },

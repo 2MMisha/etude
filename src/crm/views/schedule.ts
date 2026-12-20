@@ -173,12 +173,15 @@ export async function scheduleView(arg?: string, focus?: string) {
     const waitingList = list.filter((e) => e.waiting);
     const entryRow = (e: Row, no?: number) => {
         const paid = paidFor('entry_id', e.id);
+        // A guest partner is paid for by whoever signed up: their line carries the amount.
+        const signer = e.partner_of && !e.student_id && Number(e.amount) === 0 ? list.find((x) => x.id === e.partner_of) : null;
+        const payer = signer ? (signer.students ? nameIn(signer.students) : signer.guest_name) : '';
         return h('div', { className: 'row' },
           h('span', { className: 'grow' },
             no && `${no}. `,
             e.students ? h('a', { href: `#/client/${e.students.client_id}/pay`, textContent: nameIn(e.students) }) : e.guest_name,
             e.phone && ' · ', e.phone && h('a', { href: `tel:${e.phone}`, dir: 'ltr', textContent: e.phone }), ' · ',
-            e.seats > 1 && `${t('entryGuests').replace('{g}', String(e.seats - 1)).replace('{n}', String(e.seats))} · `, ltr(money(e.amount)),
+            e.seats > 1 && `${t('entryGuests').replace('{g}', String(e.seats - 1)).replace('{n}', String(e.seats))} · `, payer ? t('paidBy').replace('{name}', payer) : ltr(money(e.amount)),
             e.online && h('small', {}, t('signedOnline')),
             e.partner_of && h('small', {}, t('partnerOf')),
             // What they filled in on the sign-up page, beyond the name and phone: "title: answer" per field of the event.
@@ -186,9 +189,9 @@ export async function scheduleView(arg?: string, focus?: string) {
               const f = (events.find((x) => x.id === e.event_id)?.signup_fields ?? []).find((x: Row) => x.key === k);
               return `${f ? fieldLabel(f) : k}: ${f?.type === 'yesno' ? t(v === 'yes' ? 'yes' : 'no') : v}`;
             }).join(' · ')),
-            e.students ? h('small', {}, t('onClientAccount')) : paid >= Number(e.amount) && h('small', {}, `✓ ${t('paid')}`)
+            e.students ? h('small', {}, t('onClientAccount')) : !payer && paid >= Number(e.amount) && h('small', {}, `✓ ${t('paid')}`)
           ),
-          !e.waiting && !e.students && paid < Number(e.amount) && guestPay(e.guest_name, what, Number(e.amount) - paid, { entry_id: e.id }),
+          !e.waiting && !e.students && !payer && paid < Number(e.amount) && guestPay(e.guest_name, what, Number(e.amount) - paid, { entry_id: e.id }),
           !e.waiting && h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.came, onchange: (ev: Event) => { void ok(db!.from('entries').update({ came: (ev.target as HTMLInputElement).checked }).eq('id', e.id)); } }), t('evCame')),
           sureButton('×', () => done(ok(db!.from('entries').delete().eq('id', e.id))), { title: t('del'), ariaLabel: t('del') })
         );
