@@ -70,6 +70,8 @@ import { SITE } from '../lib/site';
       .su-poster { display: block; width: 100%; height: auto; border-radius: var(--radius-md); }
       .su-desc { margin: 0; white-space: pre-line; }
       .su-note { margin: 0; font-size: 0.82rem; color: var(--color-ink-soft); }
+      .su-total { margin: 0; font-weight: 600; color: var(--color-navy-900); }
+      .su-total[hidden] { display: none; }
       .su-msg { margin: 0; padding: 14px 16px; border-radius: var(--radius-md); background: var(--color-blue-100); font-weight: 600; }
       .su-msg.good { background: #e3f4ea; color: #175c3a; }
       .su-msg.bad { background: #fdecea; color: #8c1d18; }
@@ -108,6 +110,8 @@ import { SITE } from '../lib/site';
         en: {
           when: 'When', where: 'Where', who: 'With', price: 'Price', places: 'Places left', until: 'Sign-up until',
           partner: "Partner's full name", alone: 'Alone', withPartner: 'With {name}', withGuest: 'With a partner who is not a student',
+          youAndGuests: 'You + {g} guests',
+          fewPlaces: 'Only {n} places left: you will join the waiting list, and we will write to you if places open.',
           optional: 'optional', signUp: 'Sign up', sending: 'Sending…', earlyTill: 'early price until {date}', forStudents: 'for our students',
           client: 'Sign in to my ETUDE account', clientQ: 'Already a student at ETUDE?', clientHint: "No need to fill in the form: sign in to your account and your details are filled in for you.", orForm: 'Not a student yet? Fill in the form:', signedAs: 'Signed in', whoComes: 'Who is coming?', pickOne: 'Choose at least one.', onAccount: 'The price goes on your account in the app.', waiting: 'Your account is waiting for the studio to let it in.',
           pay: 'Payment is at the studio.', consent: 'We use these details only for this class and to contact you about it.', privacy: 'Privacy policy',
@@ -119,6 +123,8 @@ import { SITE } from '../lib/site';
         ru: {
           when: 'Когда', where: 'Где', who: 'Ведёт', price: 'Цена', places: 'Осталось мест', until: 'Запись до',
           partner: 'Имя и фамилия партнёра', alone: 'Один / одна', withPartner: 'С партнёром: {name}', withGuest: 'С партнёром не из школы',
+          youAndGuests: 'Вы + гостей: {g}',
+          fewPlaces: 'Осталось мест: {n}. Вы попадёте в лист ожидания, и мы напишем, если места освободятся.',
           optional: 'необязательно', signUp: 'Записаться', sending: 'Отправляем…', earlyTill: 'ранняя цена до {date}', forStudents: 'для наших учеников',
           client: 'Войти в личный кабинет ETUDE', clientQ: 'Уже учитесь в ETUDE?', clientHint: 'Форму можно не заполнять: войдите в личный кабинет, и данные подставятся сами.', orForm: 'Ещё не учитесь у нас? Заполните форму:', signedAs: 'Вы вошли', whoComes: 'Кто придёт?', pickOne: 'Выберите хотя бы одного.', onAccount: 'Цена встанет на ваш счёт в приложении.', waiting: 'Ваш кабинет ждёт подтверждения студии.',
           pay: 'Оплата в студии.', consent: 'Эти данные нужны только для этого занятия и для связи по нему.', privacy: 'Политика конфиденциальности',
@@ -130,6 +136,8 @@ import { SITE } from '../lib/site';
         he: {
           when: 'מתי', where: 'איפה', who: 'עם', price: 'מחיר', places: 'מקומות פנויים', until: 'הרשמה עד',
           partner: 'שם מלא של בן/בת הזוג', alone: 'לבד', withPartner: 'עם {name}', withGuest: 'עם בן/בת זוג שלא לומד/ת אצלנו',
+          youAndGuests: 'אתם + {g} אורחים',
+          fewPlaces: 'נשארו רק {n} מקומות: תצטרפו לרשימת ההמתנה, ונכתוב לכם אם יתפנו מקומות.',
           optional: 'לא חובה', signUp: 'הרשמה', sending: 'שולחים…', earlyTill: 'מחיר מוקדם עד {date}', forStudents: 'לתלמידים שלנו',
           client: 'כניסה לאזור האישי ב-ETUDE', clientQ: 'כבר לומדים ב-ETUDE?', clientHint: 'אין צורך למלא את הטופס: היכנסו לאזור האישי והפרטים יתמלאו לבד.', orForm: 'עדיין לא לומדים אצלנו? מלאו את הטופס:', signedAs: 'מחובר/ת', whoComes: 'מי מגיע?', pickOne: 'בחרו לפחות אחד/ת.', onAccount: 'המחיר ייכנס לחשבון שלכם באפליקציה.', waiting: 'החשבון שלכם ממתין לאישור הסטודיו.',
           pay: 'התשלום בסטודיו.', consent: 'הפרטים משמשים רק לשיעור הזה וליצירת קשר לגביו.', privacy: 'מדיניות פרטיות',
@@ -201,9 +209,11 @@ import { SITE } from '../lib/site';
           case 'choice': input = el('select', { required: req }, el('option', { value: '', textContent: '—' }),
             ...(f.options ?? []).map((o: string) => el('option', { value: o, textContent: o }))); break;
           case 'counter': {
-            const n = ltrIn({ type: 'number', min: req ? 1 : 0, max: 99, step: 1, value: req ? '1' : '0', inputMode: 'numeric', className: 'su-count' });
+            // A guests counter (people coming along) starts at 0; the page shows the total for you and your guests.
+            const must = req;
+            const n = ltrIn({ type: 'number', min: must ? 1 : 0, max: 99, step: 1, value: must ? '1' : '0', inputMode: 'numeric', className: 'su-count', required: must });
             const step = (by: number) => el('button', { type: 'button', className: 'su-step', textContent: by > 0 ? '+' : '−', ariaLabel: by > 0 ? '+' : '−',
-              onclick: () => (n.value = String(Math.min(99, Math.max(Number(n.min), (Number(n.value) || 0) + by)))) });
+              onclick: () => { n.value = String(Math.min(99, Math.max(Number(n.min), (Number(n.value) || 0) + by))); n.dispatchEvent(new Event('input', { bubbles: true })); } });
             input = n;
             shown = el('span', { className: 'su-counter' }, step(-1), n, step(1));
             break;
@@ -214,7 +224,8 @@ import { SITE } from '../lib/site';
           ? el('label', { className: 'su-tick' }, input, el('span', {}, title))
           : el('label', {}, el('span', {}, title, !req && optional()), shown ?? input);
         const answer = () => (f.type === 'yesno' ? ((input as HTMLInputElement).checked ? 'yes' : 'no') : input.value.trim());
-        return { key: f.key as string, label, answer };
+        const tickets = f.type === 'counter' && !!f.tickets;
+        return { key: f.key as string, label, answer, tickets, seats: () => 1 + Math.min(98, Math.max(0, Math.floor(Number(input.value)) || 0)) };
       }
 
       /** A visitor: the event's own fields (names, phone, email too), a partner when the event takes couples. */
@@ -228,11 +239,13 @@ import { SITE } from '../lib/site';
           el('label', { className: 'su-trap', ariaHidden: 'true' }, 'Website', trap),
           button,
         ];
+        const tf = fields.find((f: Row) => f.tickets);
+        const seats = (): number | null => (tf ? tf.seats() : null);
         const send = async (): Promise<Key> => {
           if (trap.value) return 'ok';
           return rpc('public_signup', { eid: id, form: { partner: partner.value, ...Object.fromEntries(fields.map((f: Row) => [f.key, f.answer()])) } });
         };
-        return { parts, send };
+        return { parts, send, seats };
       }
 
       /** A signed-in family: which students, a partner, and only what their cards don't hold. */
@@ -240,6 +253,7 @@ import { SITE } from '../lib/site';
         const ticks = people!.map((p) => el('input', { type: 'checkbox', checked: people!.length === 1, value: p.id }));
         const extra = el('div', { className: 'su-who' });
         const KNOWN: Record<string, string> = { id: 'has_id', email: 'has_email', phone: 'has_phone' };
+        let seatsNow: () => number | null = () => null;
         let read: () => { sids: string[]; answers: Row; partner: Row | null } = () => ({ sids: [], answers: {}, partner: null });
         const drawExtra = () => {
           const chosen = people!.filter((_, i) => ticks[i].checked);
@@ -256,6 +270,11 @@ import { SITE } from '../lib/site';
           const pname = el('input', { type: 'text', maxLength: 80, ariaLabel: t('partner'), hidden: true });
           how.onchange = () => (pname.hidden = how.value !== 'guest');
           extra.replaceChildren(...groups.map((g) => g.node).filter((x): x is HTMLElement => !!x), ...(event!.pairs && one ? [el('label', {}, t('partner'), how), pname] : []));
+          seatsNow = () => {
+            const per = groups.map((g) => g.fields.find((f: Row) => f.tickets)).filter(Boolean);
+            return per.length || (event!.fields ?? []).some((f: Row) => f.type === 'counter' && f.tickets)
+              ? groups.reduce((sum, g) => sum + (g.fields.find((f: Row) => f.tickets)?.seats() ?? 1), 0) : null;
+          };
           read = () => ({
             sids: chosen.map((p) => p.id),
             answers: Object.fromEntries(groups.map((g) => [g.p.id, Object.fromEntries(g.fields.map((f: Row) => [f.key, f.answer()]))])),
@@ -276,7 +295,7 @@ import { SITE } from '../lib/site';
           if (!r.sids.length) return 'invalid';
           return rpc('family_event_signup', { eid: id, sids: r.sids, partner: r.partner, answers: r.answers });
         };
-        return { parts, send };
+        return { parts, send, seats: () => seatsNow() };
       }
 
       function draw() {
@@ -293,7 +312,7 @@ import { SITE } from '../lib/site';
         document.title = `${evTitle} — ETUDE`;
 
         const button = el('button', { type: 'submit', textContent: t('signUp') });
-        const { parts, send } = people ? familyForm(button) : guestForm(button);
+        const { parts, send, seats } = people ? familyForm(button) : guestForm(button);
         const form = el('form', { className: 'su-form' }, ...parts.filter((x): x is HTMLElement => !!x),
           !people && el('p', { className: 'su-note' }, `${t('pay')} ${t('consent')} `, el('a', { href: `/${lang}/privacy/`, target: '_blank', rel: 'noopener', textContent: t('privacy') })));
         form.onsubmit = async (ev) => {
@@ -316,6 +335,20 @@ import { SITE } from '../lib/site';
         const price = Number(people ? event.client_price : event.price);
         const priceText = [price > 0 ? `${price} ₪` : '', !people && Number(event.client_price) !== Number(event.price) ? `${Number(event.client_price)} ₪ ${t('forStudents')}` : '',
           event.early_until ? t('earlyTill').replace('{date}', dayText(event.early_until, { day: 'numeric', month: 'long' })) : ''].filter(Boolean).join(' · ');
+        // With a tickets counter: "3 × 100 ₪ = 300 ₪" under the form, and a soft word when there are fewer places.
+        if (seats() !== null && !closed) {
+          const total = el('p', { className: 'su-total', dir: 'auto' });
+          const upd = () => {
+            const n = seats() ?? 1;
+            total.textContent = [price > 0 ? `${n > 1 ? t('youAndGuests').replace('{g}', String(n - 1)) + ' = ' : ''}${n} × ${price} ₪ = ${n * price} ₪` : '',
+              event!.places_left != null && n > event!.places_left && event!.capacity != null ? t('fewPlaces').replace('{n}', String(event!.places_left)) : ''].filter(Boolean).join(' · ');
+            total.hidden = !total.textContent;
+          };
+          button.before(total);
+          form.addEventListener('input', upd);
+          form.addEventListener('change', () => setTimeout(upd));
+          upd();
+        }
         // Colours the school chose: only a plain #rrggbb ever reaches the CSS.
         const HEX = /^#[0-9a-fA-F]{6}$/;
         const root = document.documentElement.style;

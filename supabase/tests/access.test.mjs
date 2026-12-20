@@ -1382,6 +1382,60 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   await as('admin', 'delete from public.events where id = any ($1)', [[ev.id, soon.id]]);
 }
 
+// A counter marked "tickets" (20261247000000_signup_tickets.sql): guests coming with the person: seats = 1 + guests, amount = price x seats.
+{
+  const flds = (tickets) => JSON.stringify([
+    { key: 'name_en', type: 'name_en', required: true, label: { en: 'Name' } },
+    { key: 'phone', type: 'phone', required: true, label: { en: 'Phone' } },
+    { key: 'n', type: 'counter', required: false, ...(tickets && { tickets: true }), label: { en: 'Guests' } },
+  ]);
+  const ev = await ins('events', { title: 'Tickets class', held_on: '2027-05-02', start_time: '18:00', minutes: 60, price: 100, client_price: 80, in_app: true, public_signup: true, capacity: 6, pairs: true, signup_fields: flds(true) });
+  const g = (name, tel, n, partner) => pub('public_signup', [ev.id, JSON.stringify({ name_en: name, phone: tel, ...(n !== undefined && { n }), ...(partner && { partner }) })]);
+  const rows = async () => (await as('admin', 'select guest_name, seats, amount::float a, waiting from public.entries where event_id = $1 order by created_at, id', [ev.id])).rows;
+  assert.equal(await g('Tom Ticket', '050-100-0001', '2'), 'ok');
+  assert.deepEqual((await rows())[0], { guest_name: 'Tom Ticket', seats: 3, a: 300, waiting: false });
+  assert.equal((await pub('public_event', [ev.id])).places_left, 3, 'three places taken');
+  assert.equal(await g('No Number', '050-100-0002'), 'ok', 'no answer is one ticket');
+  assert.equal((await rows())[1].seats, 1);
+  assert.equal(await g('Zero Zero', '050-100-0003', '0'), 'ok', '0 counts as one');
+  assert.equal((await pub('public_event', [ev.id])).places_left, 1);
+  assert.equal(await g('Too Many', '050-100-0004', '99'), 'invalid');
+  assert.equal(await g('Too Many', '050-100-0004', 'x'), 'invalid');
+  assert.equal(await g('Big Group', '050-100-0005', '3'), 'waitlist', 'more tickets than places waits, with its seats');
+  assert.deepEqual((await rows())[3], { guest_name: 'Big Group', seats: 4, a: 400, waiting: true });
+  assert.equal((await pub('public_event', [ev.id])).places_left, 1, 'the waiting list takes no place');
+  // Promotion respects seats: one place freed is not enough for 4, three freed more are.
+  await as('admin', 'delete from public.entries where event_id = $1 and guest_name = $2', [ev.id, 'No Number']);
+  assert.equal((await rows()).find((r) => r.guest_name === 'Big Group').waiting, true, '2 free places, it needs 4');
+  await as('admin', 'delete from public.entries where event_id = $1 and guest_name = $2', [ev.id, 'Zero Zero']);
+  assert.equal((await rows()).find((r) => r.guest_name === 'Big Group').waiting, true, '3 free places, it needs 4');
+  await as('admin', 'delete from public.entries where event_id = $1 and guest_name = $2', [ev.id, 'Tom Ticket']);
+  assert.deepEqual((await rows())[0], { guest_name: 'Big Group', seats: 4, a: 400, waiting: false });
+  assert.equal((await pub('public_event', [ev.id])).places_left, 2);
+  // A partner takes one more place; staff add_entry stays one place unless told.
+  assert.equal(await g('Pair Person', '050-100-0006', '1', 'Pat Partner'), 'waitlist', '1 + 1 guest + partner = 3 > 2 left');
+  const manual = await one('admin', `select public.add_entry($1::jsonb) id`, [JSON.stringify({ event_id: ev.id, guest_name: 'By Hand', amount: 50 })]);
+  assert.equal((await one('admin', 'select seats from public.entries where id = $1', [manual.id])).seats, 1);
+  const manual3 = await one('admin', `select public.add_entry($1::jsonb) id`, [JSON.stringify({ event_id: ev.id, guest_name: 'By Hand 3', amount: 150, seats: 500 })]);
+  assert.deepEqual(await one('admin', 'select seats, amount::float a from public.entries where id = $1', [manual3.id]), { seats: 99, a: 150 });
+  const manualG = await one('admin', `select public.add_entry($1::jsonb) id`, [JSON.stringify({ event_id: ev.id, guest_name: 'By Hand G', amount: 100, guests: 2 })]);
+  assert.equal((await one('admin', 'select seats from public.entries where id = $1', [manualG.id])).seats, 3);
+  await as('admin', 'delete from public.events where id = $1', [ev.id]);
+
+  // A family: each student's own tickets, at the client price; a counter without the flag changes nothing.
+  const mine = (await one('client', 'select array(select public.my_students()) a')).a;
+  const fam = await ins('events', { title: 'Family tickets', held_on: '2027-05-03', start_time: '18:00', minutes: 60, price: 100, client_price: 80, in_app: true, capacity: 5, signup_fields: flds(true) });
+  assert.equal((await one('client', 'select public.family_event_signup($1, $2, null, $3) r', [fam.id, [mine[0]], JSON.stringify({ [mine[0]]: { n: '1' } })])).r, 'ok');
+  assert.deepEqual(await one('admin', 'select x.seats, x.amount::float ea, c.amount::float ca from public.entries x join public.charges c on c.entry_id = x.id where x.event_id = $1', [fam.id]), { seats: 2, ea: 160, ca: 160 });
+  assert.equal((await one('client', 'select public.family_events() e')).e.find((x) => x.id === fam.id).places_left, 3);
+  await as('admin', 'delete from public.events where id = $1', [fam.id]);
+  const plain = await ins('events', { title: 'Plain counter', held_on: '2027-05-04', start_time: '18:00', minutes: 60, price: 100, public_signup: true, capacity: 5, signup_fields: flds(false) });
+  assert.equal(await pub('public_signup', [plain.id, JSON.stringify({ name_en: 'Plain Joe', phone: '050-200-0001', n: '3' })]), 'ok');
+  assert.deepEqual(await one('admin', 'select seats, amount::float a, details from public.entries where event_id = $1', [plain.id]), { seats: 1, a: 100, details: { name_en: 'Plain Joe', phone: '050-200-0001', n: '3' } });
+  assert.equal((await pub('public_event', [plain.id])).places_left, 4);
+  await as('admin', 'delete from public.events where id = $1', [plain.id]);
+}
+
 // Notifications from the CRM (20261246000000_push_from_crm.sql): trainers, staff, families, holidays, messages.
 {
   const last = async (like) => (await one('admin', `select * from public.push_log where note like $1 order by id desc limit 1`, [like]));

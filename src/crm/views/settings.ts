@@ -9,6 +9,9 @@ import { db, h, get, ok, nav, input, number, checkbox, select, field, tick, sure
 
 const PER_WEEK = [1, 2, 3];
 
+/** Settings cards the person opened, kept across redraws. */
+const OPEN = new Set<string>();
+
 export async function settingsView() {
   const [programs, prices, groups, settings, trainers, rates, slots, profiles] = await Promise.all([
     get<Row[]>(db!.from('programs').select('*').order('sort').order('name')),
@@ -318,5 +321,24 @@ export async function settingsView() {
     h('div', { className: 'grid' }, hcText('bank', 'bank', say('Банк', 'בנק', 'Bank')), hcText('bank', 'branch', say('Отделение', 'סניף', 'Branch')),
       hcText('bank', 'account', say('№ счёта', 'מס׳ חשבון', 'Account no.')), hcText('bank', 'owner', say('Владелец счёта', 'שם בעל החשבון', 'Account holder'))));
 
-  return h('div', { className: 'stack' }, h('h1', { textContent: t('settings') }), programmes, trainersCard, others, groupsCard, slotsCard, discounts, servicesSettings(settings.find((x) => x.id === 'services')?.value), business, hobbyCard, docs);
+  // The rare big cards fold away; which ones were opened is kept while the CRM stays open.
+  const fold = (card: HTMLElement, id: string) => {
+    const head = card.querySelector('h2')!;
+    const box = h('details', { className: 'card fold', id, open: OPEN.has(id) }, h('summary', {}, head));
+    box.append(...[...card.childNodes].filter((n) => n !== box.firstChild));
+    box.addEventListener('toggle', () => { if (box.open) OPEN.add(id); else OPEN.delete(id); });
+    return box;
+  };
+  const servicesCard = servicesSettings(settings.find((x) => x.id === 'services')?.value);
+  const cards: [string, HTMLElement][] = [
+    ['set-prices', programmes], ['set-trainers', trainersCard], ['set-other', others], ['set-groups', groupsCard], ['set-slots', slotsCard],
+    ['set-discounts', discounts], ['set-services', servicesCard], ['set-school', business], ['set-hobby', fold(hobbyCard, 'set-hobby')], ['set-docs', fold(docs, 'set-docs')],
+  ];
+  for (const [id, el] of cards) el.id = id;
+  // Buttons, not links: the address bar belongs to the CRM's own routing.
+  const chips = h('nav', { className: 'chips set-nav', ariaLabel: t('settings') }, ...cards.map(([id, el]) => h('button', {
+    type: 'button', className: 'chip', textContent: el.querySelector('h2')?.textContent ?? id,
+    onclick: () => { if (el instanceof HTMLDetailsElement) el.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+  })));
+  return h('div', { className: 'stack' }, h('h1', { textContent: t('settings') }), chips, ...cards.map(([, el]) => el));
 }

@@ -10,6 +10,8 @@ import { db, h, get, ok, nav, input, number, checkbox, select, field, tick, sure
 
 const digits = (s: string) => s.replace(/\D/g, '').replace(/^972/, '0');
 /** The list's view (families or students) and sort order, kept while the CRM is open. */
+/** Which folded parts of a student's card are open ("<student id>:disc" / ":add"), kept over redraws. */
+const opened = new Set<string>();
 const list = { mode: 'families' as 'families' | 'students', sort: '', desc: false };
 
 export async function clientsView() {
@@ -88,7 +90,7 @@ export async function clientsView() {
   const familyOf = (s: Row) => clients.find((c) => c.id === s.client_id) ?? {};
   const tag = (text: string, cls = '') => h('small', { className: `tag ${cls}`, textContent: text });
   const status = (c: Row) => [
-    c.online && !c.approved && tag(`🆕 ${regWord('waiting')}`),
+    c.online && !c.approved && h('small', { className: 'tag new' }, `${t('newBadge')} · ${regWord('waiting')}`),
     docsMissing(c) && tag(fsay('Не хватает документов', 'חסרים מסמכים', 'Documents missing'), 'bad'),
     c.user_id && c.approved && h('small', { className: 'tag' }, ico('phone'), ` ${fsay('Приложение', 'אפליקציה', 'App')}`),
   ];
@@ -175,7 +177,11 @@ export async function clientsView() {
 
   const name = h('input', { type: 'text', placeholder: t('name'), required: true });
   const phone = h('input', { type: 'tel', placeholder: t('phone') });
-  const form = h('form', { className: 'row' }, name, phone, h('button', { className: 'primary', type: 'submit', textContent: t('newClient') }));
+  const form = h('form', { className: 'row', hidden: true }, name, phone, h('button', { className: 'primary', type: 'submit', textContent: t('add') }));
+  const newBtn = h('button', { type: 'button', className: 'primary', textContent: `＋ ${t('newClient')}`, onclick: () => {
+    form.hidden = !form.hidden;
+    if (!form.hidden) name.focus();
+  } });
   form.onsubmit = async (e) => {
     e.preventDefault();
     const row = await get<Row>(db!.from('clients').insert({ full_name: name.value.trim(), phone: phone.value.trim() }).select('id').single());
@@ -185,17 +191,19 @@ export async function clientsView() {
   return h('div', { className: 'stack' },
     h('section', { className: 'card' },
       h('h1', { textContent: t('clients') }),
+      h('div', { className: 'row' }, newBtn),
       form,
       h('div', { className: 'row' }, search, tick(t('showArchived'), archived)),
       // On a phone the filters fold away under one line; on a computer they stay open.
       h('details', { className: 'filters', open: matchMedia('(min-width: 701px)').matches }, h('summary', { textContent: t('filters') }),
-      h('div', { className: 'row' }, groupSel, tick(fsay('Должники', 'חייבים', 'Owe money'), owesBox), tick(fsay('Ждут подтверждения', 'ממתינים לאישור', 'Waiting to be let in'), waitingBox), tick(fsay('Нужно связаться', 'צריך ליצור קשר', 'To contact'), contactBox)),
-      h('div', { className: 'row' }, programSel, trainerSel, ageSel, kindSel, tick(fsay('Не хватает документов', 'חסרים מסמכים', 'Documents missing'), docsBox), tick(fsay('С приложением', 'עם האפליקציה', 'Have the app'), appBox))),
-      notifyMany(() => shown),
+      h('p', { className: 'filter-label muted', textContent: t('whoGroup') }),
+      h('div', { className: 'row' }, groupSel, programSel, trainerSel, ageSel, kindSel),
+      h('p', { className: 'filter-label muted', textContent: t('statusGroup') }),
+      h('div', { className: 'row' }, tick(fsay('Должники', 'חייבים', 'Owe money'), owesBox), tick(fsay('Ждут подтверждения', 'ממתינים לאישור', 'Waiting to be let in'), waitingBox), tick(fsay('Нужно связаться', 'צריך ליצור קשר', 'To contact'), contactBox), tick(fsay('Не хватает документов', 'חסרים מסמכים', 'Documents missing'), docsBox), tick(fsay('С приложением', 'עם האפליקציה', 'Have the app'), appBox))),
+      h('details', { className: 'list-actions' }, h('summary', { textContent: t('actionsList') }), notifyMany(() => shown), exportCard()),
       h('div', { className: 'row' }, ...modeBtns, count),
       h('div', { className: 'scroll' }, h('table', {}, head, body))
-    ),
-    exportCard()
+    )
   );
 }
 
@@ -305,10 +313,11 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
     };
 
     // Charge one month: by the price list if the amount is left as suggested, else by hand with a reason.
-    const newMonth = h('input', { type: 'month', value: today().slice(0, 7), required: true, ariaLabel: t('month') });
-    const newAmount = h('input', { type: 'number', step: 'any', min: 0, className: 'num', value: q?.amount ?? '', required: true, ariaLabel: t('amount') });
-    const newNote = h('input', { type: 'text', placeholder: t('comment') });
-    const addCharge = h('form', { className: 'row' }, newMonth, newAmount, newNote, h('button', { type: 'submit', textContent: t('addCharge') }));
+    const newMonth = h('input', { type: 'month', value: today().slice(0, 7), required: true });
+    const newAmount = h('input', { type: 'number', step: 'any', min: 0, className: 'num', value: q?.amount ?? '', required: true });
+    const newNote = h('input', { type: 'text' });
+    const addCharge = h('form', { className: 'row add-charge' }, field(t('month'), newMonth), field(t('amount'), newAmount), field(t('comment'), newNote), h('button', { type: 'submit', textContent: t('addCharge') }));
+    const hint = h('p', { className: 'muted', textContent: t('addChargeHint') });
     addCharge.onsubmit = async (e) => {
       e.preventDefault();
       const value = Number(newAmount.value);
@@ -321,8 +330,16 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
       if (await ok(db!.from('charges').insert({ student_id: s.id, kind: 'membership', month: `${newMonth.value}-01`, ...line }))) nav.refresh();
     };
 
+    // A folded part of the card; open or closed is remembered over redraws.
+    const fold = (key: string, title: string, kids: (Node | false)[]) => h('details', { className: 'fold', open: opened.has(`${s.id}:${key}`),
+      ontoggle: (e: Event) => { const o = (e.target as HTMLDetailsElement).open; opened[o ? 'add' : 'delete'](`${s.id}:${key}`); } },
+      h('summary', { textContent: title }), ...kids);
+    const discNames = [s.second_child && t('secondChild'), s.full_year && t('fullYear'), Number(s.olim_pct) > 0 || Number(s.olim_ils) > 0 ? t('olimPct') : '', Number(s.custom_pct) > 0 || Number(s.custom_ils) > 0 ? t('customPct') : ''].filter(Boolean).join(', ');
+    const discSummary = (discountText(q?.discounts) || discNames || t('discNone'));
+
     return h('section', { className: `card${s.archived ? ' off' : ''}`, id: `student-${s.id}` },
       s.user_id && h('p', { className: 'muted' }, ico('phone'), ` ${pick({ ru: 'Свой вход в приложение (дала семья)', he: 'כניסה משלו/ה לאפליקציה (מהמשפחה)', en: 'Own login to the app (given by the family)' }, getLang())}`),
+      h('h3', { className: 'sec', textContent: t('secDetails') }),
       h('div', { className: 'grid' },
         field(t('name'), nameInput('students', s)),
         field(`${t('name')} (EN)`, input(s.full_name_en, (v) => upd({ full_name_en: v }), { dir: 'ltr' })),
@@ -338,7 +355,7 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
       field(t('notes'), input(s.notes, (v) => upd({ notes: v }))),
       formFacts(s.id, client.id, forms),
 
-      h('h3', { textContent: t('membership') }),
+      h('h3', { className: 'sec', textContent: t('secGroups') }),
       h('div', { className: 'chips' },
         ...mine.map((e) => h('span', { className: 'chip' },
           groups.find((g) => g.id === e.group_id)?.name ?? '?',
@@ -355,24 +372,31 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
       ),
       h('div', { className: 'row' },
         field(t('studentKind'), select([['regular', t('kindRegular')], ['hobby', t('kindHobby')]], s.kind ?? 'regular', (v) => upd({ kind: v }, true), { ariaLabel: t('studentKind') })),
-        tick(t('unlimited'), checkbox(s.unlimited, (v) => upd({ unlimited: v }, true))),
-        tick(t('secondChild'), checkbox(s.second_child, (v) => upd({ second_child: v }, true))),
-        tick(t('fullYear'), checkbox(s.full_year, (v) => upd({ full_year: v }, true)))
-      ),
-      h('div', { className: 'grid' },
-        field(t('olimPct'), discountField(Number(s.olim_pct), Number(s.olim_ils), (p, i) => upd({ olim_pct: p, olim_ils: i }, true), { ariaLabel: t('olimPct') })),
-        field(t('customPct'), customPct),
-        field(t('customComment'), customNote, 'wide')
+        tick(t('unlimited'), checkbox(s.unlimited, (v) => upd({ unlimited: v }, true)))
       ),
       h('p', { className: 'quote' }, quote),
 
-      h('h3', { textContent: t('charges') }),
+      fold('disc', `${t('discounts')}: ${discSummary}`, [
+        h('div', { className: 'row' },
+          tick(t('secondChild'), checkbox(s.second_child, (v) => upd({ second_child: v }, true))),
+          tick(t('fullYear'), checkbox(s.full_year, (v) => upd({ full_year: v }, true)))
+        ),
+        h('div', { className: 'grid' },
+          field(t('olimPct'), discountField(Number(s.olim_pct), Number(s.olim_ils), (p, i) => upd({ olim_pct: p, olim_ils: i }, true), { ariaLabel: t('olimPct') })),
+          field(t('customPct'), customPct),
+          field(t('customComment'), customNote, 'wide')
+        )
+      ]),
+
+      h('h3', { className: 'sec', textContent: t('charges') }),
       lines.length
-        ? h('div', { className: 'scroll' }, h('table', {}, h('tbody', {}, ...lines.map(chargeRow))))
+        ? h('div', { className: 'scroll' }, h('table', { className: 'charges' },
+          h('thead', {}, h('tr', {}, ...[t('month'), t('chDesc'), t('amount'), t('comment'), ''].map((x) => h('th', {}, x)))),
+          h('tbody', {}, ...lines.map(chargeRow))))
         : h('p', { className: 'muted', textContent: t('noCharges') }),
-      addCharge,
-      h('div', { className: 'row spread' },
-        tick(t('archived'), checkbox(s.archived, (v) => upd({ archived: v }, true))),
+      fold('add', t('addCharge'), [hint, addCharge]),
+      h('div', { className: 'row' }, tick(t('archived'), checkbox(s.archived, (v) => upd({ archived: v }, true)))),
+      h('div', { className: 'danger-zone' },
         sureButton(t('del'), async () => { if (await ok(db!.from('students').delete().eq('id', s.id))) nav.refresh(); })
       )
     );
@@ -391,7 +415,7 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
   };
 
   // Three tabs, so the page isn't one long scroll: details, money, students.
-  const TABS: [string, string][] = [['info', t('tabInfo')], ['pay', t('payments')], ['students', `${t('students')} (${students.length})`], ['reg', `${regWord('title')}${client.online ? ' 🆕' : ''}`]];
+  const TABS: [string, string][] = [['info', t('tabInfo')], ['pay', t('payments')], ['students', `${t('students')} (${students.length})`], ['reg', regWord('title')]];
   const current = TABS.some(([k]) => k === tab) ? tab : 'info';
   const body =
     current === 'pay' ? [await paymentsCard(client, students, charges)]
@@ -411,7 +435,7 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
   return h('div', { className: 'stack' },
     h('a', { href: '#/clients', textContent: t('back') }),
     h('h1', { textContent: nameIn(client) }),
-    h('nav', { className: 'subtabs' }, ...TABS.map(([k, label]) => h('a', { href: `#/client/${client.id}/${k}`, textContent: label, ariaCurrent: k === current ? 'page' : null }))),
+    h('nav', { className: 'subtabs' }, ...TABS.map(([k, label]) => h('a', { href: `#/client/${client.id}/${k}`, ariaCurrent: k === current ? 'page' : null }, label, k === 'reg' && client.online && h('small', { className: 'tag new' }, t('newBadge'))))),
     ...body
   );
 }

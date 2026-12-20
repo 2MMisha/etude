@@ -8,7 +8,7 @@ import { db, h, get, ok, nav, select, field, sureButton, flash, money, ltr, toda
 import { weekGrid, fitCards } from '../../lib/weekGrid';
 import type { TimetableItem } from '../../lib/timetable';
 import { SITE } from '../../lib/site';
-import { hallNotice, quickAdd } from '../quickLesson';
+import { hallNotice } from '../quickLesson';
 import { guestPay } from './payments';
 import { dragCards } from '../dragMove';
 import { openShare } from '../../lib/shareCard';
@@ -16,8 +16,35 @@ import { openShare } from '../../lib/shareCard';
 const CHARGED = ['done', 'no_show', 'late_cancel'] as const;
 /** What was open before the last change, so the panel comes back after the redraw. */
 let picked = '';
-/** The quick-add line's date, trainer and hall, kept across redraws. */
-const quickPick = { date: '', trainer: '', hall: '' };
+/** A #/lessons/<date>/<card key> link opens its card once; closing the window and redrawing must not open it again. */
+let focusApplied = false;
+addEventListener('hashchange', () => { focusApplied = false; });
+/** The open window's scroll position and open sections, kept across the redraw that follows every save. */
+let panelScroll = 0;
+let sectState: { key: string; open: Set<string> } = { key: '', open: new Set() };
+/** The status line's element: it moves into the open window (a modal window hides everything under it) and back. */
+let statusEl: HTMLElement | null = null;
+let panelObserver: MutationObserver | null = null;
+/** Opens the window just built, the moment its screen is put on the page (before the next paint, so a redraw shows no gap). */
+let pendingShow: (() => void) | null = null;
+/** A redraw waiting for the person to leave the text field they are typing in. */
+let refreshWaiting = false;
+const TEXT_FIELD = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=color])';
+/** Redraw after a save, but never while a text field of the open window has the cursor: a redraw would wipe what is being typed. */
+function refreshWhenIdle() {
+  const dlg = document.querySelector<HTMLDialogElement>('dialog.sched-panel[open]');
+  const typing = () => { const a = document.activeElement; return !!dlg && !!a && dlg.contains(a) && a.matches(TEXT_FIELD); };
+  if (!typing()) { refreshWaiting = false; void nav.refresh(); return; }
+  if (refreshWaiting) return;
+  refreshWaiting = true;
+  const onOut = () => setTimeout(() => {
+    if (typing()) return; // moved to another text field: keep waiting
+    dlg!.removeEventListener('focusout', onOut);
+    refreshWaiting = false;
+    void nav.refresh();
+  }, 0);
+  dlg!.addEventListener('focusout', onOut);
+}
 const MARK: Record<string, string> = { done: '✓ ', no_show: '✗ ', late_cancel: '✗ ', requested: '? ' };
 const addDays = (iso: string, n: number) => {
   const d = new Date(`${iso}T12:00:00Z`);
@@ -33,6 +60,8 @@ const plus = (time: string, mins: number) => {
 };
 const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(LOCALE[getLang()], { timeZone: 'UTC', ...opts });
 const dayText = (iso: string) => fmt(iso, { weekday: 'short', day: 'numeric', month: 'numeric' });
+/** "Fri 25.12 19:00–20:30": the time range in its own left-to-right run, so a Hebrew day name cannot reverse it. */
+const whenNodes = (iso: string, start: string, end: string): (Node | string)[] => [dayText(iso), ' ', ltr(`${start}–${end}`)];
 /** "Sunday" … "Saturday" in the screen's language (1 January 2023 was a Sunday). */
 export const WEEKDAY = (n: number) => new Date(Date.UTC(2023, 0, 1 + n)).toLocaleDateString(LOCALE[getLang()], { weekday: 'long', timeZone: 'UTC' });
 
@@ -51,7 +80,7 @@ interface Entry { key: string; item: TimetableItem; lesson?: Row; group?: Row; r
 type Part = HTMLElement | false | null | undefined | '';
 
 export async function scheduleView(arg?: string, focus?: string) {
-  if (focus) picked = focus; // #/lessons/<date>/<card key>: open that lesson or class (links from payouts)
+  if (focus && !focusApplied) { picked = focus; focusApplied = true; } // #/lessons/<date>/<card key>: open that lesson or class (links from payouts)
   const day = /^\d{4}-\d{2}-\d{2}$/.test(arg ?? '') ? (arg as string) : today();
   const start = addDays(day, -weekdayOf(day));
   const end = addDays(start, 6);
@@ -83,7 +112,7 @@ export async function scheduleView(arg?: string, focus?: string) {
   const trainerOptions = trainers.map((x): [string, string] => [x.id, x.full_name]);
   const trainerName = (id: string | null) => trainers.find((x) => x.id === id)?.full_name ?? '';
   const names = (l: Row) => [...l.lesson_students.map((x: Row) => nameIn(x.students)), l.guest_name].filter(Boolean).join(' + ');
-  const done = (p: PromiseLike<boolean>) => p.then((okay) => { if (okay) nav.refresh(); });
+  const done = (p: PromiseLike<boolean>) => p.then((okay) => { if (okay) refreshWhenIdle(); });
 
   // What goes on the grid: group classes as they really are that day, the
   // week's lessons that have a time and aren't cancelled, and the rentals.
@@ -138,6 +167,7 @@ export async function scheduleView(arg?: string, focus?: string) {
     const guestName = h('input', { type: 'text', placeholder: t('name') });
     const who = studentPicker(students, '', (v) => (guestName.hidden = !!v), { empty: t('guest'), ariaLabel: t('student') });
     const amount = h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: defaultAmount, ariaLabel: t('amount') });
+    const guests = h('input', { type: 'number', min: 0, max: 98, step: 1, className: 'num', value: 0, ariaLabel: t('entryGuestsField'), title: t('entryGuestsField') });
     const waitingList = list.filter((e) => e.waiting);
     const entryRow = (e: Row, no?: number) => {
         const paid = paidFor('entry_id', e.id);
@@ -145,7 +175,8 @@ export async function scheduleView(arg?: string, focus?: string) {
           h('span', { className: 'grow' },
             no && `${no}. `,
             e.students ? h('a', { href: `#/client/${e.students.client_id}/pay`, textContent: nameIn(e.students) }) : e.guest_name,
-            e.phone && ' · ', e.phone && h('a', { href: `tel:${e.phone}`, dir: 'ltr', textContent: e.phone }), ' · ', ltr(money(e.amount)),
+            e.phone && ' · ', e.phone && h('a', { href: `tel:${e.phone}`, dir: 'ltr', textContent: e.phone }), ' · ',
+            e.seats > 1 && `${t('entryGuests').replace('{g}', String(e.seats - 1)).replace('{n}', String(e.seats))} · `, ltr(money(e.amount)),
             e.online && h('small', {}, t('signedOnline')),
             e.partner_of && h('small', {}, t('partnerOf')),
             // What they filled in on the sign-up page, beyond the name and phone: "title: answer" per field of the event.
@@ -161,13 +192,16 @@ export async function scheduleView(arg?: string, focus?: string) {
         );
     };
     return [
-      h('h3', { textContent: `${t('entries')} (${list.length - waitingList.length})` }),
+      h('h3', { textContent: (() => {
+        const taken = list.filter((e) => !e.waiting), places = taken.reduce((n, e) => n + (Number(e.seats) || 1), 0);
+        return places === taken.length ? `${t('entries')} (${taken.length})` : t('entriesPlaces').replace('{n}', String(places));
+      })() }),
       ...list.filter((e) => !e.waiting).map((e) => entryRow(e)),
       waitingList.length > 0 && h('h3', { textContent: `${t('evWaitingList')} (${waitingList.length})` }),
       ...waitingList.map((e, i) => entryRow(e, i + 1)),
-      h('div', { className: 'row' }, who, guestName, amount, h('button', { type: 'button', textContent: t('addEntry'), onclick: async () => {
+      h('div', { className: 'row' }, who, guestName, amount, target.event_id && guests, h('button', { type: 'button', textContent: t('addEntry'), onclick: async () => {
         if (!who.value && !guestName.value.trim()) return flash(t('needName'), true);
-        await get(db!.rpc('add_entry', { e: { ...target, student_id: who.value, guest_name: who.value ? '' : guestName.value.trim(), amount: Number(amount.value) || 0 } }));
+        await get(db!.rpc('add_entry', { e: { ...target, student_id: who.value, guest_name: who.value ? '' : guestName.value.trim(), amount: Number(amount.value) || 0, ...(target.event_id && Number(guests.value) > 0 && { guests: Math.min(98, Math.floor(Number(guests.value))) }) } }));
         flash(t('saved'));
         nav.refresh();
       } })),
@@ -192,27 +226,63 @@ export async function scheduleView(arg?: string, focus?: string) {
     text: { he: 'טקסט', ru: 'Текст', en: 'Text' },
     textarea: { he: 'הערות', ru: 'Комментарии', en: 'Comments' },
   };
+  // A counter that counts tickets (the person signing up included) has its own default title.
+  const TICKETS_TITLE: Record<'he' | 'ru' | 'en', string> = { he: 'כמה אורחים מגיעים איתכם?', ru: 'Сколько гостей придёт с вами?', en: 'How many guests are coming with you?' };
   const retitle = (f: Row, from: string | null) => {
     for (const l of ['he', 'ru', 'en'] as const) if (!f.label[l] || (from && f.label[l] === TYPE_TITLE[from]?.[l])) f.label[l] = TYPE_TITLE[f.type][l];
   };
   const typeKey = (x: string) => `ft${x[0].toUpperCase()}${x.slice(1)}` as Key;
   const fieldsBuilder = (fields: Row[], store: (list: Row[]) => void) => {
-    const list = fields.map((f) => ({ ...f, label: { ...f.label } }));
+    const list: Row[] = fields.map((f) => ({ ...f, label: { ...f.label } }));
     const put = () => store(list);
+    const redraw = new Map<Row, () => void>();
+    // Tickets on or off for one counter; only one field counts tickets, and its default title follows.
+    const setTickets = (f: Row, on: boolean) => {
+      for (const l of ['he', 'ru', 'en'] as const) {
+        if (on && (!f.label[l] || f.label[l] === TYPE_TITLE.counter[l])) f.label[l] = TICKETS_TITLE[l];
+        if (!on && f.label[l] === TICKETS_TITLE[l]) f.label[l] = TYPE_TITLE.counter[l];
+      }
+      if (on) f.tickets = true; else delete f.tickets;
+    };
     const row = (f: Row, i: number) => {
+      const box = h('div', { className: 'fb-field' });
       const move = (by: number) => { list.splice(i + by, 0, ...list.splice(i, 1)); put(); };
-      const label = (l: 'he' | 'ru' | 'en') => h('input', { type: 'text', value: f.label[l] ?? '', placeholder: { he: 'עברית', ru: 'Русский', en: 'English' }[l], lang: l, dir: l === 'he' ? 'rtl' : 'ltr', maxLength: 120,
-        onchange: (ev: Event) => { f.label[l] = (ev.target as HTMLInputElement).value.trim(); if (Object.values(f.label).some(Boolean)) put(); else flash(t('fieldNoTitle'), true); } });
-      return h('div', { className: 'row' },
-        select(FIELD_TYPES.map((x): [string, string] => [x, t(typeKey(x))]), f.type, (v) => { const from = f.type; f.type = v; retitle(f, from); if (/^(name_|phone$|email$)/.test(v) && !list.some((x) => x.key === v)) f.key = v; put(); }, { ariaLabel: t('fieldType') }),
-        label('he'), label('ru'), label('en'),
-        f.type === 'choice' && h('input', { type: 'text', value: (f.options ?? []).join(', '), placeholder: t('fieldOptions'), ariaLabel: t('fieldOptions'),
-          onchange: (ev: Event) => { f.options = (ev.target as HTMLInputElement).value.split(',').map((x) => x.trim()).filter(Boolean); put(); } }),
-        h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: !!f.required, onchange: (ev: Event) => { f.required = (ev.target as HTMLInputElement).checked; put(); } }), t('fieldRequired')),
-        i > 0 && h('button', { type: 'button', textContent: '↑', ariaLabel: '↑', onclick: () => move(-1) }),
-        i < list.length - 1 && h('button', { type: 'button', textContent: '↓', ariaLabel: '↓', onclick: () => move(1) }),
-        sureButton('×', () => { list.splice(i, 1); put(); }, { title: t('del'), ariaLabel: t('del') })
-      );
+      const label = (l: 'he' | 'ru' | 'en') => h('label', { className: 'fb-title' },
+        h('small', { className: 'muted', textContent: { he: 'עברית', ru: 'Русский', en: 'English' }[l] }),
+        h('input', { type: 'text', value: f.label[l] ?? '', lang: l, dir: l === 'he' ? 'rtl' : 'ltr', maxLength: 120,
+          onchange: (ev: Event) => { f.label[l] = (ev.target as HTMLInputElement).value.trim(); if (Object.values(f.label).some(Boolean)) put(); else flash(t('fieldNoTitle'), true); } }));
+      const draw = () => {
+        box.replaceChildren(...[
+          h('div', { className: 'fb-line' },
+            select(FIELD_TYPES.map((x): [string, string] => [x, t(typeKey(x))]), f.type, (v) => {
+              const from = f.type;
+              if (f.tickets) setTickets(f, false);
+              f.type = v; retitle(f, from);
+              if (/^(name_|phone$|email$)/.test(v) && !list.some((x) => x.key === v)) f.key = v;
+              put(); draw();
+            }, { ariaLabel: t('fieldType') }),
+            h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: !!f.required, onchange: (ev: Event) => { f.required = (ev.target as HTMLInputElement).checked; put(); } }), t('fieldRequired')),
+            f.type === 'counter' && h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: !!f.tickets, onchange: (ev: Event) => {
+              const on = (ev.target as HTMLInputElement).checked;
+              if (on) for (const o of list) if (o !== f && o.tickets) { setTickets(o, false); redraw.get(o)?.(); }
+              setTickets(f, on);
+              put(); draw();
+            } }), t('fieldTickets'))
+          ),
+          f.type === 'counter' && f.tickets && h('small', { className: 'muted', textContent: t('fieldTicketsHint') }),
+          h('div', { className: 'fb-titles' }, label('he'), label('ru'), label('en')),
+          f.type === 'choice' && h('input', { type: 'text', value: (f.options ?? []).join(', '), placeholder: t('fieldOptions'), ariaLabel: t('fieldOptions'),
+            onchange: (ev: Event) => { f.options = (ev.target as HTMLInputElement).value.split(',').map((x) => x.trim()).filter(Boolean); put(); } }),
+          h('div', { className: 'fb-line' },
+            i > 0 && h('button', { type: 'button', textContent: '↑', ariaLabel: '↑', onclick: () => move(-1) }),
+            i < list.length - 1 && h('button', { type: 'button', textContent: '↓', ariaLabel: '↓', onclick: () => move(1) }),
+            sureButton('×', () => { list.splice(i, 1); put(); }, { title: t('del'), ariaLabel: t('del') })
+          )
+        ].filter((x): x is HTMLElement => !!x));
+      };
+      redraw.set(f, draw);
+      draw();
+      return box;
     };
     return h('div', { className: 'stack' },
       h('h3', { textContent: t('signupForm') }),
@@ -249,103 +319,136 @@ export async function scheduleView(arg?: string, focus?: string) {
   };
 
   // ── One-time groups (master classes) ──
+  // A top summary that is always there, then sections (Who signed up open, the rest folded); which are open is kept across redraws.
   const eventPanel = (e: Row): Part[] => {
     const save = (patch: Row) => done(ok(db!.from('events').update(patch).eq('id', e.id)));
     const onChange = (key: string, numeric = false) => (ev: Event) => {
       const v = (ev.target as HTMLInputElement).value.trim();
       if (v) save({ [key]: numeric ? Number(v) : v });
     };
+    const orNull = (key: string) => (ev: Event) => { const v = (ev.target as HTMLInputElement).value; save({ [key]: v === '' ? null : Number(v) }); };
     const tIn: HTMLInputElement[] = LANG3.map((l) => titleInput(l, e.titles?.[l] ?? (e.titles && Object.keys(e.titles).length ? '' : l === 'he' ? e.title : ''), () => {
       const r = titlesOf(tIn);
       if (r.title) save(r); else flash(t('needTitle'), true);
     }));
+    if (sectState.key !== picked) sectState = { key: picked, open: new Set(['who']) };
+    const st = sectState;
+    const sect = (id: string, title: string, hint: Key, ...kids: Part[]) => {
+      const d = h('details', { className: 'sect', open: st.open.has(id) },
+        h('summary', {}, h('span', { className: 'sect-title', textContent: title }), h('small', { className: 'muted', textContent: t(hint) })),
+        h('div', { className: 'stack sect-body' }, ...kids.filter((x): x is HTMLElement => !!x)));
+      d.addEventListener('toggle', () => { if (d.open) st.open.add(id); else st.open.delete(id); });
+      return d;
+    };
+    const mine = entries.filter((x) => x.event_id === e.id);
+    const taken = mine.filter((x) => !x.waiting).length;
+    const places = e.capacity ? `${taken} / ${e.capacity}` : String(taken);
+    const price = [`${t('evGuestShort')}: `, ltr(money(e.price)), e.client_price != null && ` · ${t('evClientShort')}: `, e.client_price != null && ltr(money(e.client_price))];
+    const desc = (l: (typeof LANG3)[number]) => {
+      const x = h('textarea', {
+        rows: 3, maxLength: 2000, lang: l, dir: l === 'he' ? 'rtl' : 'ltr', placeholder: { he: 'עברית', ru: 'Русский', en: 'English' }[l],
+        value: e.description?.[l] ?? '', ariaLabel: t('evDescription'),
+        onchange: (ev: Event) => save({ description: { ...(e.description ?? {}), [l]: (ev.target as HTMLTextAreaElement).value.trim() } })
+      });
+      return field(inLang(t('evDescShort'), x), x, 'full');
+    };
+    const live = e.public_signup || e.in_app;
     return [
-      h('p', { className: 'quote' }, ico('star'), ` ${e.title} · `, ltr(`${dayText(e.held_on)} ${hhmm(e.start_time)}–${plus(e.start_time, e.minutes)}`), ` · ${e.hall || '—'} · ${trainerName(e.trainer_id) || '—'} · `, ltr(money(e.price))),
-      h('div', { className: 'grid' },
-        ...tIn.map((x) => field(inLang(t('title'), x), x)),
-        field(t('date'), h('input', { type: 'date', value: e.held_on, onchange: onChange('held_on') })),
-        field(t('time'), h('input', { type: 'time', step: 300, value: hhmm(e.start_time), onchange: onChange('start_time') })),
-        field(t('minutes'), h('input', { type: 'number', min: 1, className: 'num', value: e.minutes, onchange: onChange('minutes', true) })),
-        field(t('hall'), select(hallOptions, e.hall, (v) => save({ hall: v }))),
-        field(t('trainer'), select([['', '—'], ...trainerOptions], e.trainer_id ?? '', (v) => save({ trainer_id: v || null }))),
-        field(t('guestPrice'), h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: Number(e.price), onchange: onChange('price', true) })),
-        field(t('clientPrice'), h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: e.client_price ?? '', onchange: (ev: Event) => { const v = (ev.target as HTMLInputElement).value; save({ client_price: v === '' ? null : Number(v) }); } })),
-        field(t('earlyOff'), h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: e.early_off ?? '', onchange: (ev: Event) => { const v = (ev.target as HTMLInputElement).value; save({ early_off: v === '' ? null : Number(v) }); } })),
-        field(t('earlyUntil'), h('input', { type: 'date', value: e.early_until ?? '', onchange: (ev: Event) => save({ early_until: (ev.target as HTMLInputElement).value || null }) })),
-        field(t('signupUntil'), h('input', { type: 'datetime-local', value: e.signup_until ? localDT(e.signup_until) : '', onchange: (ev: Event) => { const v = (ev.target as HTMLInputElement).value; save({ signup_until: v ? new Date(v).toISOString() : null }); } }))
+      // Top summary: the facts, always visible.
+      h('div', { className: 'ev-summary' },
+        h('p', { className: 'ev-line big' }, ...whenNodes(e.held_on, hhmm(e.start_time), plus(e.start_time, e.minutes))),
+        h('p', { className: 'ev-line' }, `${e.hall || '—'} · ${trainerName(e.trainer_id) || '—'}`),
+        h('p', { className: 'ev-line' }, ...(price.filter(Boolean) as (Node | string)[])),
+        h('p', { className: 'ev-line' }, `${t('evPlacesTaken')}: `, ltr(places)),
+        h('a', { className: 'btn primary', href: `#/event/${e.id}`, textContent: t('ciBtn') })
       ),
-      h('div', { className: 'stack' },
-        ...(['he', 'ru', 'en'] as const).map((l) => h('textarea', {
-          rows: 3, maxLength: 2000, lang: l, dir: l === 'he' ? 'rtl' : 'ltr', placeholder: { he: 'עברית', ru: 'Русский', en: 'English' }[l],
-          value: e.description?.[l] ?? '', ariaLabel: t('evDescription'),
-          onchange: (ev: Event) => save({ description: { ...(e.description ?? {}), [l]: (ev.target as HTMLTextAreaElement).value.trim() } })
-        }))
-      ),
-      h('div', { className: 'row' },
-        field(t('evPlace'), h('input', { type: 'text', value: e.place ?? '', placeholder: t('evPlaceHint'), onchange: (ev: Event) => save({ place: (ev.target as HTMLInputElement).value.trim() }) })),
-        field(t('evColor'), h('input', { type: 'color', value: e.colors?.accent ?? '#17224a', onchange: (ev: Event) => save({ colors: { ...(e.colors ?? {}), accent: (ev.target as HTMLInputElement).value } }) })),
-        field(t('evBackground'), h('input', { type: 'color', value: e.colors?.background ?? '#ffffff', onchange: (ev: Event) => save({ colors: { ...(e.colors ?? {}), background: (ev.target as HTMLInputElement).value } }) })),
-        h('button', { type: 'button', textContent: t('defaultColors'), onclick: () => save({ colors: {} }) })
-      ),
-      h('div', { className: 'row' },
-        field(t('evPoster'), h('input', {
-          type: 'file', accept: 'image/*',
-          onchange: async (ev: Event) => {
-            const f = (ev.target as HTMLInputElement).files?.[0];
-            if (!f) return;
-            if (f.size > 5 * 1024 * 1024) return flash(t('posterBig'), true);
-            const path = `events/${e.id}-${Date.now()}.${(f.name.split('.').pop() ?? 'jpg').toLowerCase()}`;
-            const up = await db!.storage.from('docs').upload(path, f, { contentType: f.type });
-            if (up.error) return flash(up.error.message, true);
-            const url = db!.storage.from('docs').getPublicUrl(path).data.publicUrl;
-            if (await ok(db!.from('events').update({ poster: url, poster_path: path }).eq('id', e.id))) {
-              if (e.poster_path) await db!.storage.from('docs').remove([e.poster_path]);
-              nav.refresh();
-            }
-          }
-        })),
-        e.poster && h('img', { src: e.poster, alt: e.title, style: 'max-width:160px;height:auto' }),
-        e.poster && sureButton(t('remove'), async () => {
-          if (e.poster_path) await db!.storage.from('docs').remove([e.poster_path]);
-          save({ poster: null, poster_path: null });
-        })
-      ),
-      h('div', { className: 'row' },
-        h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.in_app, onchange: (ev: Event) => save({ in_app: (ev.target as HTMLInputElement).checked }) }), t('showInApp')),
-        h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.pairs, onchange: (ev: Event) => save({ pairs: (ev.target as HTMLInputElement).checked }) }), t('allowPairs'))
-      ),
-      // Online sign-up: off by default. When on, anyone with the link can add themselves as a guest (name and phone).
-      h('div', { className: 'row' },
+
+      sect('who', `${t('secWho')} (\u2066${places}\u2069)`, 'secWhoHint', ...entriesBlock({ event_id: e.id }, Number(e.price), `${e.title}, ${dayText(e.held_on)}`)),
+
+      sect('main', t('secMain'), 'secMainHint',
+        h('div', { className: 'grid' },
+          ...tIn.map((x) => field(inLang(t('title'), x), x)),
+          field(t('date'), h('input', { type: 'date', value: e.held_on, onchange: onChange('held_on') })),
+          field(t('time'), h('input', { type: 'time', step: 300, value: hhmm(e.start_time), onchange: onChange('start_time') })),
+          field(t('minutes'), h('input', { type: 'number', min: 1, className: 'num', value: e.minutes, onchange: onChange('minutes', true) })),
+          field(t('hall'), select(hallOptions, e.hall, (v) => save({ hall: v }))),
+          field(t('trainer'), select([['', '—'], ...trainerOptions], e.trainer_id ?? '', (v) => save({ trainer_id: v || null })))
+        )),
+
+      sect('prices', t('secPrices'), 'secPricesHint',
+        h('div', { className: 'grid' },
+          field(t('guestPrice'), h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: Number(e.price), onchange: onChange('price', true) })),
+          field(t('clientPrice'), h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: e.client_price ?? '', onchange: orNull('client_price') })),
+          field(t('earlyOff'), h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: e.early_off ?? '', onchange: orNull('early_off') })),
+          field(t('earlyUntil'), h('input', { type: 'date', value: e.early_until ?? '', onchange: (ev: Event) => save({ early_until: (ev.target as HTMLInputElement).value || null }) }))
+        )),
+
+      // Online sign-up: off by default. When on, anyone with the link can add themselves as a guest.
+      sect('signup', t('secSignup'), 'secSignupHint',
         h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.public_signup, onchange: (ev: Event) => save({ public_signup: (ev.target as HTMLInputElement).checked }) }), t('openSignup')),
-        h('label', { className: 'tick' }, t('capacity'), h('input', { type: 'number', min: 1, className: 'num', value: e.capacity ?? '', onchange: (ev: Event) => { const v = (ev.target as HTMLInputElement).value; save({ capacity: v === '' ? null : Number(v) }); } }))
-      ),
-      e.public_signup && h('div', { className: 'row' },
-        h('input', { type: 'text', readOnly: true, value: signupLink(e.id), ariaLabel: t('shareLink'), dir: 'ltr', onfocus: (ev: Event) => (ev.target as HTMLInputElement).select() }),
-        h('button', { type: 'button', textContent: t('copyLink'), onclick: () => navigator.clipboard.writeText(signupLink(e.id)).then(() => flash(t('copied'))) }),
-        h('a', { className: 'btn', href: signupLink(e.id), target: '_blank', rel: 'noopener', textContent: t('open') }),
-        h('button', { type: 'button', textContent: t('shareCardBtn'), onclick: () => {
-          const lang = getLang();
-          const price = Number(e.price) > 0 ? ` · ${money(e.price)}` : '';
-          openShare({
-            lang, url: signupLink(e.id), title: e.titles?.[lang] || e.title,
-            lead: [e.place, e.description?.[lang] || e.description?.he || e.description?.ru || e.description?.en].filter(Boolean).join('\n'),
-            date: `${dayText(e.held_on)} ${hhmm(e.start_time)}–${plus(e.start_time, e.minutes)}${price}`,
-            image: e.poster || undefined
-          }, {
-            title: t('shTitle'), story: t('shStory'), post: t('shPost'), cardHint: t('shCardHint'), download: t('shDownload'), shareImage: t('shShareImage'),
-            link: t('shLink'), copyLink: t('shCopyLink'), copied: t('shCopied'), more: t('shMore'), instagramHint: t('shInstaHint'), scanToRead: t('shScan'), close: t('shClose')
-          });
-        } })
-      ),
-      h('div', { className: 'row' },
+        h('div', { className: 'grid' },
+          field(t('capacity'), h('input', { type: 'number', min: 1, className: 'num', value: e.capacity ?? '', onchange: orNull('capacity') })),
+          field(t('signupUntil'), h('input', { type: 'datetime-local', value: e.signup_until ? localDT(e.signup_until) : '', onchange: (ev: Event) => { const v = (ev.target as HTMLInputElement).value; save({ signup_until: v ? new Date(v).toISOString() : null }); } }))),
+        h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.in_app, onchange: (ev: Event) => save({ in_app: (ev.target as HTMLInputElement).checked }) }), t('showInApp')),
+        h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.pairs, onchange: (ev: Event) => save({ pairs: (ev.target as HTMLInputElement).checked }) }), t('allowPairs')),
+        e.public_signup && h('div', { className: 'stack ev-link' },
+          h('input', { type: 'text', readOnly: true, value: signupLink(e.id), ariaLabel: t('shareLink'), dir: 'ltr', onfocus: (ev: Event) => (ev.target as HTMLInputElement).select() }),
+          h('div', { className: 'row' },
+            h('button', { type: 'button', textContent: t('copyLink'), onclick: () => navigator.clipboard.writeText(signupLink(e.id)).then(() => flash(t('copied'))) }),
+            h('a', { className: 'btn', href: signupLink(e.id), target: '_blank', rel: 'noopener', textContent: t('open') }),
+            h('button', { type: 'button', textContent: t('shareCardBtn'), onclick: () => {
+              const lang = getLang();
+              const price = Number(e.price) > 0 ? ` · ${money(e.price)}` : '';
+              openShare({
+                lang, url: signupLink(e.id), title: e.titles?.[lang] || e.title,
+                lead: [e.place, e.description?.[lang] || e.description?.he || e.description?.ru || e.description?.en].filter(Boolean).join('\n'),
+                date: `${dayText(e.held_on)} ${hhmm(e.start_time)}–${plus(e.start_time, e.minutes)}${price}`,
+                image: e.poster || undefined
+              }, {
+                title: t('shTitle'), story: t('shStory'), post: t('shPost'), cardHint: t('shCardHint'), download: t('shDownload'), shareImage: t('shShareImage'),
+                link: t('shLink'), copyLink: t('shCopyLink'), copied: t('shCopied'), more: t('shMore'), instagramHint: t('shInstaHint'), scanToRead: t('shScan'), close: t('shClose')
+              });
+            } }))),
+        live && fieldsBuilder(e.signup_fields ?? [], (list) => save({ signup_fields: list }))),
+
+      sect('look', t('secLook'), 'secLookHint',
+        ...LANG3.map(desc),
+        h('div', { className: 'grid' },
+          field(t('evPlace'), h('input', { type: 'text', value: e.place ?? '', placeholder: t('evPlaceHint'), onchange: (ev: Event) => save({ place: (ev.target as HTMLInputElement).value.trim() }) }), 'full')),
+        h('div', { className: 'stack ev-poster' },
+          field(t('evPoster'), h('input', {
+            type: 'file', accept: 'image/*',
+            onchange: async (ev: Event) => {
+              const f = (ev.target as HTMLInputElement).files?.[0];
+              if (!f) return;
+              if (f.size > 5 * 1024 * 1024) return flash(t('posterBig'), true);
+              const path = `events/${e.id}-${Date.now()}.${(f.name.split('.').pop() ?? 'jpg').toLowerCase()}`;
+              const up = await db!.storage.from('docs').upload(path, f, { contentType: f.type });
+              if (up.error) return flash(up.error.message, true);
+              const url = db!.storage.from('docs').getPublicUrl(path).data.publicUrl;
+              if (await ok(db!.from('events').update({ poster: url, poster_path: path }).eq('id', e.id))) {
+                if (e.poster_path) await db!.storage.from('docs').remove([e.poster_path]);
+                refreshWhenIdle();
+              }
+            }
+          })),
+          e.poster && h('img', { src: e.poster, alt: e.title, className: 'ev-poster-img' }),
+          e.poster && h('div', { className: 'row' }, sureButton(t('remove'), async () => {
+            if (e.poster_path) await db!.storage.from('docs').remove([e.poster_path]);
+            save({ poster: null, poster_path: null });
+          }))),
+        h('div', { className: 'grid' },
+          field(t('evColor'), h('input', { type: 'color', value: e.colors?.accent ?? '#17224a', onchange: (ev: Event) => save({ colors: { ...(e.colors ?? {}), accent: (ev.target as HTMLInputElement).value } }) })),
+          field(t('evBackground'), h('input', { type: 'color', value: e.colors?.background ?? '#ffffff', onchange: (ev: Event) => save({ colors: { ...(e.colors ?? {}), background: (ev.target as HTMLInputElement).value } }) }))),
+        h('div', { className: 'row' }, h('button', { type: 'button', textContent: t('defaultColors'), onclick: () => save({ colors: {} }) }))),
+
+      sect('notify', t('secNotify'), 'secNotifyHint',
+        live ? notifyBlock(e) : h('p', { className: 'muted', textContent: t('secNotifyOff') }),
         h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.remind, onchange: (ev: Event) => save({ remind: (ev.target as HTMLInputElement).checked }) }), t('evRemind')),
         h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.thanks, onchange: (ev: Event) => save({ thanks: (ev.target as HTMLInputElement).checked }) }), t('evThanks')),
-        field(t('evAfterLink'), h('input', { type: 'url', dir: 'ltr', value: e.after_link ?? '', onchange: (ev: Event) => save({ after_link: (ev.target as HTMLInputElement).value.trim() }) }))
-      ),
-      (e.public_signup || e.in_app) && notifyBlock(e),
-      (e.public_signup || e.in_app) && fieldsBuilder(e.signup_fields ?? [], (list) => save({ signup_fields: list })),
-      ...entriesBlock({ event_id: e.id }, Number(e.price), `${e.title}, ${dayText(e.held_on)}`),
-      h('div', { className: 'row' }, sureButton(t('del'), () => done(ok(db!.from('events').delete().eq('id', e.id))))),
+        field(t('evAfterLink'), h('input', { type: 'url', dir: 'ltr', value: e.after_link ?? '', onchange: (ev: Event) => save({ after_link: (ev.target as HTMLInputElement).value.trim() }) }))),
+
+      h('div', { className: 'panel-danger' }, sureButton(t('del'), () => done(ok(db!.from('events').delete().eq('id', e.id))))),
     ];
   };
 
@@ -430,7 +533,7 @@ export async function scheduleView(arg?: string, focus?: string) {
     const once = (patch: Row) => done(ok(db!.from('group_slot_changes').upsert({ slot_id: c.slot_id, on_date: c.on_date, ...patch }, { onConflict: 'slot_id,on_date' })));
     const always = (patch: Row) => done(ok(db!.from('group_slots').update(patch).eq('id', slot.id)));
     return [
-      h('p', { className: 'quote' }, `${c.group_name} · `, ltr(`${dayText(c.held_on)} ${hhmm(c.start_time)}–${plus(c.start_time, c.minutes)}`), ` · ${c.hall || '—'} · ${trainerName(c.trainer_id) || '—'}`),
+      h('p', { className: 'quote' }, `${c.group_name} · `, ...whenNodes(c.held_on, hhmm(c.start_time), plus(c.start_time, c.minutes)), ` · ${c.hall || '—'} · ${trainerName(c.trainer_id) || '—'}`),
       h('h3', {}, `${t('onlyThisDate')} `, ltr(dayText(c.on_date))),
       h('div', { className: 'grid' },
         field(t('date'), h('input', { type: 'date', value: c.held_on, onchange: (ev: Event) => once({ new_date: (ev.target as HTMLInputElement).value || null }) })),
@@ -467,7 +570,7 @@ export async function scheduleView(arg?: string, focus?: string) {
     }, 0));
     const client = students.find((s) => s.id === r.student_id)?.client_id;
     return [
-      h('p', { className: 'quote' }, ico('key'), ` ${r.title ? `${r.title} — ` : ''}${r.who} · `, ltr(`${dayText(r.held_on)} ${hhmm(r.start_time)}–${plus(r.start_time, r.minutes)}`), ` · ${r.hall || '—'}`, r.price != null && ' · ', r.price != null && ltr(money(r.price))),
+      h('p', { className: 'quote' }, ico('key'), ` ${r.title ? `${r.title} — ` : ''}${r.who} · `, ...whenNodes(r.held_on, hhmm(r.start_time), plus(r.start_time, r.minutes)), ` · ${r.hall || '—'}`, r.price != null && ' · ', r.price != null && ltr(money(r.price))),
       h('div', { className: 'grid' },
         field(t('who'), who), field(t('title'), text('title')), field(t('date'), text('held_on', 'date')),
         field(t('time'), h('input', { type: 'time', step: 300, value: hhmm(r.start_time), onchange: (ev: Event) => { const v = (ev.target as HTMLInputElement).value; if (v) save({ start_time: v }); } })),
@@ -486,16 +589,74 @@ export async function scheduleView(arg?: string, focus?: string) {
     ];
   };
 
-  // The panel under the grid: what was clicked, and what can be done with it.
-  const detail = h('div', { className: 'stack detail' });
+  // The panel of what was clicked, in a window over the page (a full-screen sheet on a phone).
+  const panelBody = h('div', { className: 'stack panel-body' });
+  const panelTitle = h('div', { className: 'panel-title' });
+  const panelDlg = h('dialog', { className: 'popup sched-panel' },
+    h('div', { className: 'panel-head' },
+      h('button', { type: 'button', className: 'panel-close', textContent: '×', ariaLabel: t('close'), onclick: () => panelDlg.close() }),
+      panelTitle),
+    panelBody);
+  const found = document.getElementById('status');
+  if (found) statusEl = found;
+  const viewEl = document.getElementById('view')!;
+  // The status line lives inside the window while it is open; if a redraw or another screen takes the window away, put it back on the page.
+  if (!panelObserver) {
+    panelObserver = new MutationObserver(() => {
+      if (statusEl && !statusEl.isConnected) viewEl.after(statusEl);
+      const show = pendingShow;
+      pendingShow = null;
+      show?.();
+    });
+    panelObserver.observe(viewEl, { childList: true });
+  }
+  const unpick = () => {
+    picked = '';
+    panelScroll = 0;
+    sectState = { key: '', open: new Set() };
+    grid.querySelector('.is-picked')?.classList.remove('is-picked');
+    if (statusEl) viewEl.after(statusEl);
+  };
+  // A redraw removes the old window (no close event) and builds this one, which opens again at the same scroll; only a real close forgets the card.
+  panelDlg.addEventListener('close', () => {
+    if (!panelDlg.isConnected) return;
+    unpick();
+    if (refreshWaiting) { refreshWaiting = false; void nav.refresh(); }
+  });
+  panelDlg.addEventListener('scroll', () => { panelScroll = panelDlg.scrollTop; });
+  let downOnBackdrop = false;
+  panelDlg.addEventListener('pointerdown', (ev) => { downOnBackdrop = ev.target === panelDlg; });
+  panelDlg.addEventListener('click', (ev) => { if (ev.target === panelDlg && downOnBackdrop) panelDlg.close(); }); // the dimmed area outside
+  const showPanel = () => {
+    let finished = false;
+    const go = () => {
+      if (finished) return;
+      if (!panelDlg.isConnected) return; // not on the page yet: try again
+      finished = true;
+      if (panelDlg.open) return;
+      panelDlg.showModal();
+      if (statusEl) panelDlg.append(statusEl);
+      panelDlg.scrollTop = panelScroll;
+    };
+    if (panelDlg.isConnected) return go();
+    // Built before it is on the page: open it the moment the page appears (the observer above), else on the next frame.
+    pendingShow = go;
+    let tries = 0;
+    const tick = () => { go(); if (!finished && tries++ < 200) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    setTimeout(function again() { go(); if (!finished && tries < 200) setTimeout(again, 50); }, 50);
+  };
   const open = (d: string, n: number, scroll: boolean) => {
     const e = onGrid.get(d)![n];
+    if (picked !== e.key) panelScroll = 0;
     picked = e.key;
     grid.querySelector('.is-picked')?.classList.remove('is-picked');
     grid.querySelector(`[data-ev="${d}|${n}"]`)?.classList.add('is-picked');
     const parts = e.lesson ? lessonPanel(e.lesson) : e.group ? classPanel(e.group) : e.event ? eventPanel(e.event) : rentalPanel(e.rental!);
-    detail.replaceChildren(...parts.filter((x): x is HTMLElement => !!x));
-    if (scroll) detail.scrollIntoView({ block: 'nearest' });
+    panelTitle.replaceChildren(h('strong', {}, ...iconNodes(e.item.title)));
+    if (!e.event) panelTitle.append(h('small', {}, ...whenNodes(d, e.item.start, e.item.end), e.item.hall ? ` · ${e.item.hall}` : ''));
+    panelBody.replaceChildren(...parts.filter((x): x is HTMLElement => !!x));
+    if (scroll || !panelDlg.open) showPanel();
   };
   // Hold a planned lesson or a rental and drag it to another day, time or hall (the database still refuses clashes).
   const entryOf = (ev: string) => { const [d, n] = ev.split('|'); return onGrid.get(d)?.[Number(n)]; };
@@ -518,11 +679,12 @@ export async function scheduleView(arg?: string, focus?: string) {
     open(d, Number(n), true);
   };
   // After a change the screen redraws: bring back the panel that was open, if its card is still in this week.
+  let reopened = false;
   for (const [d, list] of onGrid) {
     const n = list.findIndex((e) => e.key === picked);
-    if (n >= 0) open(d, n, false);
-    if (n >= 0 && focus) setTimeout(() => detail.scrollIntoView({ block: 'center' }));
+    if (n >= 0) { open(d, n, false); reopened = true; }
   }
+  if (picked && !reopened) { picked = ''; panelScroll = 0; sectState = { key: '', open: new Set() }; } // it is gone (deleted, or another week)
 
   // ── Add a private lesson ──
   // Choosing a trainer offers that trainer's lesson lengths; the first student's
@@ -570,21 +732,6 @@ export async function scheduleView(arg?: string, focus?: string) {
     goTo(date.value);
   };
 
-  // ── Quick add ──
-  // Kept across redraws, so a row of lessons for one trainer and day goes in one after another.
-  const qDate = h('input', { type: 'date', value: quickPick.date && dates.includes(quickPick.date) ? quickPick.date : firstDay, ariaLabel: t('date'), onchange: () => (quickPick.date = qDate.value) });
-  const qTrainer = select(trainerOptions, quickPick.trainer || (trainerOptions[0]?.[0] ?? ''), (v) => (quickPick.trainer = v), { ariaLabel: t('trainer') });
-  const qHall = select(halls.map((x): [string, string] => [x, x]), quickPick.hall || (halls[0] ?? ''), (v) => (quickPick.hall = v), { ariaLabel: t('hall') });
-  const quick = quickAdd({
-    students,
-    controls: [qDate, qTrainer, qHall],
-    where: () => ({ date: qDate.value, hall: qHall.value, who: trainerName(qTrainer.value) }),
-    lengths: () => rates.filter((r) => r.trainer_id === qTrainer.value).map((r) => r.minutes),
-    create: async (x) => {
-      await get(db!.rpc('record_lesson', { l: { trainer_id: qTrainer.value, held_on: qDate.value, hall: qHall.value, start_time: x.start_time, minutes: x.minutes, guest_name: x.guest_name }, student_ids: x.student_ids }));
-      goTo(qDate.value);
-    },
-  });
 
   // ── Add a hall rental ──
   const rDate = h('input', { type: 'date', value: firstDay, required: true });
@@ -699,7 +846,6 @@ export async function scheduleView(arg?: string, focus?: string) {
   const overdue = [...new Set(waiting.map((l) => addDays(l.held_on, -weekdayOf(l.held_on))))]; // weeks with a planned lesson whose day has passed
   return h('div', { className: 'stack' },
     requestsCard,
-    h('section', { className: 'card' }, quick),
     h('section', { className: 'card' },
       h('div', { className: 'row monthbar' },
         h('a', { href: `#/lessons/${addDays(start, -7)}`, className: 'btn', textContent: '‹', ariaLabel: addDays(start, -7) }),
@@ -713,7 +859,6 @@ export async function scheduleView(arg?: string, focus?: string) {
         ...overdue.flatMap((w, i) => [i > 0 && ', ', h('a', { href: `#/lessons/${w}`, textContent: fmt(w, { day: 'numeric', month: 'short' }) })])),
       h('p', { className: 'muted' }, ...iconNodes(t('gridHint'))),
       h('div', { className: 'scroll' }, grid),
-      detail,
       (offLessons.length > 0 || offClasses.length > 0) && h('div', { className: 'stack' },
         h('h3', { textContent: t('cancelledList') }),
         ...offClasses.map((c) => h('div', { className: 'row' },
@@ -726,6 +871,7 @@ export async function scheduleView(arg?: string, focus?: string) {
         ))
       )
     ),
+    panelDlg,
     newDlg
   );
 }

@@ -152,7 +152,7 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
       h('h2', {}, s.full_name, h('small', { textContent: ` ${s.full_name_en || ''} · ${s.birth_date ?? '?'} · ${tr(isAdult ? S.adult : S.minor)}${s.is_holder ? ` · ${tr(S.holder)}` : rel ? ` · ${tr(rel)}` : ''}` })),
       field(tr(S.link), h('div', { className: 'row' },
         h('input', { type: 'text', readOnly: true, value: link, dir: 'ltr' }),
-        h('button', { type: 'button', textContent: '⧉', title: 'Copy', onclick: async () => { await navigator.clipboard?.writeText(link); flash('✓'); } }))),
+        h('button', { type: 'button', title: 'Copy', ariaLabel: 'Copy', onclick: async () => { await navigator.clipboard?.writeText(link); flash('✓'); } }, ico('copy')))),
       client.online && studentPicker(everyone.filter((x) => x.id !== s.id && x.client_id !== client.id), '', async (into) => {
         if (!into) return;
         const { error } = await db!.rpc('merge_student', { from_id: s.id, into_id: into });

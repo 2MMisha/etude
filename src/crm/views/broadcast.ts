@@ -162,5 +162,5 @@ export async function broadcastView() {
         h('td', { textContent: String(p.note ?? '').replace(/^(students|trainers): /, '') }),
         h('td', {}, h('span', { className: `pill ${p.sent ? 'done' : 'none'}`, textContent: tr(p.sent ? S.yes : S.no) })))))));
 
-  return h('div', { className: 'stack' }, deviceCard, form, newsCard, autoCard, logCard);
+  return h('div', { className: 'stack' }, form, newsCard, autoCard, logCard, deviceCard);
 }

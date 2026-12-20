@@ -25,7 +25,7 @@ export async function serviceList(): Promise<Service[]> {
  * The sale form: a ready service or one typed by hand, its price (filled from the list, can be
  * changed), date, comment, and a notification to the families' app. chosen() says who gets it.
  */
-export function saleForm(items: Service[], chosen: () => { students: string[]; clients: string[] }, done: () => void) {
+export function saleForm(items: Service[], chosen: () => { students: string[]; clients: string[] }, done: () => void, beside?: Node) {
   const which = h('select', { ariaLabel: say('Услуга', 'שירות', 'Service') },
     ...items.map((x, i) => h('option', { value: String(i), textContent: serviceName(x) })),
     h('option', { value: 'own', textContent: say('Другое — написать самому…', 'אחר — לכתוב בעצמי…', 'Other — type it…') }));
@@ -69,7 +69,7 @@ export function saleForm(items: Service[], chosen: () => { students: string[]; c
   return h('div', { className: 'stack' },
     h('div', { className: 'grid' }, field(say('Услуга', 'שירות', 'Service'), which), ownField, field(t('amount'), price), field(t('date'), date), field(t('comment'), comment, 'wide')),
     tick(say('Отправить уведомление в приложение семьи', 'לשלוח התראה לאפליקציה של המשפחה', "Send a notification to the family's app"), push),
-    go);
+    beside ? h('div', { className: 'row' }, go, beside) : go);
 }
 
 /** The sales so far: what, when, to how many, paid by how many; an unpaid sale can be deleted whole. */
@@ -139,6 +139,7 @@ export async function servicesView() {
 
   const picked = new Set<string>();
   const count = h('strong');
+  const goCount = h('strong');
   const all = h('input', { type: 'checkbox', ariaLabel: say('Выбрать всех показанных', 'לבחור את כל המוצגים', 'Choose everyone shown') });
   const body = h('tbody');
   let shown: Row[] = [];
@@ -166,6 +167,7 @@ export async function servicesView() {
   };
   const counts = () => {
     count.textContent = `${say('Выбрано', 'נבחרו', 'Chosen')}: ${picked.size}`;
+    goCount.textContent = `${say('Выбрано учеников', 'תלמידים שנבחרו', 'Students chosen')}: ${picked.size}`;
     all.checked = shown.length > 0 && shown.every((s) => picked.has(s.id));
   };
   all.onchange = () => { for (const s of shown) all.checked ? picked.add(s.id) : picked.delete(s.id); draw(); };
@@ -176,17 +178,19 @@ export async function servicesView() {
   const form = saleForm(items, () => ({
     students: [...picked],
     clients: [...new Set(live.filter((s) => picked.has(s.id)).map((s) => s.client_id))],
-  }), () => { picked.clear(); nav.refresh(); });
+  }), () => { picked.clear(); nav.refresh(); }, goCount);
 
   return h('div', { className: 'stack' },
     h('section', { className: 'card' },
       h('h1', { textContent: t('services') }),
-      form,
-      h('div', { className: 'row' }, count, clear),
+      h('h2', { className: 'step', textContent: say('1. Выберите учеников', '1. בחירת תלמידים', '1. Choose students') }),
       h('div', { className: 'row' }, search, groupSel, programSel, trainerSel, ageSel, kindSel),
+      h('div', { className: 'row' }, count, clear),
       h('div', { className: 'scroll' }, h('table', { className: 'no-tools' },
         h('thead', {}, h('tr', {}, h('th', {}, all), h('th', {}, t('student')), h('th', {}, t('client')), h('th', {}, say('Группы', 'קבוצות', 'Groups')), h('th', {}, say('Возраст', 'גיל', 'Age')))),
-        body))),
+        body)),
+      h('h2', { className: 'step', textContent: say('2. Что начислить', '2. מה לחייב', '2. What to charge') }),
+      form),
     h('section', { className: 'card' },
       h('h2', { textContent: say('Проданные услуги', 'שירותים שנמכרו', 'Services sold') }),
       await salesTable()));

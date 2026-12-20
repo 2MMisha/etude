@@ -31,7 +31,7 @@ const S = {
 };
 const METHOD: Record<string, L> = {
   cash: l('Наличные', 'מזומן', 'Cash'), transfer: l('Перевод', 'העברה', 'Transfer'), bit: l('Bit', 'ביט', 'Bit'),
-  cheque: l('Чек', 'צ׳ק', 'Cheque'), standing_order: l('Пост. поручение', 'הוראת קבע', 'Standing order'),
+  cheque: l('Банковский чек', 'צ׳ק', 'Cheque'), standing_order: l('Постоянное поручение (הוראת קבע)', 'הוראת קבע', 'Standing order'),
 };
 const plusMonths = (ym: string, n: number) => {
   const d = new Date(`${ym}-01T12:00:00Z`);

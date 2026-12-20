@@ -59,7 +59,7 @@ export async function accountsView() {
     );
     const tr = h('tr', { className: p.active ? '' : 'off' },
       h('td', {}, input(p.full_name, (v) => save(p, { full_name: v }), { disabled: locked, ariaLabel: t('name') }), h('small', { dir: 'ltr' }, p.email)),
-      h('td', {}, h('div', { className: 'chips' }, ...ROLES.map((r) => {
+      h('td', {}, h('div', { className: 'chips' }, ...ROLES.filter((r) => r !== 'client').map((r) => {
         // An owner does not switch off their own Owner role (the database also refuses it for the last owner).
         const b = h('button', { type: 'button', textContent: t(r as Key), ariaPressed: String(p.roles.includes(r)), disabled: locked || (r === 'owner' && (!iAmOwner || p.id === me.id)), onclick: async () => {
           const roles = p.roles.includes(r) ? p.roles.filter((x) => x !== r) : [...p.roles, r];
@@ -83,14 +83,19 @@ export async function accountsView() {
   const search = h('input', { type: 'search', placeholder: say('Поиск по имени или почте', 'חיפוש לפי שם או אימייל', 'Search by name or email') });
   search.oninput = () => rows.forEach((r) => (r.tr.hidden = !r.text.includes(search.value.trim().toLowerCase())));
   keep('accounts.search', search);
-  search.dispatchEvent(new Event('input'));
+  // Staff (any role but client) or families (client-only logins); kept while the CRM is open.
+  const isStaff = (p: Profile) => p.roles.some((r) => r !== 'client') || !p.roles.length;
+  const which = keep('accounts.which', h('select', { ariaLabel: t('accounts') }, h('option', { value: 'staff', textContent: t('staffTab') }), h('option', { value: 'families', textContent: t('familiesTab') })));
+  const apply = () => rows.forEach((r, i) => (r.tr.hidden = !r.text.includes(search.value.trim().toLowerCase()) || (which.value === 'families') === isStaff(profiles[i])));
+  search.oninput = which.onchange = apply;
+  apply();
 
   // A new login: the email they sign in with, a first password to hand them, a name and what they may do.
   const email = h('input', { type: 'email', placeholder: t('email'), required: true, autocomplete: 'off', dir: 'ltr' });
   const password = h('input', { type: 'text', placeholder: t('firstPassword'), required: true, minLength: 8, autocomplete: 'off', dir: 'ltr' });
   const name = h('input', { type: 'text', placeholder: t('name'), required: true });
   const chosen = new Set<string>();
-  const roleButtons = ROLES.filter((r) => r !== 'owner' || iAmOwner).map((r) => {
+  const roleButtons = ROLES.filter((r) => r !== 'client' && (r !== 'owner' || iAmOwner)).map((r) => {
     const b = h('button', { type: 'button', textContent: t(r as Key), ariaPressed: 'false', onclick: () => {
       chosen.has(r) ? chosen.delete(r) : chosen.add(r);
       b.ariaPressed = String(chosen.has(r));
@@ -111,7 +116,8 @@ export async function accountsView() {
   return h('div', { className: 'stack' },
     h('section', { className: 'card' },
       h('h1', { textContent: t('accounts') }),
-      search,
+      h('div', { className: 'row' }, which, search),
+      h('p', { className: 'muted', textContent: t('rolesLegend') }),
       h('div', { className: 'scroll' }, h('table', {},
         h('thead', {}, h('tr', {}, h('th', {}, t('name')), h('th', {}, t('roles')), h('th', {}, say('Связан с', 'מקושר ל', 'Linked to')), h('th', {}, t('active')), h('th'))),
         body
