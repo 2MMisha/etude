@@ -33,6 +33,7 @@ import '../styles/global.css';
       }
       @media (max-width: 600px) { .rg-card { margin-inline: 12px; } }
       .rg-card h1 { margin: 0; font-size: 1.9rem; text-align: center; }
+      .rg-lead { margin: 0; text-align: center; font-size: 1.05rem; line-height: 1.5; }
       .rg-btn {
         display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0.8em 1em; box-sizing: border-box;
         font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer;
@@ -57,6 +58,7 @@ import '../styles/global.css';
     </header>
     <main class="rg-card">
       <h1 data-t="title"></h1>
+      <p class="rg-lead" data-t="lead"></p>
       <a class="rg-btn" href="/student/" data-t="install"></a>
       <details class="rg-video">
         <summary class="rg-btn rg-btn--ghost" data-t="hobby"></summary>
@@ -66,9 +68,9 @@ import '../styles/global.css';
     </main>
     <script>
       const T = {
-        he: { title: 'הרשמה', hobby: 'הרשמה לקבוצת HOBBY Solo Beginners', go: 'מעבר להרשמה', install: 'התקנת האפליקציה' },
-        ru: { title: 'Регистрация', hobby: 'Регистрация для группы HOBBY Solo Beginners', go: 'Перейти к регистрации', install: 'Установить приложение' },
-        en: { title: 'Registration', hobby: 'Registration for the HOBBY Solo Beginners group', go: 'Go to registration', install: 'Install the app' },
+        he: { title: 'הרשמה', lead: 'כדי להירשם ולחתום על החוזה יש להתקין את האפליקציה של ETUDE.', hobby: 'הרשמה לקבוצת HOBBY Solo Beginners', go: 'מעבר להרשמה', install: 'התקנת האפליקציה' },
+        ru: { title: 'Регистрация', lead: 'Чтобы зарегистрироваться и подписать договор, нужно установить приложение ETUDE.', hobby: 'Регистрация для группы HOBBY Solo Beginners', go: 'Перейти к регистрации', install: 'Установить приложение' },
+        en: { title: 'Registration', lead: 'To register and sign the agreement, install the ETUDE app.', hobby: 'Registration for the HOBBY Solo Beginners group', go: 'Go to registration', install: 'Install the app' },
       } as const;
       type Lang = keyof typeof T;
       const saved = (() => { try { return localStorage.getItem('etude-lang'); } catch { return null; } })();
