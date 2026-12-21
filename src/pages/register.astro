@@ -1,0 +1,92 @@
+---
+// /register/: a page to share (not linked, not indexed): registration video tutorials
+// and the way into the family account (/student/family/) or the students' app.
+// Owner, 2026-12-21. The video lives in public/video/.
+import '../styles/global.css';
+---
+
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#17224a" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Heebo:wght@400;500;600;700&display=swap" />
+    <title>ETUDE</title>
+    <style is:global>
+      body { margin: 0; background: var(--color-ground); }
+      .rg-top { background: var(--color-navy-900); padding: 22px 16px 54px; text-align: center; }
+      .rg-top img { display: block; width: 132px; height: auto; margin-inline: auto; }
+      .rg-langs { display: flex; justify-content: center; gap: 6px; margin-block-start: 14px; }
+      .rg-langs button {
+        font: inherit; font-size: 0.85rem; font-weight: 600; min-width: 48px; min-height: 44px; padding: 4px 12px; border-radius: 999px; cursor: pointer;
+        border: 1px solid rgba(255, 255, 255, 0.35); background: transparent; color: #fff;
+      }
+      .rg-langs button[aria-pressed='true'] { background: #fff; color: var(--color-navy-900); border-color: #fff; }
+      .rg-card {
+        max-width: 560px; margin: -34px auto 40px; padding: 26px 22px; box-sizing: border-box;
+        background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-lg);
+        box-shadow: 0 12px 34px rgba(23, 34, 74, 0.1); display: grid; gap: 16px;
+      }
+      @media (max-width: 600px) { .rg-card { margin-inline: 12px; } }
+      .rg-card h1 { margin: 0; font-size: 1.9rem; text-align: center; }
+      .rg-btn {
+        display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0.8em 1em; box-sizing: border-box;
+        font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer;
+        border-radius: var(--radius-md); border: 2px solid var(--color-navy-900); background: var(--color-navy-900); color: #fff;
+      }
+      .rg-btn--ghost { background: transparent; color: var(--color-navy-900); }
+      .rg-video summary { list-style: none; }
+      .rg-video summary::-webkit-details-marker { display: none; }
+      .rg-video summary::after { content: '▾'; }
+      .rg-video[open] summary::after { content: '▴'; }
+      .rg-video video { display: block; width: 100%; height: auto; margin-block-start: 12px; border-radius: var(--radius-md); background: #000; }
+    </style>
+  </head>
+  <body>
+    <header class="rg-top">
+      <img src="/images/brand/logo-full-white.svg" alt="ETUDE" width="132" height="55" />
+      <div class="rg-langs" id="langs" role="group" aria-label="Language">
+        <button type="button" data-lang="he" lang="he">עב</button>
+        <button type="button" data-lang="ru" lang="ru">RU</button>
+        <button type="button" data-lang="en" lang="en">EN</button>
+      </div>
+    </header>
+    <main class="rg-card">
+      <h1 data-t="title"></h1>
+      <a class="rg-btn" href="/student/" data-t="install"></a>
+      <details class="rg-video">
+        <summary class="rg-btn rg-btn--ghost" data-t="hobby"></summary>
+        <video controls playsinline preload="metadata" src="/video/hobby-registration.mp4" poster="/video/hobby-registration.jpg"></video>
+      </details>
+      <a class="rg-btn rg-btn--ghost" href="/student/family/" data-t="go"></a>
+    </main>
+    <script>
+      const T = {
+        he: { title: 'הרשמה', hobby: 'הרשמה לקבוצת HOBBY Solo Beginners', go: 'מעבר להרשמה', install: 'התקנת האפליקציה' },
+        ru: { title: 'Регистрация', hobby: 'Регистрация для группы HOBBY Solo Beginners', go: 'Перейти к регистрации', install: 'Установить приложение' },
+        en: { title: 'Registration', hobby: 'Registration for the HOBBY Solo Beginners group', go: 'Go to registration', install: 'Install the app' },
+      } as const;
+      type Lang = keyof typeof T;
+      const saved = (() => { try { return localStorage.getItem('etude-lang'); } catch { return null; } })();
+      let lang = ((['he', 'ru', 'en'] as Lang[]).find((l) => l === saved) ?? (['ru', 'en'] as Lang[]).find((l) => navigator.language.startsWith(l)) ?? 'he') as Lang;
+      function render() {
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
+        for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) el.textContent = T[lang][el.dataset.t as keyof (typeof T)['he']];
+        for (const b of document.querySelectorAll<HTMLButtonElement>('#langs button')) b.ariaPressed = String(b.dataset.lang === lang);
+      }
+      document.getElementById('langs')!.addEventListener('click', (e) => {
+        const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-lang]');
+        if (!b) return;
+        lang = b.dataset.lang as Lang;
+        try { localStorage.setItem('etude-lang', lang); } catch {}
+        render();
+      });
+      render();
+    </script>
+  </body>
+</html>

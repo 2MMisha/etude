@@ -4,7 +4,7 @@
 // search and follows (groups and student names), calendar reminders, classes,
 // prices, rules, news, contacts, requests for a private lesson or a hall
 // rental, an "important" notice and the monthly payment reminder.
-// Not linked from the public site; noindex; behind a numeric code.
+// Not linked from the public site; noindex; opens only for a family signed in to its account and let in by the studio.
 // Prices, rules, the notice and the payment reminder are edited in /admin/ ("Student app" tab).
 import { createHash } from 'node:crypto';
 import { getCollection } from 'astro:content';
@@ -21,9 +21,6 @@ import { ALL_LANGS, localizePath } from '../../lib/languages';
 import { SITE } from '../../lib/site';
 import app from '../../data/student-app.json';
 
-// The studio code (changed in /admin/). A deterrent like /admin/'s password, not
-// real protection: the page (and /data/timetable.json) is public to anyone with the link.
-const CODE_SHA256 = (app as { codeSha256?: string }).codeSha256 || '096138f0929857ff2b93b50504a255bbc575eaca94cb9aadd5d8bccc31258bd7';
 
 // "Invite a friend" message when /admin/ leaves a language empty; {link} = the website.
 const INVITE_DEFAULT = {
@@ -175,11 +172,10 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
     </section>
 
     <form class="sa-lock" id="lock" hidden>
-      <label for="code" id="codeLabel"></label>
-      <input id="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" />
-      <p class="sa-bad" id="codeBad" hidden></p>
+      <img src="/images/apple-touch-icon.png" alt="" width="88" height="88" />
+      <h1 id="codeLabel"></h1>
       <p class="hint sa-reg-hint" id="regHint"></p>
-      <a class="btn btn--ghost" href="#family" id="regBtn"></a>
+      <a class="btn btn--big" href="#family" id="regBtn"></a>
     </form>
 
     <main class="sa-main" id="app" hidden>
@@ -303,7 +299,6 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
     <dialog class="sa-install" id="pop"></dialog>
 
     <script type="application/json" id="sa-data" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
-    <script type="application/json" id="sa-code" set:html={JSON.stringify(CODE_SHA256)} />
 
     <script>
       import { weekOf, type TimetableItem } from '../../lib/timetable';
@@ -321,7 +316,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
       const SHARE = '<svg class="share" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M7 10H5v11h14V10h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       const L = {
         he: {
-          code: 'קוד הסטודיו', bad: 'קוד שגוי', home: 'ראשי', schedule: 'לוח זמנים', classes: 'שיעורים', request: 'בקשה', studio: 'סטודיו', family: 'החשבון', logout: 'יציאה', refresh: 'רענון', logoutAsk: 'לצאת מהאפליקציה? בכניסה הבאה יהיה צריך שוב את קוד הסטודיו או את הכניסה לחשבון.', onlyYours: 'מוצגים רק השיעורים שלכם (אתם מחוברים לחשבון).', signInFirst: 'היכנסו לחשבון כדי לראות את מערכת השעות שלכם.', myNext: 'השיעור הקרוב שלכם', register: 'הרשמה / כניסה לחשבון', registerHint: 'אין לכם קוד? הירשמו כמשפחה — אחרי אישור הסטודיו האפליקציה תיפתח בלי קוד.',
+          code: 'כניסה לאפליקציה של ETUDE', home: 'ראשי', schedule: 'לוח זמנים', classes: 'שיעורים', request: 'בקשה', studio: 'סטודיו', family: 'החשבון', logout: 'יציאה', refresh: 'רענון', logoutAsk: 'לצאת מהאפליקציה? בפעם הבאה יהיה צריך להיכנס שוב לחשבון.', onlyYours: 'מוצגים רק השיעורים שלכם (אתם מחוברים לחשבון).', signInFirst: 'היכנסו לחשבון כדי לראות את מערכת השעות שלכם.', myNext: 'השיעור הקרוב שלכם', register: 'הרשמה / כניסה לחשבון', registerHint: 'הירשמו או היכנסו לאזור האישי. הרשמה חדשה מאשר הסטודיו, ואחרי האישור האפליקציה תיפתח.',
           hello: 'שלום!', next: 'השיעור הבא שלך', nextAll: 'השיעור הבא בסטודיו', pickMine: 'סמנו בלוח הזמנים את הקבוצות או השמות שלכם — אפשר כמה — והשיעורים הבאים יופיעו כאן.',
           noNext: 'אין שיעורים קרובים בלוח', choose: 'בחירה', news: 'חדשות', search: 'חיפוש: קבוצה או שם',
           all: 'הכול', mine: 'לעקוב', isMine: 'במעקב', unmine: 'הסרה', noMatch: 'לא נמצאו שיעורים',
@@ -346,7 +341,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
           sentTitle: 'הבקשה נשלחה!', sentText: 'תודה! זו עדיין בקשה בלבד — ניצור איתכם קשר בטלפון או בוואטסאפ כדי לאשר.', newReq: 'בקשה חדשה',
         },
         en: {
-          code: 'Studio code', bad: 'Wrong code', home: 'Home', schedule: 'Schedule', classes: 'Classes', request: 'Request', studio: 'Studio', family: 'Account', logout: 'Sign out', refresh: 'Refresh', logoutAsk: 'Sign out of the app? Next time you will need the studio code or your account sign-in again.', onlyYours: 'Only your lessons are shown (you are signed in to your account).', signInFirst: 'Sign in to your account to see your schedule.', myNext: 'Your next class', register: 'Register / sign in', registerHint: 'No code? Register your family — once the studio approves, the app opens without a code.',
+          code: 'Sign in to the ETUDE app', home: 'Home', schedule: 'Schedule', classes: 'Classes', request: 'Request', studio: 'Studio', family: 'Account', logout: 'Sign out', refresh: 'Refresh', logoutAsk: 'Sign out of the app? Next time you will need to sign in to your account again.', onlyYours: 'Only your lessons are shown (you are signed in to your account).', signInFirst: 'Sign in to your account to see your schedule.', myNext: 'Your next class', register: 'Register / sign in', registerHint: 'Register or sign in to your account. The studio approves a new registration; after that the app opens.',
           hello: 'Hi!', next: 'Your next class', nextAll: 'Next class at the studio', pickMine: 'Follow your groups or names in the schedule — as many as you like — and your next classes show up here.',
           noNext: 'No upcoming classes in the schedule', choose: 'Choose', news: 'News', search: 'Search: group or name',
           all: 'All', mine: 'Follow', isMine: 'Following', unmine: 'Remove', noMatch: 'No classes found',
@@ -371,7 +366,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
           sentTitle: 'Request sent!', sentText: "Thank you! This is just a request for now — we'll contact you by phone or WhatsApp to confirm.", newReq: 'New request',
         },
         ru: {
-          code: 'Код студии', bad: 'Неверный код', home: 'Главная', schedule: 'Расписание', classes: 'Занятия', request: 'Заявка', studio: 'Студия', family: 'Кабинет', logout: 'Выйти', refresh: 'Обновить', logoutAsk: 'Выйти из приложения? В следующий раз понадобится снова ввести код студии или войти в кабинет.', onlyYours: 'Показаны только ваши уроки (вы вошли в кабинет).', signInFirst: 'Войдите в личный кабинет, чтобы видеть своё расписание.', myNext: 'Ваше ближайшее занятие', register: 'Регистрация / вход в кабинет', registerHint: 'Нет кода? Зарегистрируйте семью — после подтверждения Студии приложение будет открываться без кода.',
+          code: 'Вход в приложение ETUDE', home: 'Главная', schedule: 'Расписание', classes: 'Занятия', request: 'Заявка', studio: 'Студия', family: 'Кабинет', logout: 'Выйти', refresh: 'Обновить', logoutAsk: 'Выйти из приложения? В следующий раз нужно будет снова войти в кабинет.', onlyYours: 'Показаны только ваши уроки (вы вошли в кабинет).', signInFirst: 'Войдите в личный кабинет, чтобы видеть своё расписание.', myNext: 'Ваше ближайшее занятие', register: 'Регистрация / вход в кабинет', registerHint: 'Зарегистрируйтесь или войдите в личный кабинет. Новую регистрацию подтверждает Студия — после этого приложение откроется.',
           hello: 'Привет!', next: 'Ваше следующее занятие', nextAll: 'Ближайшее занятие в студии', pickMine: 'Отметьте в расписании свои группы или имена — можно несколько — и здесь появятся ваши следующие занятия.',
           noNext: 'Ближайших занятий в расписании нет', choose: 'Выбрать', news: 'Новости', search: 'Поиск: группа или имя',
           all: 'Все', mine: 'Следить', isMine: 'Слежу', unmine: 'Убрать', noMatch: 'Занятий не найдено',
@@ -429,7 +424,10 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
       data.groups = [];
       data.names = [];
       data.birthdays = [];
-      const CODE: string = JSON.parse(document.getElementById('sa-code')!.textContent || '""');
+      // The app opens only for a signed-in family (or a student's own login) let in by the
+      // studio (owner, 2026-12-21: no studio code). This phone remembers it, so the app
+      // also opens offline; a check that finds no such login locks it again.
+      const CODE = 'account';
       const $ = (id: string) => document.getElementById(id)!;
       const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
       const store = {
@@ -1016,7 +1014,6 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
         document.documentElement.dir = t.dir;
         document.querySelectorAll<HTMLButtonElement>('.sa-langs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
         $('codeLabel').textContent = t.code;
-        $('codeBad').textContent = t.bad;
         $('regBtn').textContent = t.register;
         $('regHint').textContent = t.registerHint;
         document.querySelectorAll<HTMLAnchorElement>('#nav a').forEach((a) => (a.querySelector('b')!.textContent = t[a.dataset.go as 'home']));
@@ -1139,13 +1136,17 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
         const plus = (n: number) => { const d = new Date(`${d1}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
         try {
           const signed = (await crm.auth.getSession()).data.session;
-          const fam = signed ? (await crm.rpc('family_me')).data : null;
+          const famRes = signed ? await crm.rpc('family_me') : null;
+          const fam = famRes?.data;
           // A student's own login (invited by the family): their own schedule, no payments.
-          const member = signed && !fam ? (await crm.rpc('member_me')).data : null;
+          const memRes = signed && !fam ? await crm.rpc('member_me') : null;
+          const member = memRes?.data;
           ownOnly = !!fam?.approved || !!member;
           familyUser = ownOnly ? signed!.user.id : null;
           owes = fam?.approved ? Number((await crm.rpc('family_money')).data?.balance ?? 0) : 0;
           if (ownOnly && store.get('etude-student') !== CODE) { store.set('etude-student', CODE); unlock(); }
+          // Signed out, not let in (yet) or switched off: lock again (not on a network error).
+          else if (!ownOnly && !famRes?.error && !memRes?.error && store.get('etude-student')) { store.set('etude-student', null); location.reload(); }
           linkPush();
           if (!ownOnly) {
             known = true;
@@ -1211,11 +1212,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
       };
       addEventListener('hashchange', () => { if (familyLink()) goFamily(); });
 
-      // ----- Code lock (the hash is remembered on this phone) -----
-      async function sha256(s: string) {
-        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
-        return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-      }
+      // ----- Lock: the app opens only after signing in to the account -----
       function unlock() {
         $('alerts').hidden = $('updated').hidden = false;
         $('lock').hidden = true;
@@ -1297,14 +1294,6 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
         await installEvent.userChoice;
       });
       $('install').addEventListener('click', (e) => { if (e.target === e.currentTarget) ($('install') as HTMLDialogElement).close(); });
-      const code = $('code') as HTMLInputElement;
-      code.addEventListener('input', async () => {
-        code.value = code.value.replace(/\D/g, '');
-        $('codeBad').hidden = true;
-        if (code.value.length < 6) return;
-        if ((await sha256(code.value)) === CODE) { store.set('etude-student', CODE); unlock(); }
-        else { $('codeBad').hidden = false; code.select(); }
-      });
       $('lock').addEventListener('submit', (e) => e.preventDefault());
 
       render();
@@ -1321,7 +1310,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
       if (familyLink()) goFamily(true);
       else if (!installed && !preview) $('gate').hidden = false;
       else if (store.get('etude-student') === CODE) unlock();
-      else { $('lock').hidden = false; code.focus(); }
+      else $('lock').hidden = false;
       // Keep "next class" and the payment countdown right if the app stays open.
       setInterval(render, 5 * 60 * 1000);
       if ('serviceWorker' in navigator) navigator.serviceWorker.register('/student/sw.js', { scope: '/student/' }).catch(() => {});
@@ -1369,13 +1358,8 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
       .sa-gate b { color: var(--color-navy-900); }
       .sa-gate .share { inline-size: 1.15em; block-size: 1.15em; vertical-align: -0.2em; color: #0a84ff; }
       .sa-lock { flex: 1; display: grid; gap: 12px; justify-items: center; align-content: start; padding: 18vh 16px 0; overflow: auto; }
-      .sa-lock label { font-weight: 700; font-size: 1.2rem; color: var(--color-navy-900); }
-      .sa-lock input {
-        inline-size: 9ch; text-align: center; font: 700 2rem 'Montserrat', sans-serif; letter-spacing: 0.25em;
-        padding: 10px 12px; border: 2px solid var(--color-line); border-radius: 14px; background: #fff; color: var(--color-navy-900);
-      }
-      .sa-lock input:focus { outline: none; border-color: var(--color-blue-600); }
-      .sa-bad { color: #b3261e; font-weight: 600; }
+      .sa-lock { text-align: center; padding-block-start: 10vh; }
+      .sa-lock img { border-radius: 22px; box-shadow: 0 10px 28px rgba(23, 34, 74, 0.25); }
       .sa-reg-hint { max-inline-size: 26em; text-align: center; margin-block-start: 18px !important; }
 
       .sa-main {
