@@ -96,7 +96,7 @@ import '../styles/global.css';
       const start = () => { if (v.paused) v.play().catch(() => {}); };
       start();
       v.addEventListener('loadeddata', start, { once: true });
-      for (const ev of ['touchstart', 'pointerdown', 'scroll', 'keydown'] as const)
+      for (const ev of ['touchend', 'click', 'pointerup', 'keydown', 'scroll'] as const)
         window.addEventListener(ev, function first() { start(); window.removeEventListener(ev, first); }, { passive: true });
     </script>
   </body>
