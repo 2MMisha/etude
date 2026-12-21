@@ -40,10 +40,9 @@ import '../styles/global.css';
         border-radius: var(--radius-md); border: 2px solid var(--color-navy-900); background: var(--color-navy-900); color: #fff;
       }
       .rg-btn--ghost { background: transparent; color: var(--color-navy-900); }
-      .rg-video summary { list-style: none; }
-      .rg-video summary::-webkit-details-marker { display: none; }
-      .rg-video summary::after { content: '▾'; }
-      .rg-video[open] summary::after { content: '▴'; }
+      .rg-video { display: grid; gap: 10px; }
+      .rg-video h2 { margin: 0; font-size: 1.15rem; text-align: center; color: var(--color-navy-900); }
+      .rg-sound { margin: 0; text-align: center; font-size: 0.9rem; opacity: 0.75; }
       .rg-video video { display: block; width: 100%; height: auto; margin-block-start: 12px; border-radius: var(--radius-md); background: #000; }
     </style>
   </head>
@@ -60,17 +59,18 @@ import '../styles/global.css';
       <h1 data-t="title"></h1>
       <p class="rg-lead" data-t="lead"></p>
       <a class="rg-btn" href="/student/" data-t="install"></a>
-      <details class="rg-video">
-        <summary class="rg-btn rg-btn--ghost" data-t="hobby"></summary>
-        <video controls playsinline preload="metadata" src="/video/hobby-registration.mp4" poster="/video/hobby-registration.jpg"></video>
-      </details>
+      <section class="rg-video">
+        <h2 data-t="hobby"></h2>
+        <video id="hobbyVideo" controls playsinline autoplay muted preload="auto" src="/video/hobby-registration.mp4" poster="/video/hobby-registration.jpg"></video>
+        <p class="rg-sound" data-t="sound"></p>
+      </section>
       <a class="rg-btn rg-btn--ghost" href="/student/family/" data-t="go"></a>
     </main>
     <script>
       const T = {
-        he: { title: 'הרשמה', lead: 'כדי להירשם ולחתום על החוזה יש להתקין את האפליקציה של ETUDE.', hobby: 'הרשמה לקבוצת HOBBY Solo Beginners', go: 'מעבר להרשמה', install: 'התקנת האפליקציה' },
-        ru: { title: 'Регистрация', lead: 'Чтобы зарегистрироваться и подписать договор, нужно установить приложение ETUDE.', hobby: 'Регистрация для группы HOBBY Solo Beginners', go: 'Перейти к регистрации', install: 'Установить приложение' },
-        en: { title: 'Registration', lead: 'To register and sign the agreement, install the ETUDE app.', hobby: 'Registration for the HOBBY Solo Beginners group', go: 'Go to registration', install: 'Install the app' },
+        he: { title: 'הרשמה', lead: 'כדי להירשם ולחתום על החוזה יש להתקין את האפליקציה של ETUDE.', hobby: 'הרשמה לקבוצת HOBBY Solo Beginners', sound: 'הסרטון מתחיל בלי קול: לחצו על הרמקול כדי לשמוע.', go: 'מעבר להרשמה', install: 'התקנת האפליקציה' },
+        ru: { title: 'Регистрация', lead: 'Чтобы зарегистрироваться и подписать договор, нужно установить приложение ETUDE.', hobby: 'Регистрация для группы HOBBY Solo Beginners', sound: 'Видео начинается без звука: нажмите на динамик, чтобы включить.', go: 'Перейти к регистрации', install: 'Установить приложение' },
+        en: { title: 'Registration', lead: 'To register and sign the agreement, install the ETUDE app.', hobby: 'Registration for the HOBBY Solo Beginners group', sound: 'The video starts muted: tap the speaker to hear it.', go: 'Go to registration', install: 'Install the app' },
       } as const;
       type Lang = keyof typeof T;
       const saved = (() => { try { return localStorage.getItem('etude-lang'); } catch { return null; } })();
@@ -89,6 +89,9 @@ import '../styles/global.css';
         render();
       });
       render();
+      // Browsers only start a video by themselves when it is muted; try once more in case autoplay was held back.
+      const v = document.getElementById('hobbyVideo') as HTMLVideoElement;
+      v.play().catch(() => {});
     </script>
   </body>
 </html>
