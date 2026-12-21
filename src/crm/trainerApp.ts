@@ -70,6 +70,11 @@ export function startTrainerApp(o: TrainerAppHooks) {
   let recovering = false;
   const meBtn = document.getElementById('meBtn') as HTMLButtonElement;
   const addBtn = document.getElementById('addLesson') as HTMLButtonElement;
+  // One muted line under the button: the fastest way to add a lesson is to tap an empty spot.
+  const tapHint = document.createElement('p');
+  tapHint.className = 'ts-muted ts-taphint';
+  tapHint.hidden = true;
+  addBtn.after(tapHint);
   const sheet = h('dialog', { className: 'ts-dlg ts-sheet' });
   const form = h('dialog', { className: 'ts-dlg ts-sheet' });
   document.body.append(sheet, form);
@@ -126,6 +131,8 @@ export function startTrainerApp(o: TrainerAppHooks) {
     addBtn.innerHTML = `${svg('plus')} `;
     addBtn.append(t('tsAdd'));
     addBtn.hidden = !me;
+    tapHint.textContent = t('tsTapHint');
+    tapHint.hidden = !me;
     if (sheet.open) drawSheet();
   }
 

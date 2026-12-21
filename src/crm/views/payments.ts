@@ -529,7 +529,7 @@ export async function debtsView() {
     { label: '', key: () => '', cell: (g) => guestPay(g.payer, g.what, g.owed, g.ref) },
   ]);
 
-  const famBox = h('div', { className: 'stack' }, h('h2', { textContent: t('debtsTitle') }), famTable.table);
+  const famBox = h('div', { className: 'stack' }, h('h2', { textContent: t('famHeading') }), famTable.table);
   const guestBox = h('div', { className: 'stack' }, h('h2', { textContent: t('guestDebts') }), guestTable.table);
   const draw = () => {
     const g = groupSel.value;
@@ -599,8 +599,8 @@ export async function reportsView(arg?: string) {
   // An expense always says what it was for.
   const spentOn = h('input', { type: 'date', value: today().slice(0, 7) === ym ? today() : `${ym}-01`, required: true, ariaLabel: t('date') });
   const spent = h('input', { type: 'number', step: 'any', min: 0, className: 'num', required: true, ariaLabel: t('amount') });
-  const whatFor = h('input', { type: 'text', placeholder: t('whatFor'), required: true });
-  const expenseForm = h('form', { className: 'row' }, spentOn, spent, whatFor, h('button', { type: 'submit', textContent: t('addExpense') }));
+  const whatFor = h('input', { type: 'text', required: true, ariaLabel: t('whatFor') });
+  const expenseForm = h('form', { className: 'row' }, field(t('date'), spentOn), field(t('amount'), spent), field(t('whatFor'), whatFor), h('button', { type: 'submit', textContent: t('addExpense') }));
   expenseForm.onsubmit = async (e) => {
     e.preventDefault();
     if (!whatFor.value.trim()) return flash(t('commentRequired'), true);
@@ -625,7 +625,8 @@ export async function reportsView(arg?: string) {
       h('a', { href: `#/reports/${shift(ym, 1)}`, className: 'btn', textContent: '›', ariaLabel: shift(ym, 1) }),
       h('button', { type: 'button', className: 'primary', textContent: t('exportExcel'), disabled: !payments.length, onclick: exportExcel })
     ),
-    h('table', {}, h('tbody', {},
+    h('h2', { textContent: t('summaryHead') }),
+    h('table', {}, h('thead', {}, h('tr', {}, h('th', { textContent: t('what') }), h('th', { textContent: t('amount') }))), h('tbody', {},
       ...METHODS.filter((m) => live.some((p) => p.method === m)).map((m) => h('tr', {}, h('td', {}, t(m)), h('td', {}, ltr(money(sum(live.filter((p) => p.method === m))))))),
       h('tr', {}, h('th', {}, t('received')), h('th', {}, ltr(money(sum(live))))),
       h('tr', {}, h('td', {}, t('charged')), h('td', {}, ltr(money(sum(charges))))),
@@ -636,7 +637,7 @@ export async function reportsView(arg?: string) {
     )),
     h('h2', { textContent: t('expenses') }),
     expenseForm,
-    expenses.length > 0 && h('div', { className: 'scroll' }, h('table', {}, h('tbody', {}, ...expenses.map((x) => h('tr', {},
+    expenses.length > 0 && h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ...[t('date'), t('whatFor'), t('amount'), ''].map((x) => h('th', { textContent: x })))), h('tbody', {}, ...expenses.map((x) => h('tr', {},
       h('td', {}, ltr(dateText(lang, x.spent_on))),
       h('td', {}, x.comment),
       h('td', {}, ltr(money(x.amount))),

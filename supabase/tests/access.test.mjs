@@ -547,7 +547,8 @@ assert.equal(await signUp(custom.id, { name_en: 'Tal Or', phone: '052-999-8888',
 await as('admin', 'delete from public.entries where event_id = $1 and waiting', [custom.id]);
 await as('admin', 'update public.events set capacity = 4 where id = $1', [custom.id]);
 assert.equal(await signUp(custom.id, { name_en: 'Tal Or', phone: '052-999-8888', f1: '1', f3: 'yes', partner: 'Gil Or' }), 'ok');
-assert.deepEqual((await one('admin', `select guest_name, amount::float, partner_of is not null p from public.entries where event_id = $1 and guest_name = 'Gil Or'`, [custom.id])), { guest_name: 'Gil Or', amount: 70, p: true });
+assert.deepEqual((await one('admin', `select guest_name, amount::float, partner_of is not null p from public.entries where event_id = $1 and guest_name = 'Gil Or'`, [custom.id])), { guest_name: 'Gil Or', amount: 0, p: true }, 'a guest partner is paid for by the signer');
+assert.equal((await one('admin', `select amount::float a from public.entries where event_id = $1 and guest_name = 'Tal Or'`, [custom.id])).a, 140, 'the signer owes for both');
 await as('admin', `update public.events set signup_until = now() - interval '1 minute' where id = $1`, [custom.id]);
 assert.equal((await pub('public_event', [custom.id])).state, 'closed');
 assert.equal(await signUp(custom.id, { name_en: 'Late One', phone: '050-121-2121', f1: '1', f3: 'yes' }), 'closed');
@@ -1380,6 +1381,104 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   await denied(as('client', 'select public.event_reminders()'), /permission denied/);
   await denied(as('anon', `select public.event_announce($1, '{"all": true}')`, [ev.id]), /permission denied/);
   await as('admin', 'delete from public.events where id = any ($1)', [[ev.id, soon.id]]);
+}
+
+// A counter marked "tickets" (20261247000000_signup_tickets.sql): guests coming with the person: seats = 1 + guests, amount = price x seats.
+{
+  const flds = (tickets) => JSON.stringify([
+    { key: 'name_en', type: 'name_en', required: true, label: { en: 'Name' } },
+    { key: 'phone', type: 'phone', required: true, label: { en: 'Phone' } },
+    { key: 'n', type: 'counter', required: false, ...(tickets && { tickets: true }), label: { en: 'Guests' } },
+  ]);
+  const ev = await ins('events', { title: 'Tickets class', held_on: '2027-05-02', start_time: '18:00', minutes: 60, price: 100, client_price: 80, in_app: true, public_signup: true, capacity: 6, pairs: true, signup_fields: flds(true) });
+  const g = (name, tel, n, partner) => pub('public_signup', [ev.id, JSON.stringify({ name_en: name, phone: tel, ...(n !== undefined && { n }), ...(partner && { partner }) })]);
+  const rows = async () => (await as('admin', 'select guest_name, seats, amount::float a, waiting from public.entries where event_id = $1 order by created_at, id', [ev.id])).rows;
+  assert.equal(await g('Tom Ticket', '050-100-0001', '2'), 'ok');
+  assert.deepEqual((await rows())[0], { guest_name: 'Tom Ticket', seats: 3, a: 300, waiting: false });
+  assert.equal((await pub('public_event', [ev.id])).places_left, 3, 'three places taken');
+  assert.equal(await g('No Number', '050-100-0002'), 'ok', 'no answer is one ticket');
+  assert.equal((await rows())[1].seats, 1);
+  assert.equal(await g('Zero Zero', '050-100-0003', '0'), 'ok', '0 counts as one');
+  assert.equal((await pub('public_event', [ev.id])).places_left, 1);
+  assert.equal(await g('Too Many', '050-100-0004', '99'), 'invalid');
+  assert.equal(await g('Too Many', '050-100-0004', 'x'), 'invalid');
+  assert.equal(await g('Big Group', '050-100-0005', '3'), 'waitlist', 'more tickets than places waits, with its seats');
+  assert.deepEqual((await rows())[3], { guest_name: 'Big Group', seats: 4, a: 400, waiting: true });
+  assert.equal((await pub('public_event', [ev.id])).places_left, 1, 'the waiting list takes no place');
+  // Promotion respects seats: one place freed is not enough for 4, three freed more are.
+  await as('admin', 'delete from public.entries where event_id = $1 and guest_name = $2', [ev.id, 'No Number']);
+  assert.equal((await rows()).find((r) => r.guest_name === 'Big Group').waiting, true, '2 free places, it needs 4');
+  await as('admin', 'delete from public.entries where event_id = $1 and guest_name = $2', [ev.id, 'Zero Zero']);
+  assert.equal((await rows()).find((r) => r.guest_name === 'Big Group').waiting, true, '3 free places, it needs 4');
+  await as('admin', 'delete from public.entries where event_id = $1 and guest_name = $2', [ev.id, 'Tom Ticket']);
+  assert.deepEqual((await rows())[0], { guest_name: 'Big Group', seats: 4, a: 400, waiting: false });
+  assert.equal((await pub('public_event', [ev.id])).places_left, 2);
+  // A partner takes one more place; staff add_entry stays one place unless told.
+  assert.equal(await g('Pair Person', '050-100-0006', '1', 'Pat Partner'), 'waitlist', '1 + 1 guest + partner = 3 > 2 left');
+  const manual = await one('admin', `select public.add_entry($1::jsonb) id`, [JSON.stringify({ event_id: ev.id, guest_name: 'By Hand', amount: 50 })]);
+  assert.equal((await one('admin', 'select seats from public.entries where id = $1', [manual.id])).seats, 1);
+  const manual3 = await one('admin', `select public.add_entry($1::jsonb) id`, [JSON.stringify({ event_id: ev.id, guest_name: 'By Hand 3', amount: 150, seats: 500 })]);
+  assert.deepEqual(await one('admin', 'select seats, amount::float a from public.entries where id = $1', [manual3.id]), { seats: 99, a: 150 });
+  const manualG = await one('admin', `select public.add_entry($1::jsonb) id`, [JSON.stringify({ event_id: ev.id, guest_name: 'By Hand G', amount: 100, guests: 2 })]);
+  assert.equal((await one('admin', 'select seats from public.entries where id = $1', [manualG.id])).seats, 3);
+  await as('admin', 'delete from public.events where id = $1', [ev.id]);
+
+  // A family: each student's own tickets, at the client price; a counter without the flag changes nothing.
+  const mine = (await one('client', 'select array(select public.my_students()) a')).a;
+  const fam = await ins('events', { title: 'Family tickets', held_on: '2027-05-03', start_time: '18:00', minutes: 60, price: 100, client_price: 80, in_app: true, capacity: 5, signup_fields: flds(true) });
+  assert.equal((await one('client', 'select public.family_event_signup($1, $2, null, $3) r', [fam.id, [mine[0]], JSON.stringify({ [mine[0]]: { n: '1' } })])).r, 'ok');
+  assert.deepEqual(await one('admin', 'select x.seats, x.amount::float ea, c.amount::float ca from public.entries x join public.charges c on c.entry_id = x.id where x.event_id = $1', [fam.id]), { seats: 2, ea: 160, ca: 160 });
+  assert.equal((await one('client', 'select public.family_events() e')).e.find((x) => x.id === fam.id).places_left, 3);
+  await as('admin', 'delete from public.events where id = $1', [fam.id]);
+  const plain = await ins('events', { title: 'Plain counter', held_on: '2027-05-04', start_time: '18:00', minutes: 60, price: 100, public_signup: true, capacity: 5, signup_fields: flds(false) });
+  assert.equal(await pub('public_signup', [plain.id, JSON.stringify({ name_en: 'Plain Joe', phone: '050-200-0001', n: '3' })]), 'ok');
+  assert.deepEqual(await one('admin', 'select seats, amount::float a, details from public.entries where event_id = $1', [plain.id]), { seats: 1, a: 100, details: { name_en: 'Plain Joe', phone: '050-200-0001', n: '3' } });
+  assert.equal((await pub('public_event', [plain.id])).places_left, 4);
+  await as('admin', 'delete from public.events where id = $1', [plain.id]);
+}
+
+// Partner pays with the signer (20261248000000_partner_pays_with_signer.sql).
+{
+  const flds = JSON.stringify([
+    { key: 'name_en', type: 'name_en', required: true, label: { en: 'Name' } },
+    { key: 'phone', type: 'phone', required: true, label: { en: 'Phone' } },
+  ]);
+  const ev = await ins('events', { title: 'Pair class', held_on: '2027-06-01', start_time: '18:00', minutes: 60, price: 100, client_price: 80, in_app: true, public_signup: true, capacity: 4, pairs: true, signup_fields: flds });
+  const mine = (await one('client', 'select array(select public.my_students()) a')).a;
+  const sign = (sids, partner) => one('client', 'select public.family_event_signup($1, $2, $3, $4) r', [ev.id, sids, JSON.stringify(partner), '{}']).then((x) => x.r);
+  const rows = async () => (await as('admin', 'select guest_name, student_id, amount::float a, seats, waiting from public.entries where event_id = $1 order by created_at, id', [ev.id])).rows;
+  const charges = async () => (await as('admin', 'select c.student_id, c.amount::float a, c.list_amount::float l, c.description d from public.charges c join public.entries x on x.id = c.entry_id where x.event_id = $1 order by c.amount, c.description', [ev.id])).rows;
+  // Family student + partner from outside: charge = client price + guest price, partner entry 0, two places.
+  assert.equal(await sign([mine[0]], { name: 'Outside Pat' }), 'ok');
+  const r1 = await rows();
+  assert.deepEqual(r1.map((x) => [x.a, x.seats]).sort((p, q) => p[0] - q[0]), [[0, 1], [180, 1]]);
+  assert.deepEqual(await charges(), [{ student_id: mine[0], a: 180, l: 180, d: 'Pair class + Outside Pat' }]);
+  assert.equal((await pub('public_event', [ev.id])).places_left, 2, 'the partner takes a place');
+  await as('admin', 'delete from public.entries where event_id = $1', [ev.id]);
+  // A partner from the studio pays on their own account at the client price.
+  const mate = (await one('admin', 'select id from public.students where not (id = any ($1)) limit 1', [mine])).id;
+  await as('admin', 'update public.students set partner_id = $1 where id = $2', [mate, mine[0]]);
+  assert.equal(await sign([mine[0]], { student_id: mate }), 'ok');
+  assert.deepEqual((await charges()).map((x) => [x.a, x.d]), [[80, 'Pair class'], [80, 'Pair class']]);
+  assert.deepEqual((await charges()).map((x) => x.student_id).sort(), [mine[0], mate].sort());
+  await as('admin', 'delete from public.entries where event_id = $1', [ev.id]);
+  await as('admin', 'update public.students set partner_id = null where id = $1', [mine[0]]);
+  // A visitor with a partner: signer 2 x guest price, partner 0.
+  assert.equal(await pub('public_signup', [ev.id, JSON.stringify({ name_en: 'Vi Sitor', phone: '050-300-0001', partner: 'Part Ner' })]), 'ok');
+  assert.deepEqual((await rows()).map((x) => [x.guest_name, x.a]).sort((p, q) => q[1] - p[1]), [['Vi Sitor', 200], ['Part Ner', 0]]);
+  await as('admin', 'delete from public.entries where event_id = $1', [ev.id]);
+  // The waiting list: the same amounts and charge once promoted.
+  await as('admin', 'update public.events set capacity = 3 where id = $1', [ev.id]);
+  assert.equal(await pub('public_signup', [ev.id, JSON.stringify({ name_en: 'Fill One', phone: '050-300-0002' })]), 'ok');
+  assert.equal(await pub('public_signup', [ev.id, JSON.stringify({ name_en: 'Fill Two', phone: '050-300-0003' })]), 'ok');
+  assert.equal(await sign([mine[0]], { name: 'Waiting Pat' }), 'waitlist');
+  assert.equal(await pub('public_signup', [ev.id, JSON.stringify({ name_en: 'Wait Visitor', phone: '050-300-0004', partner: 'Wait Mate' })]), 'waitlist');
+  assert.deepEqual((await charges()), [], 'no charge while waiting');
+  await as('admin', 'delete from public.entries where event_id = $1 and guest_name = any ($2)', [ev.id, ['Fill One', 'Fill Two']]);
+  const after = await rows();
+  assert.deepEqual(after.map((x) => [x.guest_name || 'student', x.a, x.waiting]).sort((p, q) => String(p[0]).localeCompare(String(q[0]))), [['student', 180, false], ['Wait Mate', 0, true], ['Wait Visitor', 200, true], ['Waiting Pat', 0, false]], 'the first pair is in, the second still waits');
+  assert.deepEqual(await charges(), [{ student_id: mine[0], a: 180, l: 180, d: 'Pair class + Waiting Pat' }]);
+  await as('admin', 'delete from public.events where id = $1', [ev.id]);
 }
 
 // Notifications from the CRM (20261246000000_push_from_crm.sql): trainers, staff, families, holidays, messages.

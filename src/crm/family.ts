@@ -57,6 +57,7 @@ const T = {
   forms: l('Документы', 'מסמכים', 'Documents'),
   fill: l('Заполнить', 'מילוי', 'Fill in'),
   again: l('Заполнить заново', 'מילוי מחדש', 'Fill in again'),
+  linkAccess: l('Ссылка и доступ к приложению', 'קישור וגישה לאפליקציה', 'Link and app access'),
   link: l('Ссылка для этого ученика', 'קישור לתלמיד/ה הזה/זו', "This student's link"),
   copy: l('Скопировать ссылку', 'העתקת הקישור', 'Copy the link'),
   copied: l('Ссылка скопирована.', 'הקישור הועתק.', 'Link copied.'),
@@ -411,6 +412,9 @@ async function homeView() {
     ));
 
   const todo = students.flatMap(todoFor);
+  // A family that owes sees the money card right after what is to do; otherwise it stays at the end.
+  const money = await moneyCard();
+  const owes = money?.dataset.owed === '1';
   const relWord = (code: string) => tr(HOLDER_REL.find(([v]) => v === code)?.[1] ?? l('', '', ''));
   return h('div', { className: 'stack' },
     card(
@@ -418,6 +422,7 @@ async function homeView() {
       note(parts(otherName(holder), holder.phone, holder.email, relWord(holder.relation)).join(' · '))
     ),
     card(h('h2', { textContent: todo.length ? t('todo') : tr(W.allDone) }), todo.length > 0 && h('ul', { className: 'todo' }, ...todo.map((x) => h('li', { textContent: x })))),
+    owes && money,
     ...students.map((s) => editing === s.id ? studentForm(s, holder, () => { editing = ''; render(); }) : card(
       h('div', { className: 'row spread' },
         h('h2', {}, nameIn(s), h('small', { textContent: ` ${otherName(s)} · ${t('born')} ${s.birth_date}` })),
@@ -427,12 +432,15 @@ async function homeView() {
       formList(s, s.token),
       s.kind !== 'hobby' && h('a', { className: 'btn', href: '#/blank' }, ico('printer'), ` ${t('blank')}`),
       Object.keys(s.forms ?? {}).length > 0 && h('a', { className: 'btn', href: `#/s/${s.token}/pdf` }, ico('file'), ` ${t('pdf')}`),
-      h('h3', { textContent: t('link') }),
-      shareRow(s.token, s.full_name),
-      accessBox(s)
+      // The link and the app access are rarely needed: folded away, and kept open if the family opened them.
+      h('details', { open: linkOpen.has(s.id), ontoggle: (e: Event) => { const d = e.currentTarget as HTMLDetailsElement; if (d.open) linkOpen.add(s.id); else linkOpen.delete(s.id); } },
+        h('summary', { textContent: t('linkAccess') }),
+        h('h3', { textContent: t('link') }),
+        shareRow(s.token, s.full_name),
+        accessBox(s))
     )),
     h('p', {}, h('button', { type: 'button', className: 'primary big', textContent: `+ ${t('addStudent')}`, onclick: () => { editing = 'new'; render(); } })),
-    await moneyCard()
+    !owes && money
   );
 }
 
@@ -447,12 +455,15 @@ async function afterStudentSaved(id?: string) {
 }
 
 // --- the family's money: what is left to pay, the charges, the payments and their confirmations ---
+/** Student ids whose link and app-access box is open (kept across redraws). */
+const linkOpen = new Set<string>();
+
 async function moneyCard() {
   const m = await call<Answers | null>('family_money');
   if (!m) return null;
   const lang = getLang() as Lang;
   const balance = Number(m.balance ?? 0);
-  return card(
+  const box = card(
     h('h2', { textContent: t('moneyTitle') }),
     h('p', { className: balance > 0 ? 'owe-big' : 'ok' }, balance > 0 ? `${t('toPay')}: ` : t('nothingToPay'), balance > 0 && h('strong', { dir: 'ltr', textContent: money(balance) })),
     Number(m.credit ?? 0) > 0 && note(`${t('credit')}: ${money(m.credit)}`, 'muted'),
@@ -470,6 +481,8 @@ async function moneyCard() {
           h('a', { className: 'btn', href: `#/receipt/${p.id}`, textContent: t('confirmation') }))))
       : note(t('noPayments'), 'muted')
   );
+  if (balance > 0) box.dataset.owed = '1';
+  return box;
 }
 
 /** One payment confirmation, the same as the CRM prints; the browser saves it as PDF. */

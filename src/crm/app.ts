@@ -15,6 +15,7 @@ import { dashboardView } from './views/dashboard';
 import { logView } from './views/log';
 import { servicesView } from './views/services';
 import { broadcastView } from './views/broadcast';
+import { checkinView } from './views/checkin';
 import { pushSignedIn, pushSignedOut } from './push';
 
 const ROUTES: Record<string, (arg?: string, sub?: string, extra?: string) => Promise<HTMLElement>> = {
@@ -26,6 +27,7 @@ const ROUTES: Record<string, (arg?: string, sub?: string, extra?: string) => Pro
   client: clientView,
   month: monthView,
   lessons: scheduleView,
+  event: checkinView,
   trainersTab: trainersView,
   debts: debtsView,
   services: servicesView,
@@ -86,7 +88,7 @@ function drawChrome(current: string) {
     } }))
   );
   tabs.hidden = !staff || recovering;
-  const here = (k: Key) => k === current || (k === 'clients' && (current === 'client' || current === 'receipt'));
+  const here = (k: Key) => k === current || (k === 'clients' && (current === 'client' || current === 'receipt')) || (k === 'lessons' && current === 'event');
   const link = (k: Key) => h('a', { href: `#/${k}`, className: MAIN.includes(k) ? 'main' : 'extra', ariaCurrent: here(k) ? 'page' : null, onclick: () => tabs.classList.remove('open') },
     icon(k), h('span', { textContent: t(k) }));
   const more = h('button', { type: 'button', className: `more${TABS.some((k) => !MAIN.includes(k) && here(k)) ? ' here' : ''}`, ariaExpanded: 'false', onclick: () => {

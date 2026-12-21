@@ -59,7 +59,7 @@ export async function trainersView() {
       h('td', {}, ltr(money(b.paid))),
       h('td', { className: Number(b.owed) > 0 ? 'owes' : '' }, ltr(money(b.owed))),
       h('td', { className: 'actions' }, h('div', { className: 'stack' },
-        h('div', { className: 'row' }, amount, note, h('button', { type: 'button', textContent: t('recordPayout'), onclick: async () => {
+        h('div', { className: 'row payout-row' }, amount, note, h('button', { type: 'button', textContent: t('recordPayout'), onclick: async () => {
           if (!(Number(amount.value) > 0)) return flash(t('needAmount'), true);
           if (await ok(db!.from('trainer_payouts').insert({ trainer_id: x.id, amount: Number(amount.value), comment: note.value.trim(), period_from: from, period_to: to }))) nav.refresh();
         } })),
