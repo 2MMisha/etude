@@ -193,6 +193,8 @@ export async function scheduleView(arg?: string, focus?: string) {
           ),
           !e.waiting && !e.students && !payer && paid < Number(e.amount) && guestPay(e.guest_name, what, Number(e.amount) - paid, { entry_id: e.id }),
           !e.waiting && h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.came, onchange: (ev: Event) => { void ok(db!.from('entries').update({ came: (ev.target as HTMLInputElement).checked }).eq('id', e.id)); } }), t('evCame')),
+          !e.partner_of && h('button', { type: 'button', textContent: t('guestAdd'), onclick: () => done(ok(db!.rpc('entry_step_guests', { eid: e.id, step: 1 }))) }),
+          !e.partner_of && e.seats > 1 && h('button', { type: 'button', textContent: t('guestRemove'), onclick: () => done(ok(db!.rpc('entry_step_guests', { eid: e.id, step: -1 }))) }),
           sureButton('×', () => done(ok(db!.from('entries').delete().eq('id', e.id))), { title: t('del'), ariaLabel: t('del') })
         );
     };

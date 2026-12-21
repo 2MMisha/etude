@@ -107,6 +107,13 @@ export async function checkinView(id?: string) {
     );
   }
 
+  // One guest more or less: the database moves the places, the amount and the charge together.
+  async function step(e: Row, by: 1 | -1) {
+    if (!(await ok(db!.rpc('entry_step_guests', { eid: e.id, step: by })))) return;
+    await load();
+    paint();
+  }
+
   async function toggle(e: Row) {
     const was = !!e.came;
     e.came = !was; // shown at once; put back, with the reason on screen, if the database refuses
@@ -169,6 +176,9 @@ export async function checkinView(id?: string) {
         !e.waiting && h('button', { type: 'button', className: `ci-came${e.came ? ' on' : ''}`, ariaPressed: String(!!e.came), textContent: e.came ? `✓ ${t('ciArrived')}` : t('ciNotArrived'), onclick: () => toggle(e) })),
       answersText.length > 0 && h('small', { className: 'ci-answers' }, answersText.join(' · ')),
       state && h('div', { className: `ci-money${m.owed > 0 ? ' owes' : ''}` }, state),
+      !e.partner_of && h('div', { className: 'ci-actions' },
+        h('button', { type: 'button', textContent: t('guestAdd'), onclick: () => step(e, 1) }),
+        seats > 1 && h('button', { type: 'button', textContent: t('guestRemove'), onclick: () => step(e, -1) })),
       !e.waiting && m.owed > 0 && (paying?.id === e.id ? payForm(e, m, what)
         : h('div', { className: 'ci-actions' }, h('button', { type: 'button', className: 'primary', textContent: t('ciTakePay'), onclick: () => { paying = { id: e.id, method: 'cash', amount: String(m.owed) }; paint(); } }))),
       s?.client_id && h('a', { className: 'ci-family', href: `#/client/${s.client_id}/pay`, textContent: t('ciOpenFamily') }));

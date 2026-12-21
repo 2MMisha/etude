@@ -1559,4 +1559,35 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   assert.equal((await one('admin', `select count(*)::int n from public.push_log where $1 = any (user_ids)`, [U.client])).n, w0 + 1, 'welcome');
 }
 
+// Guests added to or removed from an existing entry (20261249000000_entry_step_guests.sql).
+{
+  const ev = await ins('events', { title: 'Steps', held_on: '2027-06-01', start_time: '19:00', minutes: 60, price: 100 });
+  const sid = (await one('client', 'select array(select public.my_students()) a')).a[0];
+  const st = await one('admin', 'select public.add_entry($1::jsonb) id', [JSON.stringify({ event_id: ev.id, student_id: sid, amount: 80 })]);
+  const row = () => one('admin', 'select x.seats, x.amount::float ea, c.amount::float ca, c.list_amount::float la, c.description d from public.entries x join public.charges c on c.entry_id = x.id where x.id = $1', [st.id]);
+  const step = (who, id, n) => as(who, 'select public.entry_step_guests($1, $2)', [id, n]);
+  await step('admin', st.id, 1);
+  assert.deepEqual(await row(), { seats: 2, ea: 160, ca: 160, la: 160, d: 'Steps (+1)' });
+  await step('admin', st.id, -1);
+  assert.deepEqual(await row(), { seats: 1, ea: 80, ca: 80, la: 80, d: 'Steps' });
+  await denied(step('admin', st.id, -1), /cannot change/);
+  await denied(step('admin', st.id, 5), /cannot change/);
+  await denied(step('client', st.id, 1), /entry not found|permission denied|row-level/);
+  await denied(step('anon', st.id, 1), /permission denied/);
+  // A guest who has paid for two cannot be cut to one.
+  const g = await one('admin', 'select public.add_entry($1::jsonb) id', [JSON.stringify({ event_id: ev.id, guest_name: 'Paid Two', amount: 200, guests: 1 })]);
+  await guestPay({ payer_name: 'Paid Two', what: 'Steps', entry_id: g.id, amount: 200 });
+  await denied(step('admin', g.id, -1), /already paid/);
+  await step('admin', g.id, 1);
+  assert.deepEqual(await one('admin', 'select seats, amount::float a from public.entries where id = $1', [g.id]), { seats: 3, a: 300 });
+  // A removed place lets the waiting list in.
+  await as('admin', 'update public.events set capacity = 2 where id = $1', [ev.id]);
+  await step('admin', st.id, 1);
+  const w = await ins('entries', { event_id: ev.id, held_on: '2027-06-01', guest_name: 'Waiting', amount: 100, waiting: true });
+  await as('admin', 'delete from public.entries where id = $1', [g.id]).catch(() => {});
+  await as('admin', 'update public.events set capacity = 5 where id = $1', [ev.id]);
+  await step('admin', st.id, -1);
+  assert.equal((await one('admin', 'select waiting from public.entries where id = $1', [w.id])).waiting, false);
+}
+
 console.log('access rules: all checks passed');
