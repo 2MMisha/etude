@@ -168,8 +168,11 @@ export async function scheduleView(arg?: string, focus?: string) {
     const list = entries.filter((e) => (target.event_id ? e.event_id === target.event_id : e.group_id === target.group_id && e.held_on === target.held_on));
     const guestName = h('input', { type: 'text', placeholder: t('name') });
     const who = studentPicker(students, '', (v) => (guestName.hidden = !!v), { empty: t('guest'), ariaLabel: t('student') });
-    const amount = h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: defaultAmount, ariaLabel: t('amount') });
+    // The amount is the total for everyone: it follows the guests until staff type their own.
+    let typed = false;
+    const amount = h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: defaultAmount, ariaLabel: t('amount'), oninput: () => (typed = true) });
     const guests = h('input', { type: 'number', min: 0, max: 98, step: 1, className: 'num', value: 0, ariaLabel: t('entryGuestsField'), title: t('entryGuestsField') });
+    guests.oninput = () => { if (!typed) amount.value = String(defaultAmount * (1 + Math.max(0, Math.floor(Number(guests.value) || 0)))); };
     const waitingList = list.filter((e) => e.waiting);
     const entryRow = (e: Row, no?: number) => {
         const paid = paidFor('entry_id', e.id);
