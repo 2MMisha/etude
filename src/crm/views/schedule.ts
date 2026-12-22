@@ -351,7 +351,7 @@ export async function scheduleView(arg?: string, focus?: string) {
       return d;
     };
     const mine = entries.filter((x) => x.event_id === e.id);
-    const taken = mine.filter((x) => !x.waiting).length;
+    const taken = mine.filter((x) => !x.waiting).reduce((n, x) => n + (Number(x.seats) || 1), 0); // people: guests take places too
     const places = e.capacity ? `${taken} / ${e.capacity}` : String(taken);
     const price = [`${t('evGuestShort')}: `, ltr(money(e.price)), e.client_price != null && ` · ${t('evClientShort')}: `, e.client_price != null && ltr(money(e.client_price))];
     const desc = (l: (typeof LANG3)[number]) => {
