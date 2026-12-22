@@ -865,7 +865,17 @@ export async function scheduleView(arg?: string, focus?: string) {
     h('section', { className: 'card' },
       h('div', { className: 'row monthbar' },
         h('a', { href: `#/lessons/${addDays(start, -7)}`, className: 'btn', textContent: '‹', ariaLabel: addDays(start, -7) }),
-        h('h1', {}, ltr(`${fmt(start, { day: 'numeric', month: 'short' })} – ${fmt(end, { day: 'numeric', month: 'short', year: 'numeric' })}`)),
+        // The dates are also the way to any other week: a tap opens the phone's or browser's calendar.
+        (() => {
+          const pick = h('input', { type: 'date', value: day, ariaLabel: t('goToDate'), tabIndex: -1, className: 'week-pick-input',
+            onchange: () => { if (pick.value) location.hash = `#/lessons/${pick.value}`; } });
+          const open = () => { try { pick.showPicker(); } catch { pick.focus(); pick.click(); } };
+          return h('label', { className: 'week-pick', title: t('goToDate') },
+            h('h1', {}, ltr(`${fmt(start, { day: 'numeric', month: 'short' })} – ${fmt(end, { day: 'numeric', month: 'short', year: 'numeric' })}`)),
+            ico('calendar'), pick,
+            // A computer's browser opens its calendar only through showPicker; a phone opens it from the tap itself.
+            h('span', { className: 'week-pick-hit', onclick: (ev: Event) => { ev.preventDefault(); open(); } }));
+        })(),
         h('a', { href: `#/lessons/${addDays(start, 7)}`, className: 'btn', textContent: '›', ariaLabel: addDays(start, 7) }),
         !dates.includes(today()) && h('a', { href: '#/lessons', className: 'btn', textContent: t('thisWeek') }),
         h('span', { className: 'grow' }),

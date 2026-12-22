@@ -555,3 +555,17 @@ body.family-page details > summary { cursor: pointer; font-weight: 600; min-heig
 .ci-door-form { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
 .ci-door-form input { min-height: 48px; width: 100%; box-sizing: border-box; }
 .ci-head .ci-copy { justify-self: start; padding: 0.3em 0.8em; min-block-size: 44px; }
+
+/* Top bar refresh (stays on a phone: the installed app has no reload button) */
+.crm-top .reload { display: inline-flex; align-items: center; justify-content: center; padding: 0.25em 0.5em; }
+.crm-top .reload .ui-ico { inline-size: 1.15em; block-size: 1.15em; }
+/* Check-in header tools */
+.ci-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+/* Schedule: the week's dates open a calendar to jump to any date */
+.week-pick { position: relative; display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; min-inline-size: 0; }
+.week-pick h1 { margin: 0; }
+.week-pick .ui-ico { inline-size: 1.1em; block-size: 1.1em; opacity: 0.6; flex: none; }
+.week-pick:hover .ui-ico { opacity: 1; }
+.week-pick-input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.week-pick-hit { position: absolute; inset: 0; }
+@media (pointer: coarse) { .week-pick-input { pointer-events: auto; } .week-pick-hit { display: none; } }

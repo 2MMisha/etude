@@ -80,6 +80,12 @@ function drawChrome(current: string) {
   const staff = !!me && me.active && (me.roles.includes('owner') || me.roles.includes('admin'));
   signOutBtn.hidden = !me;
   signOutBtn.textContent = t('signOut');
+  // Refresh: the installed app has no browser reload button; this one stays on a phone too.
+  const reloadBtn = document.getElementById('reload') as HTMLButtonElement;
+  reloadBtn.hidden = !me;
+  reloadBtn.title = reloadBtn.ariaLabel = t('reloadPage');
+  reloadBtn.replaceChildren(ico('refresh'));
+  reloadBtn.onclick = () => location.reload();
   document.getElementById('langs')!.replaceChildren(
     ...LANGS.map((l) => h('button', { type: 'button', textContent: l.toUpperCase(), ariaPressed: String(l === getLang()), onclick: () => {
       setLang(l);

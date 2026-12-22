@@ -241,7 +241,10 @@ export async function checkinView(id?: string) {
       h('h1', { textContent: eventTitle(event) }),
       h('p', { className: 'ci-when' }, day, ' ', ltr(`${hhmm(event.start_time)}–${plus(event.start_time, event.minutes)}`)),
       where && h('p', { className: 'muted', textContent: where }),
-      h('button', { type: 'button', className: 'ci-copy', textContent: t('copyLink'), onclick: () => navigator.clipboard.writeText(`${location.origin}/crm/#/event/${event.id}`).then(() => flash(t('copied'))) })),
+      h('div', { className: 'ci-tools' },
+        h('button', { type: 'button', className: 'ci-copy', textContent: t('copyLink'), onclick: () => navigator.clipboard.writeText(`${location.origin}/crm/#/event/${event.id}`).then(() => flash(t('copied'))) }),
+        h('button', { type: 'button', textContent: `↻ ${t('reloadPage')}`, onclick: async () => { try { await load(); paint(); flash(t('saved')); } catch { location.reload(); } } }),
+        h('button', { type: 'button', textContent: t('signOut'), onclick: () => db?.auth.signOut() }))),
     totals, search, chipBox, listBox, doorBox);
   search.addEventListener('input', paint);
   paint();
