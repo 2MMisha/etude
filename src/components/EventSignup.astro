@@ -314,7 +314,9 @@ import { SITE } from '../lib/site';
         for (const b of document.querySelectorAll<HTMLButtonElement>('#langs button')) b.ariaPressed = String(b.dataset.lang === lang);
         const wa = el('p', { className: 'su-wa' }, el('a', { href: `https://wa.me/${document.body.dataset.wa}`, target: '_blank', rel: 'noopener', textContent: t('wa') }));
         // To the family account and back here once signed in (family.ts reads etude-next).
-        const signIn = !people && el('a', { className: 'su-alt', href: '/student/family/', textContent: t('client'),
+        // Filling in from an account only for events shown in the students' app; otherwise everyone gets the plain form.
+        const family = event?.in_app ? people : null;
+        const signIn = !!event?.in_app && !people && el('a', { className: 'su-alt', href: '/student/family/', textContent: t('client'),
           onclick: () => { try { localStorage.setItem('etude-next', location.pathname + location.search); } catch {} } });
         if (event === undefined) return card.replaceChildren(el('p', { className: 'su-note', textContent: '…' }));
         if (!event) return card.replaceChildren(...[el('p', { className: 'su-msg', textContent: t(waiting ? 'waiting' : 'notFound') }), signIn, wa].filter((x): x is HTMLElement => !!x));
@@ -322,9 +324,9 @@ import { SITE } from '../lib/site';
         document.title = `${evTitle} — ETUDE`;
 
         const button = el('button', { type: 'submit', textContent: t('signUp') });
-        const { parts, send, seats, partnerKind } = people ? familyForm(button) : guestForm(button);
+        const { parts, send, seats, partnerKind } = family ? familyForm(button) : guestForm(button);
         const form = el('form', { className: 'su-form' }, ...parts.filter((x): x is HTMLElement => !!x),
-          !people && el('p', { className: 'su-note' }, `${t('pay')} ${t('consent')} `, el('a', { href: `/${lang}/privacy/`, target: '_blank', rel: 'noopener', textContent: t('privacy') })));
+          !family && el('p', { className: 'su-note' }, `${t('pay')} ${t('consent')} `, el('a', { href: `/${lang}/privacy/`, target: '_blank', rel: 'noopener', textContent: t('privacy') })));
         form.onsubmit = async (ev) => {
           ev.preventDefault();
           button.disabled = true;
@@ -342,8 +344,8 @@ import { SITE } from '../lib/site';
         const settled = outcome === 'ok' || outcome === 'already' || outcome === 'waitlist';
         const full = event.state === 'full' && event.capacity != null;
         const closed = event.state === 'closed';
-        const price = Number(people ? event.client_price : event.price);
-        const priceText = [price > 0 ? `${price} ₪` : '', !people && Number(event.client_price) !== Number(event.price) ? `${Number(event.client_price)} ₪ ${t('forStudents')}` : '',
+        const price = Number(family ? event.client_price : event.price);
+        const priceText = [price > 0 ? `${price} ₪` : '', !family && Number(event.client_price) !== Number(event.price) ? `${Number(event.client_price)} ₪ ${t('forStudents')}` : '',
           event.early_until ? t('earlyTill').replace('{date}', dayText(event.early_until, { day: 'numeric', month: 'long' })) : ''].filter(Boolean).join(' · ');
         // With a tickets counter or a partner: "6 × 80 ₪ + partner 100 ₪ = 580 ₪" under the form (a partner from outside is paid for by
         // the one who signs up, at the guest price), a soft word when there are fewer places, and a note when the partner pays on their own account.
@@ -402,8 +404,8 @@ import { SITE } from '../lib/site';
             event.signup_until && !closed && fact(t('until'), new Date(event.signup_until).toLocaleString(LOCALE[lang], { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))
           ),
           description && el('p', { className: 'su-desc', dir: 'auto', textContent: description }),
-          people && el('p', { className: 'su-note', textContent: t('signedAs') }),
-          outcome && el('p', { className: `su-msg ${settled ? 'good' : 'bad'}`, textContent: t(outcome === 'waitlist' && people ? 'waitlistApp' : outcome).replace('{when}', whenText(event)) }),
+          family && el('p', { className: 'su-note', textContent: t('signedAs') }),
+          outcome && el('p', { className: `su-msg ${settled ? 'good' : 'bad'}`, textContent: t(outcome === 'waitlist' && family ? 'waitlistApp' : outcome).replace('{when}', whenText(event)) }),
           !outcome && closed && el('p', { className: 'su-msg', textContent: t('closed') }),
           !settled && !closed && full && el('p', { className: 'su-note', textContent: t('fullNote') }),
           !settled && !closed && signIn && el('div', { className: 'su-member' },
