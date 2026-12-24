@@ -1,4 +1,4 @@
-// Serves the studio timetable (from the Google Sheet, see lib/loadTimetable.ts)
+// Serves the studio timetable (from the CRM, without names, see lib/loadTimetable.ts)
 // at /data/timetable.json, so the in-studio /display/ screen can poll it and
 // pick up changes after each scheduled rebuild without being reloaded.
 import type { APIRoute } from 'astro';

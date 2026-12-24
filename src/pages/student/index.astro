@@ -1120,8 +1120,8 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
       );
 
       // ----- The timetable from the CRM -----
-      // The page is built with the Google Sheet's timetable; on opening, the app
-      // replaces it with the CRM's (the Sheet stays as the fallback when offline).
+      // The page is built with the public timetable (no names); on opening, the app
+      // replaces it with the family's own.
       // Not signed in: every group class and master class, no private lessons.
       // A family signed in to its account (and let in by the studio): only its own
       // lessons - its groups, its master classes, its private lessons.
@@ -1197,7 +1197,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
         } catch {
           known = true;
           render();
-          // offline or the database is unreachable: the Sheet's timetable stays
+          // offline or the database is unreachable: what is shown stays
         }
       }
       crm?.auth.onAuthStateChange((event) => { if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') setTimeout(loadTimetable); });

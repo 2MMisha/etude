@@ -1,8 +1,9 @@
 // The trainer's own part of the trainers' schedule app (TrainerSchedule.astro):
 // one page instead of the schedule plus a separate /trainers/me/.
-//   - The schedule is refreshed from the database on opening (site_timetable,
-//     public), so a lesson set a minute ago is already there; the copy built
-//     into the page is what shows offline.
+//   - The schedule is refreshed from the database on opening and after signing in
+//     (site_timetable), so a lesson set a minute ago is already there, with names
+//     for a signed-in trainer, owner or admin. The copy built into the page has no
+//     names and is what shows offline; names are never kept on the phone.
 //   - The person button in the header opens "My account": sign in, lessons
 //     waiting for a word, earnings, sign out.
 //   - Signed in and linked to a trainer: "＋ Lesson" and a tap on an empty spot
@@ -331,7 +332,8 @@ export function startTrainerApp(o: TrainerAppHooks) {
       user = who;
       // outside the callback: Supabase holds a lock while it runs
       setTimeout(async () => {
-        if (first) await reload(); else { await loadMe(); relabel(); }
+        if (!first && !who) return location.reload(); // signed out: the names go off the screen
+        await reload(); // signed in: the schedule again, now with names
         if (sheet.open) drawSheet();
       });
     });

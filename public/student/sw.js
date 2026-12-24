@@ -1,9 +1,9 @@
 // Student app offline support: always try the network first (the schedule
 // changes), fall back to the last copy saved on the phone.
-const CACHE = 'etude-student';
+const CACHE = 'etude-student-2'; // a new number drops the saved copies (the first ones had students' names in them)
 
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (e) => e.waitUntil(caches.delete('etude-student').then(() => self.clients.claim())));
 
 // Pages and data are checked with the server every time (not taken from the browser's own
 // cache), so Refresh shows what is new. A page request cannot be copied with options, so it is

@@ -371,7 +371,7 @@ export const translations = {
         },
         {
           title: "מי רואה את המידע",
-          body: "את הפרטים המלאים, הטפסים והתשלומים רואים בעלי הסטודיו והמנהלים. מורים שאין להם הרשאת ניהול רואים את שמות התלמידים ואת השיעורים שלהם, אבל לא את הטפסים הרפואיים ולא את פרטי הקשר. השם הפרטי של התלמיד או התלמידה בשיעור פרטי ושם שוכר האולם עשויים להופיע בלוח הזמנים של הסטודיו, שפתוח לכולם באינטרנט ומוצג על המסך בסטודיו. ביום ההולדת השם הפרטי נשלח בהתראה לכל מי שהפעיל התראות באפליקציה, והשם המלא מוצג על המסך בסטודיו. משפחות מחוברות רואות באפליקציה גם ימי הולדת קרובים: שם פרטי, יום וחודש. אם אינכם מעוניינים בכך, כתבו לנו.",
+          body: "את הפרטים המלאים, הטפסים והתשלומים רואים בעלי הסטודיו והמנהלים. מורים שאין להם הרשאת ניהול רואים את שמות התלמידים ואת השיעורים שלהם, אבל לא את הטפסים הרפואיים ולא את פרטי הקשר. בלוח הזמנים שפתוח לכולם באינטרנט שיעור פרטי מופיע בלי שם, והשכרת אולם מופיעה רק עם כותרת, אם יש כזו. את השם הפרטי של התלמיד או התלמידה בשיעור כזה ואת שם שוכר האולם רואים בעלי הסטודיו, המנהלים והמורים אחרי כניסה לחשבון, והם מוצגים על המסך בסטודיו. ביום ההולדת השם הפרטי נשלח בהתראה לכל מי שהפעיל התראות באפליקציה, והשם המלא מוצג על המסך בסטודיו. משפחות מחוברות רואות באפליקציה גם ימי הולדת קרובים: שם פרטי, יום וחודש. אם אינכם מעוניינים בכך, כתבו לנו.",
         },
         {
           title: "שמירת מידע",
@@ -887,7 +887,7 @@ export const translations = {
         },
         {
           title: "Who sees the information",
-          body: "The studio's owners and administrators see full details, forms and payments. Teachers without administrator rights see students' names and their own lessons, but not health forms or contact details. A student's first name on a private lesson and the name of a hall renter may appear in the studio's timetable, which is open to anyone on the internet and shown on the screen at the studio. On a birthday, the student's first name is sent in a notification to everyone who turned notifications on in the app, and the full name is shown on the screen at the studio. Signed-in families also see upcoming birthdays in the app: first name, day and month. If you don't want this, write to us.",
+          body: "The studio's owners and administrators see full details, forms and payments. Teachers without administrator rights see students' names and their own lessons, but not health forms or contact details. In the timetable that is open to anyone on the internet, a private lesson is shown without a name and a hall rental only with its title, if it has one. The student's first name on such a lesson and the renter's name are seen by the owners, administrators and teachers after signing in, and are shown on the screen at the studio. On a birthday, the student's first name is sent in a notification to everyone who turned notifications on in the app, and the full name is shown on the screen at the studio. Signed-in families also see upcoming birthdays in the app: first name, day and month. If you don't want this, write to us.",
         },
         {
           title: "Data retention",
@@ -1403,7 +1403,7 @@ export const translations = {
         },
         {
           title: "Кто видит данные",
-          body: "Полные данные, формы и платежи видят владельцы и администраторы студии. Преподаватели без прав администратора видят имена учеников и свои уроки, но не формы о здоровье и не контакты. Имя ученика (без фамилии) на индивидуальном уроке и имя арендатора зала могут быть видны в расписании студии: оно открыто для всех в интернете и показывается на экране в студии. В день рождения имя ученика приходит в уведомлении всем, кто включил уведомления в приложении, а имя и фамилия показываются на экране в студии. Семьи, вошедшие в аккаунт, видят в приложении и ближайшие дни рождения: имя, день и месяц. Если вы этого не хотите, напишите нам.",
+          body: "Полные данные, формы и платежи видят владельцы и администраторы студии. Преподаватели без прав администратора видят имена учеников и свои уроки, но не формы о здоровье и не контакты. В расписании, открытом для всех в интернете, индивидуальный урок показан без имени, а аренда зала только с названием, если оно есть. Имя ученика на таком уроке (без фамилии) и имя арендатора видят после входа владельцы, администраторы и преподаватели, и они показываются на экране в студии. В день рождения имя ученика приходит в уведомлении всем, кто включил уведомления в приложении, а имя и фамилия показываются на экране в студии. Семьи, вошедшие в аккаунт, видят в приложении и ближайшие дни рождения: имя, день и месяц. Если вы этого не хотите, напишите нам.",
         },
         {
           title: "Хранение данных",

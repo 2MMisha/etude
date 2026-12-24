@@ -1,6 +1,7 @@
 // Subscribable calendar feed per trainer (/trainers/<slug>.ics) and for the
 // whole studio (/trainers/all.ics). Calendar apps re-fetch it periodically, so
-// changes in the Google Sheet reach subscribers after the next site rebuild.
+// changes in the CRM reach subscribers after the next site rebuild. A calendar
+// cannot sign in, so private lessons and rentals have no names here.
 import type { APIRoute, GetStaticPaths } from 'astro';
 import { getTimetable } from '../../lib/loadTimetable';
 import { ALL_SLUG, RENTALS_SLUG, eventsFor, hallsFrom, trainersFrom } from '../../lib/trainers';

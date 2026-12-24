@@ -1,7 +1,7 @@
 // The hidden student app (/student/): what students see of the timetable and
 // the calendar feeds they can subscribe to — one per group (class title) and
 // one per student name, each in a version per reminder time.
-import { RENTAL_COLUMN, type Timetable, type TimetableItem } from './timetable';
+import { PRIVATE_LESSON, RENTAL_COLUMN, type Timetable, type TimetableItem } from './timetable';
 import { slugify, type CalendarEvent } from './calendar';
 import { STUDIO_LOCATION, trainersFrom } from './trainers';
 import app from '../data/student-app.json';
@@ -37,6 +37,7 @@ export function chipsFrom(tt: Timetable) {
   const names = new Set<string>();
   for (const d of studentDays(tt))
     for (const i of d.items) {
+      if (i.title === PRIVATE_LESSON) continue;
       const found = namesIn(i.title);
       if (found.length) found.forEach((n) => names.add(n));
       else groups.add(groupOf(i.title));

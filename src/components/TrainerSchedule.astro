@@ -1,6 +1,6 @@
 ---
-// Weekly schedule for one trainer (or the whole studio), from the Google Sheet
-// timetable. Rendered in the browser so the language follows the device
+// Weekly schedule for one trainer (or the whole studio), from the CRM (names only
+// after signing in, src/crm/trainerApp.ts). Rendered in the browser so the language follows the device
 // (he/ru/en, switchable) — the data is embedded at build time and the site
 // rebuilds hourly. Not linked from the public site; noindex.
 // Installable like the student app (manifest-<slug>.webmanifest, sw.js): opens
@@ -573,7 +573,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
       // "What changed": this page as this phone last saw it vs now. A copy older
       // than the saved one (offline) changes nothing; the first visit only saves.
       function showChanges() {
-        const seenKey = `etude-ts-seen-${data.slug}`;
+        const seenKey = `etude-ts-last-${data.slug}`;
         try {
           const seen = JSON.parse(localStorage.getItem(seenKey) || 'null');
           if (seen && !(data.updatedAt > seen.updatedAt)) return false;
@@ -587,6 +587,9 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
           return false;
         }
       }
+
+      // Copies saved before 2026-12-24 had students' names in them.
+      try { Object.keys(localStorage).filter((k) => k.startsWith('etude-ts-seen-')).forEach((k) => localStorage.removeItem(k)); } catch {}
 
       render();
       // The trainer's own part: fresh schedule, sign-in, adding and changing my lessons (src/crm/trainerApp.ts).

@@ -556,7 +556,8 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
               calendars and the site's Schedule page are built from the CRM: classes, master classes, private lessons and hall
               rentals are entered in <a href="/crm/#/lessons" target="_blank" rel="noopener">the CRM's Schedule</a>. The site
               rebuilds every hour by itself; press <strong>Update now</strong> to rebuild right away (about 2–3 minutes).
-              Below: the week as it is now, and its print.
+              Below: the week as it is now, and its print. Names of students and renters show only if this browser is
+              signed in to <a href="/crm/" target="_blank" rel="noopener">the CRM</a>.
             </p>
             <div class="form-actions" style="margin-block-start:0">
               <a class="btn-mini" href="/display/" target="_blank" rel="noopener">Open display ↗</a>
@@ -1486,9 +1487,13 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         $('ttCurrentStatus').textContent = 'Loading…';
         $('ttCurrentStatus').className = 'status-msg pending';
         try {
-          const res = await fetch(`/data/timetable.json?t=${Date.now()}`, { cache: 'no-store' });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const tt = await res.json();
+          if (!window.liveTimetable) await new Promise((r) => window.addEventListener('weekgrid-ready', r, { once: true }));
+          let tt = await window.liveTimetable(); // with names, when signed in to the CRM
+          if (!tt) {
+            const res = await fetch(`/data/timetable.json?t=${Date.now()}`, { cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            tt = await res.json();
+          }
           const days = (tt.days || []).filter((d) => d.date).sort((a, b) => a.date.localeCompare(b.date));
           if (!days.length) {
             $('ttCurrentStatus').textContent = 'No classes found yet.';
@@ -1652,6 +1657,17 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
     <script>
       import { fitCards, weekGrid } from '../../lib/weekGrid';
       import weekGridCss from '../../styles/week-grid.css?raw';
+      import { createClient } from '@supabase/supabase-js';
+      import { SUPABASE_URL, SUPABASE_KEY } from '../../lib/crmConfig';
+      import { crmWeeks, daysFromCrm, weekOf } from '../../lib/timetable';
+      // The CRM's sign-in in this browser (same site). Names come only to an owner, admin or trainer.
+      const crm = SUPABASE_URL && SUPABASE_KEY ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+      (window as any).liveTimetable = async () => {
+        if (!crm || !(await crm.auth.getSession()).data.session) return null;
+        const { d1, d2 } = crmWeeks(weekOf(new Date())[0]);
+        const { data, error } = await crm.rpc('site_timetable', { d1, d2 });
+        return error || !data?.length ? null : { updatedAt: new Date().toISOString(), days: daysFromCrm(data, d1, d2) };
+      };
       (window as any).weekGrid = weekGrid;
       (window as any).fitWeekCards = fitCards;
       // The grid may be drawn while its tab is hidden: refit when it shows or changes width.

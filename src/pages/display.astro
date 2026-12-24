@@ -106,7 +106,7 @@ const promo = {
 
     <script type="application/json" id="promoData" set:html={JSON.stringify(promo).replace(/</g, '\\u003c')} />
     <script>
-      import { dayFor, timeToMinutes, weekOf, daysFromCrm, RENTAL_COLUMN, type CrmTimetableRow, type Timetable, type TimetableItem } from '../lib/timetable';
+      import { crmWeeks, dayFor, timeToMinutes, weekOf, daysFromCrm, RENTAL_COLUMN, type CrmTimetableRow, type Timetable, type TimetableItem } from '../lib/timetable';
       import { fitCards, weekGrid } from '../lib/weekGrid';
       import { SITE } from '../lib/site';
       import { holidaysAt, type HolidayToday } from '../lib/holidays';
@@ -851,22 +851,13 @@ const promo = {
         }
       }
 
-      /** The timetable straight from the CRM (site_timetable, public): a change shows within minutes, no rebuild needed. */
+      /** The timetable straight from the CRM, asked with the TV's own sign-in: names come only to staff and trainers. */
       async function fromCrm(): Promise<Timetable | null> {
-        const iso = (d: Date) => d.toISOString().slice(0, 10);
-        const sunday = weekOf(new Date())[0];
-        const d1 = new Date(`${sunday}T12:00:00Z`);
-        d1.setUTCDate(d1.getUTCDate() - 7);
-        const d2 = new Date(`${sunday}T12:00:00Z`);
-        d2.setUTCDate(d2.getUTCDate() + 41);
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/site_timetable`, {
-          method: 'POST',
-          headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ d1: iso(d1), d2: iso(d2) }),
-        });
-        if (!res.ok) return null;
-        const rows = (await res.json()) as CrmTimetableRow[];
-        return rows.length ? { updatedAt: new Date().toISOString(), sourceFile: 'CRM', days: daysFromCrm(rows, iso(d1), iso(d2)) } : null;
+        if (!(await crm.auth.getSession()).data.session) return null; // never swap the names for a visitor's answer
+        const { d1, d2 } = crmWeeks(weekOf(new Date())[0]);
+        const { data, error } = await crm.rpc('site_timetable', { d1, d2 });
+        const rows = (data ?? []) as CrmTimetableRow[];
+        return !error && rows.length ? { updatedAt: new Date().toISOString(), sourceFile: 'CRM', days: daysFromCrm(rows, d1, d2) } : null;
       }
 
       async function load() {
@@ -877,7 +868,8 @@ const promo = {
             offline = false;
             return render();
           }
-          // The CRM out of reach: the copy the site was built with.
+          // The CRM out of reach: keep what is shown, else the copy the site was built with (no names).
+          if (timetable) throw new Error('offline');
           const res = await fetch(`/data/timetable.json?t=${Date.now()}`, { cache: 'no-store' });
           if (!res.ok) throw new Error(String(res.status));
           const data = (await res.json()) as Timetable;
