@@ -133,7 +133,7 @@ export const translations = {
         'בשיעורי הסטנדרט לומדים את כל חמשת הריקודים: ואלס אנגלי, טנגו, ואלס וינאי, פוקסטרוט וקוויקסטפ, ובשיעורים הלטיניים — סמבה, צ׳ה-צ׳ה, רומבה, פאסו דובלה וג׳ייב. לצדם מתקיימים שיעורי ספורט ותנועה המשלבים כושר, קואורדינציה ומוזיקליות. הסטודיו נמצא בראשון לציון, ולוח השיעורים המלא מתעדכן באתר באופן שוטף.',
       highlightsTitle: 'למה ETUDE',
       highlights: [
-        { title: 'ברמה עולמית', body: 'המורים והתלמידים שלנו מגיעים למקומות גבוהים בדירוג העולמי: מיכאל מוקרושוב וסופיה קמפף — מקום 8 בעולם.' },
+        { title: 'ברמה עולמית', body: 'המורים והתלמידים שלנו מגיעים למקומות גבוהים בדירוג העולמי: מיכאל מוקרושוב וסופיה קמפף — מקום 8 בעולם (נכון ל-1 בספטמבר 2026).' },
         { title: 'מתאים לכל הרמות', body: 'קבוצות מתחילים, ממשיכים ומתקדמים, וגם שיעורים פרטיים בקצב אישי.' },
         { title: 'סגנונות מגוונים', body: 'ריקודי סטנדרט, לטינית וסדנאות תנועה - במקום אחד.' },
         { title: 'ליווי צמוד', body: 'קבוצות קטנות ותשומת לב אישית בכל שיעור.' },
@@ -620,7 +620,7 @@ export const translations = {
         'Ballroom classes cover all five standard dances: slow waltz, tango, Viennese waltz, slow foxtrot and quickstep; Latin classes cover samba, cha-cha, rumba, paso doble and jive. Alongside them, sport and movement classes combine fitness, coordination, and musicality. The studio is in Rishon LeZion, and the full class schedule is kept up to date on this site.',
       highlightsTitle: 'Why ETUDE',
       highlights: [
-        { title: 'World-class level', body: 'Our teachers and students reach top places in the world rankings: Michael Mokrushov and Sofia Kempf are #8 in the world.' },
+        { title: 'World-class level', body: 'Our teachers and students reach top places in the world rankings: Michael Mokrushov and Sofia Kempf are #8 in the world (as of 1 September 2026).' },
         { title: 'Every level welcome', body: 'Beginner, intermediate, and advanced groups, and private lessons at your own pace.' },
         { title: 'A range of styles', body: 'Ballroom, Latin, and movement workshops - all under one roof.' },
         { title: 'Close guidance', body: 'Small groups and personal attention in every class.' },
@@ -1107,7 +1107,7 @@ export const translations = {
         'На занятиях европейской программой изучают все пять танцев: медленный вальс, танго, венский вальс, медленный фокстрот и квикстеп, на латиноамериканских — самбу, ча-ча-ча, румбу, пасодобль и джайв. Кроме того, проходят спортивно-танцевальные занятия, сочетающие физическую подготовку, координацию и музыкальность. Студия находится в Ришон-ле-Ционе, а полное расписание занятий регулярно обновляется на сайте.',
       highlightsTitle: 'Почему ETUDE',
       highlights: [
-        { title: 'Мировой уровень', body: 'Наши педагоги и ученики занимают высокие места в мировом рейтинге: Михаил Мокрушов и София Кемпф — 8-е место в мире.' },
+        { title: 'Мировой уровень', body: 'Наши педагоги и ученики занимают высокие места в мировом рейтинге: Михаил Мокрушов и София Кемпф — 8-е место в мире (на 1 сентября 2026 года).' },
         { title: 'Подходит любому уровню', body: 'Группы для начинающих, продолжающих и продвинутых, а также индивидуальные занятия.' },
         { title: 'Разные стили', body: 'Бальные, латиноамериканские танцы и танцевальные мастер-классы в одном месте.' },
         { title: 'Индивидуальный подход', body: 'Небольшие группы и внимание к каждому ученику на каждом занятии.' },
