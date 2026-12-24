@@ -60,6 +60,9 @@ export async function checkinView(id?: string) {
     }
   }
   await load();
+  /** Owed now: a master class is charged only to those who came (charges made before that rule still count). */
+  const due = (e: Row) => { const m = owing.get(e.id); return m && (e.came || m.chargeId) ? m.owed : 0; };
+  const early = () => event.held_on > today(); // arrivals are marked from the day itself
 
   // ── Search: name, phone, email, ID and every answer of the sign-up form ──
   const answers = (e: Row) => Object.values(e.details ?? {}).map((v) => (Array.isArray(v) ? v.join(' ') : String(v ?? '')));
@@ -103,7 +106,7 @@ export async function checkinView(id?: string) {
       cell(t('ciArrived'), String(sum((e) => (e.came ? seatsOf(e) : 0)))),
       cell(t('ciExpected'), money(sum((e) => m(e).total))),
       cell(t('paid'), money(sum((e) => m(e).paid))),
-      cell(t('ciStillOwed'), money(sum((e) => m(e).owed)), sum((e) => m(e).owed) > 0),
+      cell(t('ciStillOwed'), money(sum(due)), sum(due) > 0),
     );
   }
 
@@ -120,8 +123,9 @@ export async function checkinView(id?: string) {
     paint();
     if (!(await ok(db!.from('entries').update({ came: e.came }).eq('id', e.id)))) {
       e.came = was;
-      paint();
+      return paint();
     }
+    if (e.student_id) { await load(); paint(); } // the mark made or removed the charge
   }
 
   function payForm(e: Row, m: Owing, what: string) {
@@ -164,6 +168,8 @@ export async function checkinView(id?: string) {
     const payer = signer ? (signer.students ? nameIn(signer.students) : signer.guest_name) : '';
     const state = payer ? t('paidBy').replace('{name}', payer)
       : e.waiting || (m.total === 0 && m.paid === 0) ? ''
+      : s && !m.chargeId ? t('chargedOnCame')
+      : m.owed > 0 && !due(e) ? t('ciWillPay').replace('{x}', money(m.owed))
       : m.owed > 0 ? (s ? t('ciFamilyOwes') : t('ciOwes')).replace('{x}', money(m.owed)) : s ? t('ciFamilyPaid') : t('ciPaidOk');
     return h('article', { className: `ci-card${e.came ? ' came' : ''}` },
       h('div', { className: 'ci-top' },
@@ -173,9 +179,9 @@ export async function checkinView(id?: string) {
           phone && h('div', {}, telLink(phone)),
           h('div', { className: 'ci-people' }, seats > 1 ? t('ciGuests').replace('{g}', String(seats - 1)).replace('{n}', String(seats)) : t('ciPerson'),
             e.partner_of && ` · ${t('partnerOf')}`)),
-        !e.waiting && h('button', { type: 'button', className: `ci-came${e.came ? ' on' : ''}`, ariaPressed: String(!!e.came), textContent: e.came ? `✓ ${t('ciArrived')}` : t('ciNotArrived'), onclick: () => toggle(e) })),
+        !e.waiting && h('button', { type: 'button', className: `ci-came${e.came ? ' on' : ''}`, ariaPressed: String(!!e.came), textContent: e.came ? `✓ ${t('ciArrived')}` : t('ciNotArrived'), disabled: early(), title: early() ? t('cameFromDay') : '', onclick: () => toggle(e) })),
       answersText.length > 0 && h('small', { className: 'ci-answers' }, answersText.join(' · ')),
-      state && h('div', { className: `ci-money${m.owed > 0 ? ' owes' : ''}` }, state),
+      state && h('div', { className: `ci-money${due(e) > 0 ? ' owes' : ''}` }, state),
       !e.partner_of && h('div', { className: 'ci-actions' },
         h('button', { type: 'button', textContent: t('guestAdd'), onclick: () => step(e, 1) }),
         seats > 1 && h('button', { type: 'button', textContent: t('guestRemove'), onclick: () => step(e, -1) })),
@@ -189,7 +195,7 @@ export async function checkinView(id?: string) {
     chipBox.replaceChildren(...CHIPS.map(([k, label]) => h('button', { type: 'button', className: 'ci-chip', ariaPressed: String(chip === k), textContent: label, onclick: () => { chipVal.value = k; chipVal.dispatchEvent(new Event('change')); paint(); } })));
     drawTotals();
     const found = entries.filter((e) => matches(e, q));
-    const owes = (e: Row) => (owing.get(e.id)?.owed ?? 0) > 0;
+    const owes = (e: Row) => due(e) > 0;
     const main = chip === 'wait' ? [] : found.filter((e) => !e.waiting && (chip === 'all' || (chip === 'not' && !e.came) || (chip === 'came' && e.came) || (chip === 'owe' && owes(e))));
     const waiting = found.filter((e) => e.waiting && (chip === 'all' || chip === 'wait'));
     listBox.replaceChildren(
@@ -219,7 +225,7 @@ export async function checkinView(id?: string) {
       try {
         const newId = await get<string>(db!.rpc('add_entry', { e: { event_id: eid, guest_name: name.value.trim(), amount: Number(amount.value) || 0, guests: g } }));
         // add_entry takes no phone; it goes in with the arrival mark.
-        const patch: Row = { came: true };
+        const patch: Row = { came: !early() };
         if (phone.value.trim()) patch.phone = phone.value.trim();
         await ok(db!.from('entries').update(patch).eq('id', newId));
         flash(t('saved'));

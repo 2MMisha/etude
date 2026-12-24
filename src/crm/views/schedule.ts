@@ -98,7 +98,7 @@ export async function scheduleView(arg?: string, focus?: string) {
     get<Row[]>(db!.from('settings').select('value').eq('id', 'halls')),
     get<Row[]>(db!.from('lessons').select('held_on').eq('status', 'planned').lt('held_on', today()).order('held_on').limit(100)),
     get<Row[]>(db!.from('events').select('*').gte('held_on', start).lte('held_on', end)),
-    get<Row[]>(db!.from('entries').select('*, students(full_name, full_name_en, client_id)').gte('held_on', start).lte('held_on', end).order('created_at')),
+    get<Row[]>(db!.from('entries').select('*, students(full_name, full_name_en, client_id), charges(id)').gte('held_on', start).lte('held_on', end).order('created_at')),
     get<Row[]>(db!.from('payments').select('amount, entry_id, rental_id, lesson_id').eq('voided', false).or('entry_id.not.is.null,rental_id.not.is.null,lesson_id.not.is.null')),
     get<Row[]>(db!.from('prices').select('amount').eq('kind', 'entry')),
     // Waiting for a decision, whatever week they are in: lessons trainers asked for, and their requests to move or cancel.
@@ -192,10 +192,10 @@ export async function scheduleView(arg?: string, focus?: string) {
               const f = (events.find((x) => x.id === e.event_id)?.signup_fields ?? []).find((x: Row) => x.key === k);
               return `${f ? fieldLabel(f) : k}: ${f?.type === 'yesno' ? t(v === 'yes' ? 'yes' : 'no') : v}`;
             }).join(' · ')),
-            e.students ? h('small', {}, t('onClientAccount')) : !payer && paid >= Number(e.amount) && h('small', {}, `✓ ${t('paid')}`)
+            e.students ? h('small', {}, t(e.charges?.length ? 'onClientAccount' : 'chargedOnCame')) : !payer && paid >= Number(e.amount) && h('small', {}, `✓ ${t('paid')}`)
           ),
           !e.waiting && !e.students && !payer && paid < Number(e.amount) && guestPay(e.guest_name, what, Number(e.amount) - paid, { entry_id: e.id }),
-          !e.waiting && h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.came, onchange: (ev: Event) => { void ok(db!.from('entries').update({ came: (ev.target as HTMLInputElement).checked }).eq('id', e.id)); } }), t('evCame')),
+          !e.waiting && h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.came, disabled: !!e.event_id && e.held_on > today(), title: e.event_id && e.held_on > today() ? t('cameFromDay') : '', onchange: async (ev: Event) => { const box = ev.target as HTMLInputElement; if (await ok(db!.from('entries').update({ came: box.checked }).eq('id', e.id))) refreshWhenIdle(); else box.checked = !box.checked; } }), t('evCame')),
           !e.partner_of && h('button', { type: 'button', textContent: t('guestAdd'), onclick: () => done(ok(db!.rpc('entry_step_guests', { eid: e.id, step: 1 }))) }),
           !e.partner_of && e.seats > 1 && h('button', { type: 'button', textContent: t('guestRemove'), onclick: () => done(ok(db!.rpc('entry_step_guests', { eid: e.id, step: -1 }))) }),
           sureButton('×', () => done(ok(db!.from('entries').delete().eq('id', e.id))), { title: t('del'), ariaLabel: t('del') })

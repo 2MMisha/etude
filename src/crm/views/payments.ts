@@ -557,7 +557,7 @@ export async function debtsView() {
 async function guestDebts(): Promise<Row[]> {
   const now = today();
   const [entries, rentals, lessons, paid] = await Promise.all([
-    get<Row[]>(db!.from('entries').select('id, held_on, group_id, guest_name, phone, amount, events(title), groups(name)').is('student_id', null).gt('amount', 0).lte('held_on', now)),
+    get<Row[]>(db!.from('entries').select('id, held_on, group_id, came, guest_name, phone, amount, events(title), groups(name)').is('student_id', null).gt('amount', 0).lte('held_on', now)),
     get<Row[]>(db!.from('rentals').select('id, held_on, start_time, hall, who, price').is('student_id', null).gt('price', 0).lte('held_on', now)),
     get<Row[]>(db!.from('lessons').select('id, held_on, minutes, price, guest_name, trainers(full_name), lesson_students(id)').neq('guest_name', '').in('status', ['done', 'no_show', 'late_cancel']).gt('price', 0)),
     get<Row[]>(db!.from('payments').select('amount, entry_id, rental_id, lesson_id').eq('voided', false).or('entry_id.not.is.null,rental_id.not.is.null,lesson_id.not.is.null')),
@@ -565,7 +565,8 @@ async function guestDebts(): Promise<Row[]> {
   const paidFor = (key: string, id: string) => sum(paid.filter((p) => p[key] === id));
   const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(LOCALE[getLang()], { timeZone: 'UTC', day: 'numeric', month: 'numeric', year: '2-digit' });
   const out: Row[] = [
-    ...entries.map((e) => ({ payer: e.guest_name, phone: e.phone, day: e.held_on, what: `${t('oneTimeEntry')}: ${e.events?.title ?? e.groups?.name ?? ''}, ${day(e.held_on)}`, owed: Number(e.amount) - paidFor('entry_id', e.id), gid: e.group_id, ref: { entry_id: e.id } })),
+    // A master class is owed only by those who came.
+    ...entries.filter((e) => e.group_id || e.came).map((e) => ({ payer: e.guest_name, phone: e.phone, day: e.held_on, what: `${t('oneTimeEntry')}: ${e.events?.title ?? e.groups?.name ?? ''}, ${day(e.held_on)}`, owed: Number(e.amount) - paidFor('entry_id', e.id), gid: e.group_id, ref: { entry_id: e.id } })),
     ...rentals.map((r) => ({ payer: r.who, phone: '', day: r.held_on, what: `${t('rentals')}${r.hall ? `, ${r.hall}` : ''}, ${day(r.held_on)} ${String(r.start_time).slice(0, 5)}`, owed: Number(r.price) - paidFor('rental_id', r.id), ref: { rental_id: r.id } })),
     ...lessons.map((l) => ({ payer: l.guest_name, phone: '', day: l.held_on, what: `${t('privateLesson')}, ${l.trainers?.full_name ?? ''} ${l.minutes}′, ${day(l.held_on)}`,
       owed: Math.round((Number(l.price) / (l.lesson_students.length + 1)) * 100) / 100 - paidFor('lesson_id', l.id), ref: { lesson_id: l.id } })),
