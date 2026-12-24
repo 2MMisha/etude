@@ -4,7 +4,7 @@
 // hall rentals — by day, time and hall. Click anything on the grid to change
 // it; the forms under the grid add a private lesson or a rental.
 import { getLang, t, LOCALE, type Key } from '../i18n';
-import { db, h, get, ok, nav, select, field, sureButton, flash, money, ltr, today, studentPicker, type Row, nameIn, discountField, checkbox, ico, iconNodes } from '../ui';
+import { db, h, get, ok, nav, select, field, sureButton, flash, money, ltr, today, studentPicker, type Row, nameIn, discountField, checkbox, ico, iconNodes, refreshWhenIdle, flushRefresh, once } from '../ui';
 import { weekGrid, fitCards } from '../../lib/weekGrid';
 import type { TimetableItem } from '../../lib/timetable';
 import { SITE } from '../../lib/site';
@@ -27,24 +27,6 @@ let statusEl: HTMLElement | null = null;
 let panelObserver: MutationObserver | null = null;
 /** Opens the window just built, the moment its screen is put on the page (before the next paint, so a redraw shows no gap). */
 let pendingShow: (() => void) | null = null;
-/** A redraw waiting for the person to leave the text field they are typing in. */
-let refreshWaiting = false;
-const TEXT_FIELD = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=color])';
-/** Redraw after a save, but never while a text field of the open window has the cursor: a redraw would wipe what is being typed. */
-function refreshWhenIdle() {
-  const dlg = document.querySelector<HTMLDialogElement>('dialog.sched-panel[open]');
-  const typing = () => { const a = document.activeElement; return !!dlg && !!a && dlg.contains(a) && a.matches(TEXT_FIELD); };
-  if (!typing()) { refreshWaiting = false; void nav.refresh(); return; }
-  if (refreshWaiting) return;
-  refreshWaiting = true;
-  const onOut = () => setTimeout(() => {
-    if (typing()) return; // moved to another text field: keep waiting
-    dlg!.removeEventListener('focusout', onOut);
-    refreshWaiting = false;
-    void nav.refresh();
-  }, 0);
-  dlg!.addEventListener('focusout', onOut);
-}
 const MARK: Record<string, string> = { done: '✓ ', no_show: '✗ ', late_cancel: '✗ ', requested: '? ' };
 const addDays = (iso: string, n: number) => {
   const d = new Date(`${iso}T12:00:00Z`);
@@ -170,8 +152,8 @@ export async function scheduleView(arg?: string, focus?: string) {
     const who = studentPicker(students, '', (v) => (guestName.hidden = !!v), { empty: t('guest'), ariaLabel: t('student') });
     // The amount is the total for everyone: it follows the guests until staff type their own.
     let typed = false;
-    const amount = h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: defaultAmount, ariaLabel: t('amount'), oninput: () => (typed = true) });
-    const guests = h('input', { type: 'number', min: 0, max: 98, step: 1, className: 'num', value: 0, ariaLabel: t('entryGuestsField'), title: t('entryGuestsField') });
+    const amount = h('input', { type: 'number', inputMode: 'decimal', min: 0, step: 'any', className: 'num', value: defaultAmount, ariaLabel: t('amount'), oninput: () => (typed = true) });
+    const guests = h('input', { type: 'number', inputMode: 'numeric', min: 0, max: 98, step: 1, className: 'num', value: 0, ariaLabel: t('entryGuestsField'), title: t('entryGuestsField') });
     guests.oninput = () => { if (!typed) amount.value = String(defaultAmount * (1 + Math.max(0, Math.floor(Number(guests.value) || 0)))); };
     const waitingList = list.filter((e) => e.waiting);
     const entryRow = (e: Row, no?: number) => {
@@ -196,8 +178,8 @@ export async function scheduleView(arg?: string, focus?: string) {
           ),
           !e.waiting && !e.students && !payer && paid < Number(e.amount) && guestPay(e.guest_name, what, Number(e.amount) - paid, { entry_id: e.id }),
           !e.waiting && h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.came, disabled: !!e.event_id && e.held_on > today(), title: e.event_id && e.held_on > today() ? t('cameFromDay') : '', onchange: async (ev: Event) => { const box = ev.target as HTMLInputElement; if (await ok(db!.from('entries').update({ came: box.checked }).eq('id', e.id))) refreshWhenIdle(); else box.checked = !box.checked; } }), t('evCame')),
-          !e.partner_of && h('button', { type: 'button', textContent: t('guestAdd'), onclick: () => done(ok(db!.rpc('entry_step_guests', { eid: e.id, step: 1 }))) }),
-          !e.partner_of && e.seats > 1 && h('button', { type: 'button', textContent: t('guestRemove'), onclick: () => done(ok(db!.rpc('entry_step_guests', { eid: e.id, step: -1 }))) }),
+          !e.partner_of && h('button', { type: 'button', textContent: t('guestAdd'), onclick: (ev: Event) => once(ev.currentTarget as HTMLButtonElement, async () => { if (await ok(db!.rpc('entry_step_guests', { eid: e.id, step: 1 }))) await nav.refresh(); }) }),
+          !e.partner_of && e.seats > 1 && h('button', { type: 'button', textContent: t('guestRemove'), onclick: (ev: Event) => once(ev.currentTarget as HTMLButtonElement, async () => { if (await ok(db!.rpc('entry_step_guests', { eid: e.id, step: -1 }))) await nav.refresh(); }) }),
           sureButton('×', () => done(ok(db!.from('entries').delete().eq('id', e.id))), { title: t('del'), ariaLabel: t('del') })
         );
     };
@@ -209,12 +191,12 @@ export async function scheduleView(arg?: string, focus?: string) {
       ...list.filter((e) => !e.waiting).map((e) => entryRow(e)),
       waitingList.length > 0 && h('h3', { textContent: `${t('evWaitingList')} (${waitingList.length})` }),
       ...waitingList.map((e, i) => entryRow(e, i + 1)),
-      h('div', { className: 'row' }, who, guestName, amount, target.event_id && guests, h('button', { type: 'button', textContent: t('addEntry'), onclick: async () => {
+      h('div', { className: 'row' }, who, guestName, amount, target.event_id && guests, h('button', { type: 'button', textContent: t('addEntry'), onclick: (ev: Event) => once(ev.currentTarget as HTMLButtonElement, async () => {
         if (!who.value && !guestName.value.trim()) return flash(t('needName'), true);
         await get(db!.rpc('add_entry', { e: { ...target, student_id: who.value, guest_name: who.value ? '' : guestName.value.trim(), amount: Number(amount.value) || 0, ...(target.event_id && Number(guests.value) > 0 && { guests: Math.min(98, Math.floor(Number(guests.value))) }) } }));
         flash(t('saved'));
-        nav.refresh();
-      } })),
+        await nav.refresh();
+      }) })),
     ];
   };
 
@@ -310,12 +292,12 @@ export async function scheduleView(arg?: string, focus?: string) {
   // ── Tell the families about a master class (push to the students' app) ──
   const notifyBlock = (e: Row) => {
     const aud = select([['all', t('evAudAll')], ...groupList.map((g): [string, string] => [`g:${g.id}`, g.name]), ['kids', t('evAudKids')], ['adults', t('evAudAdults')]], 'all', () => {}, { ariaLabel: t('evNotify') });
-    return h('div', { className: 'row' }, h('strong', { textContent: t('evNotify') }), aud, h('button', { type: 'button', textContent: t('evSend'), onclick: async () => {
+    return h('div', { className: 'row' }, h('strong', { textContent: t('evNotify') }), aud, h('button', { type: 'button', textContent: t('evSend'), onclick: (ev: Event) => once(ev.currentTarget as HTMLButtonElement, async () => {
       const v = aud.value;
       const audience = v === 'all' ? { all: true } : v.startsWith('g:') ? { group_id: v.slice(2) } : { age: v };
       const n = await get<number>(db!.rpc('event_announce', { eid: e.id, audience }));
       flash(t('evSentTo').replace('{n}', String(n)));
-    } }));
+    }) }));
   };
 
   // Title in he / ru / en: three inputs; the main title (events.title) is the first one filled.
@@ -386,16 +368,16 @@ export async function scheduleView(arg?: string, focus?: string) {
           ...tIn.map((x) => field(inLang(t('title'), x), x)),
           field(t('date'), h('input', { type: 'date', value: e.held_on, onchange: onChange('held_on') })),
           field(t('time'), h('input', { type: 'time', step: 300, value: hhmm(e.start_time), onchange: onChange('start_time') })),
-          field(t('minutes'), h('input', { type: 'number', min: 1, className: 'num', value: e.minutes, onchange: onChange('minutes', true) })),
+          field(t('minutes'), h('input', { type: 'number', inputMode: 'numeric', min: 1, className: 'num', value: e.minutes, onchange: onChange('minutes', true) })),
           field(t('hall'), select(hallOptions, e.hall, (v) => save({ hall: v }))),
           field(t('trainer'), select([['', '—'], ...trainerOptions], e.trainer_id ?? '', (v) => save({ trainer_id: v || null })))
         )),
 
       sect('prices', t('secPrices'), 'secPricesHint',
         h('div', { className: 'grid' },
-          field(t('guestPrice'), h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: Number(e.price), onchange: onChange('price', true) })),
-          field(t('clientPrice'), h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: e.client_price ?? '', onchange: orNull('client_price') })),
-          field(t('earlyOff'), h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: e.early_off ?? '', onchange: orNull('early_off') })),
+          field(t('guestPrice'), h('input', { type: 'number', inputMode: 'decimal', min: 0, step: 'any', className: 'num', value: Number(e.price), onchange: onChange('price', true) })),
+          field(t('clientPrice'), h('input', { type: 'number', inputMode: 'decimal', min: 0, step: 'any', className: 'num', value: e.client_price ?? '', onchange: orNull('client_price') })),
+          field(t('earlyOff'), h('input', { type: 'number', inputMode: 'decimal', min: 0, step: 'any', className: 'num', value: e.early_off ?? '', onchange: orNull('early_off') })),
           field(t('earlyUntil'), h('input', { type: 'date', value: e.early_until ?? '', onchange: (ev: Event) => save({ early_until: (ev.target as HTMLInputElement).value || null }) }))
         )),
 
@@ -403,7 +385,7 @@ export async function scheduleView(arg?: string, focus?: string) {
       sect('signup', t('secSignup'), 'secSignupHint',
         h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.public_signup, onchange: (ev: Event) => save({ public_signup: (ev.target as HTMLInputElement).checked }) }), t('openSignup')),
         h('div', { className: 'grid' },
-          field(t('capacity'), h('input', { type: 'number', min: 1, className: 'num', value: e.capacity ?? '', onchange: orNull('capacity') })),
+          field(t('capacity'), h('input', { type: 'number', inputMode: 'numeric', min: 1, className: 'num', value: e.capacity ?? '', onchange: orNull('capacity') })),
           field(t('signupUntil'), h('input', { type: 'datetime-local', value: e.signup_until ? localDT(e.signup_until) : '', onchange: (ev: Event) => { const v = (ev.target as HTMLInputElement).value; save({ signup_until: v ? new Date(v).toISOString() : null }); } }))),
         h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.in_app, onchange: (ev: Event) => save({ in_app: (ev.target as HTMLInputElement).checked }) }), t('showInApp')),
         h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: e.pairs, onchange: (ev: Event) => save({ pairs: (ev.target as HTMLInputElement).checked }) }), t('allowPairs')),
@@ -565,7 +547,7 @@ export async function scheduleView(arg?: string, focus?: string) {
       h('div', { className: 'grid' },
         field(t('weekday'), select([0, 1, 2, 3, 4, 5, 6].map((n): [string, string] => [String(n), WEEKDAY(n)]), String(slot.weekday), (v) => always({ weekday: Number(v) }))),
         field(t('time'), h('input', { type: 'time', step: 300, value: hhmm(slot.start_time), onchange: (ev: Event) => { const v = (ev.target as HTMLInputElement).value; if (v) always({ start_time: v }); } })),
-        field(t('minutes'), h('input', { type: 'number', min: 1, className: 'num', value: slot.minutes, onchange: (ev: Event) => { const v = Number((ev.target as HTMLInputElement).value); if (v > 0) always({ minutes: v }); } })),
+        field(t('minutes'), h('input', { type: 'number', inputMode: 'numeric', min: 1, className: 'num', value: slot.minutes, onchange: (ev: Event) => { const v = Number((ev.target as HTMLInputElement).value); if (v > 0) always({ minutes: v }); } })),
         field(t('hall'), select(hallOptions, slot.hall, (v) => always({ hall: v }))),
         field(t('trainer'), select([['', '—'], ...trainerOptions], slot.trainer_id ?? '', (v) => always({ trainer_id: v || null })))
       ),
@@ -637,7 +619,7 @@ export async function scheduleView(arg?: string, focus?: string) {
   panelDlg.addEventListener('close', () => {
     if (!panelDlg.isConnected) return;
     unpick();
-    if (refreshWaiting) { refreshWaiting = false; void nav.refresh(); }
+    flushRefresh();
   });
   panelDlg.addEventListener('scroll', () => { panelScroll = panelDlg.scrollTop; });
   let downOnBackdrop = false;
@@ -669,6 +651,7 @@ export async function scheduleView(arg?: string, focus?: string) {
     grid.querySelector('.is-picked')?.classList.remove('is-picked');
     grid.querySelector(`[data-ev="${d}|${n}"]`)?.classList.add('is-picked');
     const parts = e.lesson ? lessonPanel(e.lesson) : e.group ? classPanel(e.group) : e.event ? eventPanel(e.event) : rentalPanel(e.rental!);
+    panelDlg.ariaLabel = e.item.title;
     panelTitle.replaceChildren(h('strong', {}, ...iconNodes(e.item.title)));
     if (!e.event) panelTitle.append(h('small', {}, ...whenNodes(d, e.item.start, e.item.end), e.item.hall ? ` · ${e.item.hall}` : ''));
     panelBody.replaceChildren(...parts.filter((x): x is HTMLElement => !!x));
@@ -709,7 +692,7 @@ export async function scheduleView(arg?: string, focus?: string) {
   const date = h('input', { type: 'date', value: firstDay, required: true });
   const time = h('input', { type: 'time', step: 300, required: true });
   const minutes = h('select', { required: true });
-  const price = h('input', { type: 'number', step: 'any', min: 0, className: 'num' });
+  const price = h('input', { type: 'number', inputMode: 'decimal', step: 'any', min: 0, className: 'num' });
   const rateOf = () => rates.find((r) => r.trainer_id === trainer.value && String(r.minutes) === minutes.value);
   const showRate = () => (price.placeholder = rateOf() ? String(Number(rateOf()!.price)) : '');
   const trainer = select([['', '—'], ...trainerOptions], '', (v) => {
@@ -752,10 +735,10 @@ export async function scheduleView(arg?: string, focus?: string) {
   // ── Add a hall rental ──
   const rDate = h('input', { type: 'date', value: firstDay, required: true });
   const rTime = h('input', { type: 'time', step: 300, required: true });
-  const rMinutes = h('input', { type: 'number', min: 1, value: 60, className: 'num', required: true });
+  const rMinutes = h('input', { type: 'number', inputMode: 'numeric', min: 1, value: 60, className: 'num', required: true });
   const rHall = select(halls.map((x): [string, string] => [x, x]), halls[0] ?? '', () => {});
   const rWho = studentPicker(students, '', () => {}, { free: true, ariaLabel: t('who'), empty: t('whoOrGuest') });
-  const rPrice = h('input', { type: 'number', min: 0, step: 'any', className: 'num' });
+  const rPrice = h('input', { type: 'number', inputMode: 'decimal', min: 0, step: 'any', className: 'num' });
   const rNote = h('input', { type: 'text' });
   const rTitle = h('input', { type: 'text' });
   const rFull = h('input', { type: 'checkbox' });
@@ -769,11 +752,11 @@ export async function scheduleView(arg?: string, focus?: string) {
   const eDesc = LANG3.map((l) => h('textarea', { rows: 3, maxLength: 2000, lang: l, dir: l === 'he' ? 'rtl' : 'ltr', placeholder: { he: 'עברית', ru: 'Русский', en: 'English' }[l], ariaLabel: t('evDescription') }));
   const eDate = h('input', { type: 'date', value: firstDay, required: true });
   const eTime = h('input', { type: 'time', step: 300, required: true });
-  const eMinutes = h('input', { type: 'number', min: 1, value: 90, className: 'num', required: true });
+  const eMinutes = h('input', { type: 'number', inputMode: 'numeric', min: 1, value: 90, className: 'num', required: true });
   const eHall = select(halls.map((x): [string, string] => [x, x]), halls[0] ?? '', () => {});
   const eTrainer = select([['', '—'], ...trainerOptions], '', () => {});
-  const ePrice = h('input', { type: 'number', min: 0, step: 'any', className: 'num', required: true });
-  const eClientPrice = h('input', { type: 'number', min: 0, step: 'any', className: 'num', placeholder: '=' });
+  const ePrice = h('input', { type: 'number', inputMode: 'decimal', min: 0, step: 'any', className: 'num', required: true });
+  const eClientPrice = h('input', { type: 'number', inputMode: 'decimal', min: 0, step: 'any', className: 'num', placeholder: '=' });
   const saveEvent = async () => {
     const saved = await ok(db!.from('events').insert({ ...titlesOf(eTitles), description: Object.fromEntries(LANG3.map((l, i) => [l, eDesc[i].value.trim()]).filter(([, v]) => v)), held_on: eDate.value, start_time: eTime.value, minutes: Number(eMinutes.value), hall: eHall.value, trainer_id: eTrainer.value || null, price: Number(ePrice.value) || 0, client_price: eClientPrice.value === '' ? null : Number(eClientPrice.value) }));
     if (saved) goTo(eDate.value);
@@ -839,20 +822,30 @@ export async function scheduleView(arg?: string, focus?: string) {
         h('span', { className: 'grow' }),
         h('button', { type: 'submit', className: 'primary', textContent: t(last ? 'save' : 'wizNext') }))
     );
-    wiz.querySelector<HTMLElement>('.grid input, .grid select')?.focus();
+    // Not on a phone: the keyboard would cover the step before it is read.
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches) wiz.querySelector<HTMLElement>('.grid input, .grid select')?.focus();
   };
   // The browser checks the step's required fields before this runs; hidden steps are not on the page, so only this one counts.
-  wiz.onsubmit = async (ev) => {
+  wiz.onsubmit = (ev) => {
     ev.preventDefault();
-    if (!kind) return;
-    const f = flows[kind];
-    if (f.steps[step].check && !(await f.steps[step].check!())) return;
-    if (step < f.steps.length - 1) { step++; drawWiz(); } else await f.save();
+    once(ev.submitter as HTMLButtonElement, async () => { // a second tap on Save must not add it twice
+      if (!kind) return;
+      const f = flows[kind];
+      if (f.steps[step].check && !(await f.steps[step].check!())) return;
+      if (step < f.steps.length - 1) { step++; drawWiz(); } else await f.save();
+    });
   };
   const status = () => document.getElementById('status')!;
-  const newDlg = h('dialog', { className: 'popup sched-pop' },
+  const newDlg = h('dialog', { className: 'popup sched-pop', ariaLabel: t('btnNewEvent') },
     h('button', { type: 'button', className: 'popup-close', textContent: '×', ariaLabel: t('close'), onclick: () => newDlg.close() }), wiz);
-  newDlg.addEventListener('click', (e) => { if (e.target === newDlg) newDlg.close(); }); // the dimmed area outside
+  // Only the dimmed area outside closes it: a tap on the window's own padding has the dialog as its target too.
+  const outside = (e: MouseEvent) => {
+    const r = newDlg.getBoundingClientRect();
+    return e.target === newDlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+  };
+  let downOutside = false;
+  newDlg.addEventListener('pointerdown', (e) => { downOutside = outside(e); });
+  newDlg.addEventListener('click', (e) => { if (downOutside && outside(e)) newDlg.close(); });
   newDlg.addEventListener('close', () => document.getElementById('view')!.after(status())); // messages show over the page again
   const newBtn = h('button', { type: 'button', className: 'primary', textContent: t('btnNewEvent'), onclick: () => { kind = ''; step = 0; drawWiz(); newDlg.append(status()); newDlg.showModal(); } });
 

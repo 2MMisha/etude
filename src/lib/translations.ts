@@ -359,7 +359,7 @@ export const translations = {
         },
         {
           title: "עוגיות וזיכרון הדפדפן",
-          body: "אפשר לשנות את הבחירה בכל עת בקישור \"הגדרות עוגיות\" בתחתית האתר. סירוב נכנס לתוקף מהעמוד הבא שתפתחו, ועוגיות שכבר נשמרו אפשר למחוק בהגדרות הדפדפן. בנוסף, האתר והאפליקציה שומרים בזיכרון הדפדפן שלכם את מה שדרוש לפעולתם: הבחירה בנוגע לעוגיות, השפה, הכניסה לחשבון, הגדרות האפליקציה, עותקים של עמודים לשימוש בלי אינטרנט, והשם והטלפון מהבקשה האחרונה ששלחתם באפליקציה.",
+          body: "אפשר לשנות את הבחירה בכל עת בקישור \"הגדרות עוגיות\" בתחתית האתר. סירוב נכנס לתוקף מהעמוד הבא שתפתחו, ועוגיות שכבר נשמרו אפשר למחוק בהגדרות הדפדפן. בנוסף, האתר והאפליקציה שומרים בזיכרון הדפדפן שלכם את מה שדרוש לפעולתם: הבחירה בנוגע לעוגיות, השפה, הכניסה לחשבון, הגדרות האפליקציה, עותקים של עמודים לשימוש בלי אינטרנט, השם והטלפון מהבקשה האחרונה ששלחתם באפליקציה, ותשובות לטפסים שהתחלתם למלא, עד השליחה, היציאה מהחשבון או סגירת הלשונית.",
         },
         {
           title: "שירותים שעוזרים לנו",
@@ -875,7 +875,7 @@ export const translations = {
         },
         {
           title: "Cookies and browser storage",
-          body: "You can change your choice at any time with the \"Cookie settings\" link at the bottom of the site. Declining takes effect from the next page you open, and cookies already saved can be deleted in your browser settings. The site and app also keep in your browser what they need to work: your cookie choice, language, account sign-in, app settings, copies of pages for offline use, and the name and phone number from your last request in the app.",
+          body: "You can change your choice at any time with the \"Cookie settings\" link at the bottom of the site. Declining takes effect from the next page you open, and cookies already saved can be deleted in your browser settings. The site and app also keep in your browser what they need to work: your cookie choice, language, account sign-in, app settings, copies of pages for offline use, the name and phone number from your last request in the app, and answers to forms you have started to fill in, until you send them, sign out or close the tab.",
         },
         {
           title: "Services that help us",
@@ -1391,7 +1391,7 @@ export const translations = {
         },
         {
           title: "Cookies и память браузера",
-          body: "Изменить выбор можно в любой момент по ссылке «Настройки cookies» внизу сайта. Отказ начинает действовать со следующей открытой страницы, а уже сохранённые cookies можно удалить в настройках браузера. Кроме того, сайт и приложение хранят в памяти вашего браузера то, что нужно для их работы: ваш выбор о cookies, язык, вход в аккаунт, настройки приложения, копии страниц для работы без интернета, а также имя и телефон из последней заявки в приложении.",
+          body: "Изменить выбор можно в любой момент по ссылке «Настройки cookies» внизу сайта. Отказ начинает действовать со следующей открытой страницы, а уже сохранённые cookies можно удалить в настройках браузера. Кроме того, сайт и приложение хранят в памяти вашего браузера то, что нужно для их работы: ваш выбор о cookies, язык, вход в аккаунт, настройки приложения, копии страниц для работы без интернета, имя и телефон из последней заявки в приложении, а также ответы в анкетах, которые вы начали заполнять, - до отправки, выхода из аккаунта или закрытия вкладки.",
         },
         {
           title: "Сервисы, которые нам помогают",

@@ -3,7 +3,7 @@
 // payouts. Each payout covers a period: its lessons and classes, how many, how
 // long, and (opened) the full list with links to the Schedule.
 import { getLang, t, LOCALE, type Key } from '../i18n';
-import { db, h, get, ok, nav, sureButton, flash, money, ltr, today, nameIn, addTableTools, type Row } from '../ui';
+import { db, h, get, ok, nav, sureButton, flash, money, ltr, today, nameIn, addTableTools, once, type Row } from '../ui';
 import { say } from './services';
 
 const dateText = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(LOCALE[getLang()], { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
@@ -46,7 +46,7 @@ export async function trainersView() {
 
   const row = (x: Row) => {
     const b = balances.find((y) => y.trainer_id === x.id) ?? { earned: 0, paid: 0, owed: 0 };
-    const amount = h('input', { type: 'number', step: 'any', className: 'num', value: Number(b.owed) > 0 ? Number(b.owed) : '', ariaLabel: t('amount') });
+    const amount = h('input', { type: 'number', inputMode: 'decimal', step: 'any', className: 'num', value: Number(b.owed) > 0 ? Number(b.owed) : '', ariaLabel: t('amount') });
     // No dates to type: a payout covers everything since the trainer's last one, up to today.
     const last = lastTo(x.id);
     const to = today();
@@ -59,10 +59,10 @@ export async function trainersView() {
       h('td', {}, ltr(money(b.paid))),
       h('td', { className: Number(b.owed) > 0 ? 'owes' : '' }, ltr(money(b.owed))),
       h('td', { className: 'actions' }, h('div', { className: 'stack' },
-        h('div', { className: 'row payout-row' }, amount, note, h('button', { type: 'button', textContent: t('recordPayout'), onclick: async () => {
+        h('div', { className: 'row payout-row' }, amount, note, h('button', { type: 'button', textContent: t('recordPayout'), onclick: (ev: Event) => once(ev.currentTarget as HTMLButtonElement, async () => {
           if (!(Number(amount.value) > 0)) return flash(t('needAmount'), true);
-          if (await ok(db!.from('trainer_payouts').insert({ trainer_id: x.id, amount: Number(amount.value), comment: note.value.trim(), period_from: from, period_to: to }))) nav.refresh();
-        } })),
+          if (await ok(db!.from('trainer_payouts').insert({ trainer_id: x.id, amount: Number(amount.value), comment: note.value.trim(), period_from: from, period_to: to }))) await nav.refresh();
+        }) })),
         covers))
     );
   };

@@ -30,6 +30,8 @@ export function hallNotice() {
   return { el, check };
 }
 
+/** "Go": the arrow points the way the language reads. */
+const next = () => (getLang() === 'he' ? '←' : '→');
 const words = (s: string) => s.toLocaleLowerCase().split(/[\s\-–'"()]+/).filter(Boolean);
 /** Students a typed name may mean, best first (nameMatch.ts). */
 const matches = (students: Row[], name: string) => (words(name).length ? rankStudents(students, name, hints()) : []);
@@ -97,14 +99,21 @@ export function quickAdd(o: {
   const notice = hallNotice();
   const btn = (text: string, onclick: () => void, primary = false) => h('button', { type: 'button', className: primary ? 'primary' : '', textContent: text, onclick });
   const close = btn('×', () => out.replaceChildren());
+  let busy = false; // a direct add is being saved: a second Enter or tap adds nothing
 
   const confirm = async (q: { time: string; minutes: number }, ids: string[], guest: string) => {
     const w = o.where();
     if (o.direct) {
-      if (await notice.check(w.date, q.time, q.minutes, w.hall)) return out.replaceChildren(notice.el, h('div', { className: 'row' }, close));
-      await o.create({ start_time: q.time, minutes: q.minutes, student_ids: ids, guest_name: guest });
-      input.value = '';
-      return out.replaceChildren();
+      if (busy) return;
+      busy = true;
+      try {
+        if (await notice.check(w.date, q.time, q.minutes, w.hall)) return out.replaceChildren(notice.el, h('div', { className: 'row' }, close));
+        await o.create({ start_time: q.time, minutes: q.minutes, student_ids: ids, guest_name: guest });
+        input.value = '';
+        return out.replaceChildren();
+      } finally {
+        busy = false;
+      }
     }
     const who = [...ids.map((id) => studentLabel(o.students.find((s) => s.id === id)!)), guest].filter(Boolean).join(' + ');
     const day = new Date(`${w.date}T12:00:00Z`).toLocaleDateString(LOCALE[getLang()], { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'numeric' });
@@ -153,7 +162,7 @@ export function quickAdd(o: {
     if (guest) return flash(t('quickOneGuest'), true);
     const field = h('input', { type: 'text', value: name, ariaLabel: t('guestName') });
     out.replaceChildren(h('p', { textContent: t('quickNone') }),
-      h('div', { className: 'row' }, field, btn('→', () => (field.value.trim() ? together(q, rest, ids, field.value.trim()) : flash(t('needName'), true)), true), close));
+      h('div', { className: 'row' }, field, btn(next(), () => (field.value.trim() ? together(q, rest, ids, field.value.trim()) : flash(t('needName'), true)), true), close));
   };
 
   const go = () => {
@@ -174,12 +183,12 @@ export function quickAdd(o: {
     }
     const guest = h('input', { type: 'text', value: q.name, ariaLabel: t('guestName') });
     out.replaceChildren(h('p', { textContent: t('quickNone') }),
-      h('div', { className: 'row' }, guest, btn('→', () => (guest.value.trim() ? confirm(q, [], guest.value.trim()) : flash(t('needName'), true)), true), close));
+      h('div', { className: 'row' }, guest, btn(next(), () => (guest.value.trim() ? confirm(q, [], guest.value.trim()) : flash(t('needName'), true)), true), close));
   };
   input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
 
   return h('div', { className: 'stack' },
     h('h2', { textContent: t('quickAdd') }),
-    h('div', { className: 'row' }, ...o.controls, input, btn('→', go, true)),
+    h('div', { className: 'row' }, ...o.controls, input, btn(next(), go, true)),
     out);
 }

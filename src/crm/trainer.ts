@@ -8,7 +8,7 @@
 // came. Every call goes through the trainer_* functions in the database, which
 // work out who is asking; this page cannot reach anyone else's data.
 import { LANGS, LOCALE, getLang, setLang, t, type Key } from './i18n';
-import { db, h, get, ok, nav, select, field, sureButton, flash, money, ltr, today, addTableTools, studentPicker, skeleton, type Row, iconNodes } from './ui';
+import { db, h, get, ok, nav, select, field, sureButton, flash, money, ltr, today, addTableTools, studentPicker, skeleton, once, type Row, iconNodes } from './ui';
 import { signInView, newPasswordView } from './auth';
 import { guestAsk, hallNotice, quickAdd } from './quickLesson';
 import { weekGrid, fitCards } from '../lib/weekGrid';
@@ -24,6 +24,7 @@ let recovering = false;
 let week = ''; // the Sunday of the week on the table ('' = this week)
 let picked = ''; // what was open before the last change, so its panel comes back
 const quickPick = { date: '', hall: '' }; // the quick-add line's choices, kept across redraws
+let readDraft: (() => string[]) | undefined; // the new-lesson form's values, so a redraw keeps a half-typed lesson
 
 const addDays = (iso: string, n: number) => {
   const d = new Date(`${iso}T12:00:00Z`);
@@ -42,7 +43,13 @@ const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T
 const dayText = (iso: string) => fmt(iso, { weekday: 'short', day: 'numeric', month: 'numeric' });
 const when = (l: Row) => ltr(`${dayText(l.held_on)} ${hhmm(l.start_time)}`);
 const card = (key: Key) => h('p', { className: 'card sign', textContent: t(key) });
-const done = (p: PromiseLike<boolean>) => p.then((okay) => { if (okay) nav.refresh(); });
+const done = (p: PromiseLike<boolean>) => p.then((okay) => (okay ? nav.refresh() : undefined));
+/** A button whose action runs once at a time. */
+const act = (text: string, action: () => unknown, className = '') => {
+  const b = h('button', { type: 'button', className, textContent: text });
+  b.onclick = () => void once(b, action);
+  return b;
+};
 
 interface Entry { key: string; item: TimetableItem; lesson?: Row; group?: Row }
 type Part = HTMLElement | false | null | undefined | '';
@@ -98,12 +105,12 @@ async function home() {
       const date = h('input', { type: 'date', value: l.held_on, min: today(), ariaLabel: t('date') });
       const time = h('input', { type: 'time', step: 300, value: hhmm(l.start_time), ariaLabel: t('time') });
       const note = h('input', { type: 'text', placeholder: t('comment') });
-      box.replaceChildren(...(kind === 'move' ? [date, time] : []), note, h('button', { type: 'button', className: 'primary', textContent: t('send'), onclick: () =>
-        done(ok(db!.rpc('trainer_request_change', { lid: l.id, k: kind, d: kind === 'move' ? date.value : null, t: kind === 'move' ? time.value : null, n: note.value.trim() }))) }));
+      box.replaceChildren(...(kind === 'move' ? [date, time] : []), note, act(t('send'), () =>
+        done(ok(db!.rpc('trainer_request_change', { lid: l.id, k: kind, d: kind === 'move' ? date.value : null, t: kind === 'move' ? time.value : null, n: note.value.trim() }))), 'primary'));
     };
     if (l.status === 'requested') box.append(sureButton(t('withdraw'), () => done(ok(db!.rpc('trainer_withdraw', { lid: l.id })))));
     else if (l.status === 'planned' && l.held_on <= today())
-      box.append(...CHARGED.map((st) => h('button', { type: 'button', className: st === 'done' ? 'primary' : '', textContent: t(st), onclick: () => done(ok(db!.rpc('trainer_confirm', { lid: l.id, st }))) })));
+      box.append(...CHARGED.map((st) => act(t(st), () => done(ok(db!.rpc('trainer_confirm', { lid: l.id, st }))), st === 'done' ? 'primary' : '')));
     else if (l.status === 'planned')
       box.append(h('button', { type: 'button', textContent: t('askMove'), onclick: () => ask('move') }), h('button', { type: 'button', textContent: t('askCancel'), onclick: () => ask('cancel') }));
     return [
@@ -159,7 +166,7 @@ async function home() {
     h('h2', { textContent: `${t('toConfirm')} (${lessonsDue.length})` }),
     ...lessonsDue.map((l) => h('div', { className: 'row' },
       h('span', { className: 'grow' }, when(l), ` · ${l.students ?? ''} · ${l.minutes}′`),
-      ...CHARGED.map((st) => h('button', { type: 'button', className: st === 'done' ? 'primary' : '', textContent: t(st), onclick: () => done(ok(db!.rpc('trainer_confirm', { lid: l.id, st }))) }))
+      ...CHARGED.map((st) => act(t(st), () => done(ok(db!.rpc('trainer_confirm', { lid: l.id, st }))), st === 'done' ? 'primary' : ''))
     ))
   );
 
@@ -197,6 +204,12 @@ async function home() {
       others[0].value = students.find((s) => s.id === id)?.partner_id ?? '';
     } else (others.find((o) => !o.value) ?? others[2]).value = id;
   }, () => form.requestSubmit());
+  // The redraw replaces the form: what the old one holds (still on screen at this point) moves into the new one.
+  const fields = [date, time, minutes, hall, first, ...others, guest, note];
+  readDraft?.().forEach((v, i) => { if (v) fields[i].value = v; });
+  readDraft = () => fields.map((x) => x.value);
+  if (time.value) void recheck();
+  const submit = h('button', { className: 'primary', type: 'submit', textContent: t('putOnSchedule') });
   const form = h('form', { className: 'card' },
     h('h2', { textContent: t('scheduleLesson') }),
     h('div', { className: 'grid' },
@@ -206,20 +219,23 @@ async function home() {
     ),
     ask.el,
     notice.el,
-    h('div', {}, h('button', { className: 'primary', type: 'submit', textContent: t('putOnSchedule') }))
+    h('div', {}, submit)
   );
   form.onsubmit = async (e) => {
     e.preventDefault();
-    const group = [first.value, ...others.map((o) => o.value)].filter((id, i, all) => id && all.indexOf(id) === i);
-    if (!group.length && !guest.value.trim()) return flash(t('needName'), true);
-    if (guest.value.trim() && ask.check(students, [guest.value.trim()])) return;
-    if (await recheck()) return flash(t('hallBlocked'), true);
-    const id = await get<string>(db!.rpc('trainer_add_lesson', {
-      l: { held_on: date.value, start_time: time.value, minutes: Number(minutes.value), hall: hall.value, note: note.value.trim(), guest_name: guest.value.trim() },
-      student_ids: group,
-    }));
-    flash(t('saved'));
-    goTo(date.value, `l:${id}`);
+    await once(submit, async () => {
+      const group = [first.value, ...others.map((o) => o.value)].filter((id, i, all) => id && all.indexOf(id) === i);
+      if (!group.length && !guest.value.trim()) return flash(t('needName'), true);
+      if (guest.value.trim() && ask.check(students, [guest.value.trim()])) return;
+      if (await recheck()) return flash(t('hallBlocked'), true);
+      const id = await get<string>(db!.rpc('trainer_add_lesson', {
+        l: { held_on: date.value, start_time: time.value, minutes: Number(minutes.value), hall: hall.value, note: note.value.trim(), guest_name: guest.value.trim() },
+        student_ids: group,
+      }));
+      flash(t('saved'));
+      readDraft = undefined; // saved: the next form starts empty
+      goTo(date.value, `l:${id}`);
+    });
   };
 
   const recent = lessons.filter((l) => (CHARGED as readonly string[]).includes(l.status)).reverse().slice(0, 30);
@@ -269,6 +285,7 @@ if (db) {
     const who = session?.user.id ?? null;
     if (who === signedIn && event !== 'PASSWORD_RECOVERY') return;
     signedIn = who;
+    readDraft = undefined; // another person's half-typed lesson goes
     setTimeout(render); // outside the callback: Supabase holds a lock while it runs
   });
 } else render();

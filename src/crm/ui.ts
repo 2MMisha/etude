@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY } from '../lib/crmConfig';
 import { t, getLang } from './i18n';
 import { ico, iconNodes } from '../lib/uiIcons';
+import '../lib/keyboard';
 import { normName, rankStudents, type Hints } from '../lib/nameMatch';
 export { ico, iconNodes };
 
@@ -22,14 +23,26 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<s
 }
 
 let timer = 0;
-/** The status line at the bottom: green for a moment, red for longer. */
+/**
+ * The status line at the bottom: green for a moment, red for longer. An open window covers the
+ * whole page, whatever the z-index, so unless the line lives inside it, it goes above it (popover).
+ */
 export function flash(text: string, bad = false) {
   const el = document.getElementById('status')!;
   el.textContent = text;
   el.className = bad ? 'status bad' : 'status';
   el.hidden = false;
+  el.removeAttribute('popover'); // also takes it down, to be put above a window opened since
+  const modal = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].some((d) => d.matches(':modal') && !d.contains(el));
+  if (modal && el.showPopover) {
+    el.popover = 'manual';
+    el.showPopover();
+  }
   clearTimeout(timer);
-  timer = window.setTimeout(() => (el.hidden = true), bad ? 8000 : 1800);
+  timer = window.setTimeout(() => {
+    el.hidden = true;
+    el.removeAttribute('popover');
+  }, bad ? 8000 : 1800);
 }
 
 /** Filters remembered while the CRM is open, so coming back to a list finds them as they were. */
@@ -59,14 +72,39 @@ export async function get<T>(call: Result<unknown>): Promise<T> {
   return data as T;
 }
 /** Write: true and "Saved", or false and the database's refusal on screen. */
+let saving = 0; // saves on their way
 export async function ok(call: Result<unknown>): Promise<boolean> {
-  const { error } = await call;
+  saving++;
+  const { error } = await Promise.resolve(call).finally(() => { saving--; setTimeout(idle); });
   flash(error ? (error.code === FOREIGN_KEY ? t('inUse') : error.code === DUPLICATE ? t('duplicate') : error.message) : t('saved'), !!error);
   return !error;
 }
 
 /** Redraw the current screen (set by app.ts), keeping the scroll position. */
 export const nav: { refresh: () => Promise<void> } = { refresh: async () => {} };
+
+const TEXT_FIELD = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=color])';
+const typing = () => !!document.activeElement?.matches(TEXT_FIELD);
+let refreshWaiting = false; // a redraw waiting for the person to leave the text field they are typing in, and for its save
+const idle = () => { if (refreshWaiting && !saving && !typing()) flushRefresh(); };
+/** Redraw after a save, but never while a text field has the cursor: that would wipe what is being typed and drop the keyboard. */
+export function refreshWhenIdle() {
+  refreshWaiting = true;
+  idle();
+}
+/** Do the waiting redraw now, if there is one (a window closed). */
+export function flushRefresh() {
+  if (refreshWaiting) { refreshWaiting = false; void nav.refresh(); }
+}
+// Later than the field's own events; moving on to another text field keeps waiting.
+document.addEventListener('focusout', () => setTimeout(idle));
+
+/** Run a button's action once: a second tap while it is still working does nothing (no double payment, charge or entry). */
+export async function once<T>(button: HTMLButtonElement, action: () => T | Promise<T>): Promise<T | undefined> {
+  if (button.disabled) return;
+  button.disabled = true;
+  try { return await action(); } finally { button.disabled = false; }
+}
 
 // Controls. Each calls back with the new value when the user leaves the field.
 export function input(value: unknown, onchange: (v: string, el: HTMLInputElement) => void, props: Record<string, unknown> = {}) {
@@ -90,10 +128,10 @@ export const field = (label: string, control: Node, className = '') => h('label'
 export const tick = (label: string, control: Node) => h('label', { className: 'tick' }, control, label);
 
 /** A button that asks "Sure?" on the first click and acts on the second. */
-export function sureButton(label: string, action: () => void, props: Record<string, unknown> = {}) {
+export function sureButton(label: string, action: () => unknown, props: Record<string, unknown> = {}) {
   const b = h('button', { type: 'button', textContent: label, ...props });
   b.onclick = () => {
-    if (b.dataset.armed) return action();
+    if (b.dataset.armed) return void once(b, action);
     b.dataset.armed = '1';
     b.textContent = t('sure');
     b.classList.add('danger');
@@ -149,9 +187,11 @@ export const discountText = (discounts: Row | null | undefined) =>
 /**
  * A discount in percent or in shekels: a number and a % / ₪ switch. Saves (pct, ils) with the
  * unused one at 0; switching the unit keeps the number. onInput (optional) sees it while typing.
+ * Saves on leaving the pair, not between the number and the unit: 150 typed before choosing the
+ * shekel would otherwise be saved as 100%.
  */
 export function discountField(pct: number, ils: number, save: (pct: number, ils: number) => void, opts: { ariaLabel?: string; onInput?: (pct: number, ils: number) => void } = {}) {
-  const value = h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: ils > 0 ? ils : pct || '', ariaLabel: opts.ariaLabel ?? '' });
+  const value = h('input', { type: 'number', min: 0, step: 'any', inputMode: 'decimal', className: 'num', value: ils > 0 ? ils : pct || '', ariaLabel: opts.ariaLabel ?? '' });
   const unit = h('select', { ariaLabel: opts.ariaLabel ?? '' }, h('option', { value: '%', textContent: '%', selected: !(ils > 0) }), h('option', { value: '₪', textContent: '₪', selected: ils > 0 }));
   const read = (): [number, number] => {
     let v = Math.max(0, Number(value.value) || 0);
@@ -159,8 +199,13 @@ export function discountField(pct: number, ils: number, save: (pct: number, ils:
     return unit.value === '%' ? [v, 0] : [0, v];
   };
   value.oninput = () => opts.onInput?.(...read());
-  value.onchange = unit.onchange = () => { opts.onInput?.(...read()); save(...read()); };
-  return h('span', { className: 'row discount' }, value, unit);
+  let dirty = false;
+  const store = () => { if (dirty) { dirty = false; save(...read()); } };
+  value.onchange = () => { dirty = true; if (document.activeElement === value) store(); }; // Enter: still in the field
+  unit.onchange = () => { opts.onInput?.(...read()); dirty = true; store(); };
+  const box = h('span', { className: 'row discount' }, value, unit);
+  box.addEventListener('focusout', () => setTimeout(() => { if (!box.contains(document.activeElement)) store(); }));
+  return box;
 }
 
 /** What a table cell shows: typed values and chosen options too, not only plain text. */
@@ -323,7 +368,8 @@ export const knows = (s: Row, typed: string) => (rankStudents([s], typed, hintDa
 export function studentPicker(students: Row[], value: string, onchange: (id: string) => void = () => {}, opts: { empty?: string; required?: boolean; ariaLabel?: string; free?: boolean; text?: string } = {}) {
   let current = value;
   const labelOf = (id: string) => { const s = students.find((x) => x.id === id); return s ? studentLabel(s) : ''; };
-  const field = h('input', { type: 'text', autocomplete: 'off', placeholder: opts.empty ?? '—', required: !!opts.required, ariaLabel: opts.ariaLabel ?? '', value: labelOf(current) || (opts.free ? opts.text ?? '' : '') });
+  const field = h('input', { type: 'text', autocomplete: 'off', placeholder: opts.empty ?? '—', required: !!opts.required, ariaLabel: opts.ariaLabel ?? '', value: labelOf(current) || (opts.free ? opts.text ?? '' : ''), spellcheck: false, autocapitalize: 'words', enterKeyHint: 'done' });
+  field.setAttribute('autocorrect', 'off'); // an iPhone would "correct" a guest's name
   const list = h('ul', { className: 'picker-list', role: 'listbox', hidden: true });
   const clear = h('button', { type: 'button', className: 'x', textContent: '×', title: opts.empty ?? '—', ariaLabel: opts.empty ?? '—', hidden: !current });
   const box = h('div', { className: 'picker' }, field, clear, list) as HTMLDivElement & { value: string; text: string };
@@ -386,7 +432,10 @@ export function studentPicker(students: Row[], value: string, onchange: (id: str
       e.preventDefault();
       if (shown[active]) choose(shown[active].id);
       else list.hidden = true;
-    } else if (e.key === 'Escape') list.hidden = true;
+    } else if (e.key === 'Escape' && !list.hidden) {
+      e.preventDefault(); // closes the list, not the window it is in
+      list.hidden = true;
+    }
   };
   // Leaving the field without a choice puts back what was chosen (or nothing).
   field.onblur = () => { list.hidden = true; if (!opts.free || current) field.value = labelOf(current); };

@@ -7,9 +7,9 @@
 export type Check = () => Promise<string | null>; // a signature of what is shown; null = could not check
 
 const WORDS = {
-  he: { text: 'יש עדכונים — רעננו כדי לראות את המצב העדכני', button: 'רענון' },
-  ru: { text: 'Есть изменения — обновите, чтобы увидеть актуальное', button: 'Обновить' },
-  en: { text: 'There are changes — refresh to see what is current', button: 'Refresh' },
+  he: { text: 'יש עדכונים — רעננו כדי לראות את המצב העדכני', button: 'רענון', later: 'אחר כך' },
+  ru: { text: 'Есть изменения — обновите, чтобы увидеть актуальное', button: 'Обновить', later: 'Позже' },
+  en: { text: 'There are changes — refresh to see what is current', button: 'Refresh', later: 'Later' },
 } as const;
 type Lang = keyof typeof WORDS;
 
@@ -33,12 +33,18 @@ export function watchForChanges(o: { lang: () => string; checks?: Check[]; every
   const button = document.createElement('button');
   button.type = 'button';
   button.onclick = () => { button.disabled = true; location.reload(); };
-  bar.append(text, button);
+  // Not now: the bar lies over the last button of a form, and refreshing would lose what is typed. It comes back with the next return to the app.
+  const later = document.createElement('button');
+  later.type = 'button';
+  later.className = 'later';
+  later.textContent = '×';
+  later.onclick = () => { bar.hidden = true; };
+  bar.append(text, button, later);
   document.body.append(bar);
   const style = document.createElement('style');
   style.textContent = `.fresh-bar{position:fixed;z-index:60;inset-inline:12px;inset-block-end:calc(14px + env(safe-area-inset-bottom));max-inline-size:34rem;margin-inline:auto;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:16px;background:var(--color-navy-900,#17224a);color:#fff;box-shadow:0 12px 32px rgba(23,34,74,.35);font-weight:600;font-size:.95rem;line-height:1.35;animation:fresh-in .25s ease-out}
 .fresh-bar[hidden]{display:none}.fresh-bar span{flex:1}
-.fresh-bar button{flex:none;min-block-size:44px;padding:0 18px;border:0;border-radius:12px;background:#fff;color:var(--color-navy-900,#17224a);font:inherit;font-weight:700;cursor:pointer}
+.fresh-bar button{flex:none;min-block-size:44px;padding:0 18px;border:0;border-radius:12px;background:#fff;color:var(--color-navy-900,#17224a);font:inherit;font-weight:700;cursor:pointer}.fresh-bar .later{min-inline-size:44px;padding:0;background:none;color:#fff;font-size:1.4rem;font-weight:400}
 @keyframes fresh-in{from{transform:translateY(20px);opacity:0}}@media (prefers-reduced-motion:reduce){.fresh-bar{animation:none}}`;
   document.head.append(style);
 
@@ -46,6 +52,7 @@ export function watchForChanges(o: { lang: () => string; checks?: Check[]; every
     const w = WORDS[(o.lang() as Lang)] ?? WORDS.he;
     text.textContent = w.text;
     button.textContent = w.button;
+    later.ariaLabel = w.later;
   };
   const here = buildHere();
   const pageCheck: Check = async () => buildOnServer();
@@ -68,7 +75,7 @@ export function watchForChanges(o: { lang: () => string; checks?: Check[]; every
   }
   setTimeout(look, 20 * 1000);
   setInterval(look, o.everyMs ?? 2 * 60 * 1000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; if (shown) bar.hidden = false; look(); });
   return {
     /** The page drew new data by itself: take what is on the server now as the new base. */
     reset() { base.clear(); if (here) base.set(pageCheck, here); },

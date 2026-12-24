@@ -177,6 +177,8 @@ installBtn.onclick = async () => {
   installBtn.hidden = true;
 };
 addEventListener('appinstalled', () => (installBtn.hidden = true));
+// The wheel over a number being edited scrolls the page, it does not change an amount.
+document.addEventListener('wheel', (e) => { const a = document.activeElement; if (a instanceof HTMLInputElement && a.type === 'number' && a === e.target) a.blur(); }, { passive: true });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/crm/sw.js', { scope: '/crm/' }).catch(() => {});
 
 // On a computer a client opens in a window over the list it was chosen from;

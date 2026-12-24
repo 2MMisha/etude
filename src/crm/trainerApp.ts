@@ -13,7 +13,7 @@
 //     moves, cancels and deletes it directly (staff may change lessons anyway).
 // Every call goes through the trainer_* functions or, for staff, the tables
 // their access rules allow; this page decides nothing about rights.
-import { db, h, get, ok, flash, money, ltr, today, studentPicker, sureButton, type Row } from './ui';
+import { db, h, get, ok, flash, money, ltr, today, studentPicker, sureButton, once, type Row } from './ui';
 import { t, setLang, getLang, LOCALE, type Key, type Lang } from './i18n';
 import { signInView, newPasswordView } from './auth';
 import { guestAsk, hallNotice } from './quickLesson';
@@ -49,7 +49,12 @@ const endOf = (l: Row) => {
 /** Has the lesson ended (Israel time)? */
 const over = (l: Row) => l.held_on < today() || (l.held_on === today() && endOf(l) <= nowHm());
 const dayText = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(LOCALE[getLang()], { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'numeric' });
-const btn = (text: string, onclick: () => void, kind = '') => h('button', { type: 'button', className: `ts-btn${kind ? ` ts-btn--${kind}` : ''}`, textContent: text, onclick });
+/** A button whose action runs once at a time: a second tap while saving does nothing. */
+const btn = (text: string, action: () => unknown, kind = '') => {
+  const b = h('button', { type: 'button', className: `ts-btn${kind ? ` ts-btn--${kind}` : ''}`, textContent: text });
+  b.onclick = () => void once(b, action);
+  return b;
+};
 
 export interface TrainerAppHooks {
   /** New days from the database, in the Sheet's shape; the page filters and redraws. */
@@ -79,7 +84,12 @@ export function startTrainerApp(o: TrainerAppHooks) {
   const sheet = h('dialog', { className: 'ts-dlg ts-sheet' });
   const form = h('dialog', { className: 'ts-dlg ts-sheet' });
   document.body.append(sheet, form);
-  for (const d of [sheet, form]) d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  // The account sheet closes on a tap outside it (not on its padding); the new-lesson form only by its ×, so nothing typed is lost.
+  sheet.addEventListener('click', (e) => {
+    if (e.target !== sheet) return;
+    const r = sheet.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) sheet.close();
+  });
 
   const syncLang = () => { if (getLang() !== o.lang()) setLang(o.lang()); };
 
@@ -270,7 +280,6 @@ export function startTrainerApp(o: TrainerAppHooks) {
     form.replaceChildren(f);
     form.showModal();
     recheck();
-    if (!at.time) time.focus();
   }
   addBtn.addEventListener('click', () => openForm({ date: undefined }));
 

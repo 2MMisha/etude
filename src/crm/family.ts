@@ -6,7 +6,7 @@
 // own documents. Every call goes through database functions that work out
 // whose family it is (supabase/migrations/20261126000000_family_registration.sql).
 import { LANGS, getLang, setLang, t as crmT, type Lang, tr } from './i18n';
-import { db, h, flash, today, money, nameIn, skeleton, ico } from './ui';
+import { db, h, flash, today, money, nameIn, skeleton, ico, once } from './ui';
 import { receiptParts, chargeLabel, dateText, methodText } from './views/payments';
 import { signInView, newPasswordView } from './auth';
 import { FORMS, PRIVACY, W, STUDENT_REL, STATE_WORD, formOf, validUntil, formName as formTitle, formsOf, textOf, missing, stopped, flags, visible, stateOf, resigned, dmy, expired, shownAnswer, pick, type Answers, type Ctx, type Form, type L, type Q, type Sent, l } from './forms';
@@ -83,8 +83,8 @@ const T = {
   send: l('Отправить', 'שליחה', 'Send'),
   sending: l('Отправляем…', 'שולחים…', 'Sending…'),
   fixThese: l('Заполните, пожалуйста:', 'נא למלא:', 'Please fill in:'),
-  backToList: l('← К документам', '← למסמכים', '← Back to the documents'),
-  backHome: l('← В личный кабинет', '← לאזור האישי', '← Back to the account'),
+  backToList: l('← К документам', '→ למסמכים', '← Back to the documents'),
+  backHome: l('← В личный кабинет', '→ לאזור האישי', '← Back to the account'),
   signForLast: l('Есть вход в личный кабинет? Войдите, чтобы увидеть прошлые ответы и начать с них.', 'יש לכם כניסה לאזור האישי? היכנסו כדי לראות את התשובות הקודמות ולהתחיל מהן.', 'Do you have a login to the account? Sign in to see the earlier answers and start from them.'),
   signIn: l('Войти', 'כניסה', 'Sign in'),
   renewalEmpty: l('Начался новый учебный год — заполните эту форму заново.', 'התחילה שנת לימודים חדשה — מלאו את הטופס מחדש.', 'A new school year has started: please fill in this form again.'),
@@ -125,7 +125,7 @@ const T = {
   noPayments: l('Оплат пока нет.', 'אין עדיין תשלומים.', 'No payments yet.'),
   confirmation: l('Подтверждение', 'אישור', 'Confirmation'),
   voidedMark: l('аннулирован', 'בוטל', 'voided'),
-  backAccount: l('← В кабинет', '← לאזור האישי', '← Back to the account'),
+  backAccount: l('← В кабинет', '→ לאזור האישי', '← Back to the account'),
   waiting: l('Спасибо! Ваша регистрация получена и ожидает подтверждения Студии. После подтверждения здесь можно будет добавить учеников и заполнить документы.', 'תודה! ההרשמה התקבלה וממתינה לאישור הסטודיו. לאחר האישור תוכלו להוסיף כאן תלמידים ולמלא את המסמכים.', 'Thank you! Your registration has been received and is waiting for the studio to approve it. Once approved, you can add students and fill in the documents here.'),
   error: l('Что-то пошло не так. Попробуйте ещё раз.', 'משהו השתבש. נסו שוב.', 'Something went wrong. Please try again.'),
 };
@@ -239,6 +239,7 @@ function holderForm(holder: Answers | null, email: string) {
   const birth = h('input', { type: 'date', value: holder?.birth_date ?? '' });
   const address = text({ value: holder?.address ?? '', autocomplete: 'street-address', required: true });
   const rel = choose(HOLDER_REL, holder?.relation ?? '', { required: true });
+  const submit = h('button', { className: 'primary', type: 'submit', textContent: holder ? t('save') : t('continue') });
   const form = h('form', { className: 'card' },
     h('h1', { textContent: t('holderTitle') }), note(t('holderIntro')),
     names.node,
@@ -248,20 +249,22 @@ function holderForm(holder: Answers | null, email: string) {
       h('label', { className: 'field' }, req(t('birth'), true), birth),
       h('label', { className: 'field' }, t('address'), address)),
     h('label', { className: 'field' }, t('relation'), rel),
-    h('div', { className: 'row' }, h('button', { className: 'primary', type: 'submit', textContent: holder ? t('save') : t('continue') }),
+    h('div', { className: 'row' }, submit,
       holder && h('button', { type: 'button', textContent: t('cancel'), onclick: () => { editing = ''; render(); } }))
   );
   form.onsubmit = async (e) => {
     e.preventDefault();
-    await call('family_save', { h: { full_name: names.he(), full_name_en: names.en(), phone: phone.value, birth_date: birth.value, address: address.value, relation: rel.value, lang: getLang() } });
-    editing = '';
-    render();
+    await once(submit, async () => {
+      await call('family_save', { h: { full_name: names.he(), full_name_en: names.en(), phone: phone.value, birth_date: birth.value, address: address.value, relation: rel.value, lang: getLang() } });
+      editing = '';
+      await render(); // the button stays off until the form is gone
+    });
   };
   return form;
 }
 
 // --- 3. the students ------------------------------------------------------------------
-function studentForm(s: Answers | null, holder: Answers, done: (newId?: string) => void) {
+function studentForm(s: Answers | null, holder: Answers, done: (newId?: string) => unknown) {
   const names = nameFields(t('studentName'), t('studentLast'), s?.full_name ?? '', s?.full_name_en ?? '');
   const birth = h('input', { type: 'date', required: true, value: s?.birth_date ?? '' });
   // Which groups: asked once, when the student is added (HOBBY fills the HOBBY form, the others the appendices); later staff change it in the CRM.
@@ -294,6 +297,7 @@ function studentForm(s: Answers | null, holder: Answers, done: (newId?: string) 
   };
   no.onchange = birth.onchange = sync;
   sync();
+  const submit = h('button', { className: 'primary', type: 'submit', textContent: t('save') });
   const form = h('form', { className: 'card' },
     h('h2', { textContent: s ? `${t('edit')}: ${nameIn(s)}` : t('addStudent') }),
     !s && h('fieldset', { className: 'choice' }, h('legend', { textContent: t('groupsKind') }), h('label', { className: 'tick' }, hobbyKind, t('groupsHobby')), h('label', { className: 'tick' }, otherKind, t('groupsOther'))),
@@ -306,16 +310,18 @@ function studentForm(s: Answers | null, holder: Answers, done: (newId?: string) 
       h('label', { className: 'field' }, req(t('address'), true), address),
       h('label', { className: 'field' }, t('studentPhone'), phone),
       h('label', { className: 'field' }, t('studentEmail'), email, emailHint)),
-    h('div', { className: 'row' }, h('button', { className: 'primary', type: 'submit', textContent: t('save') }),
+    h('div', { className: 'row' }, submit,
       h('button', { type: 'button', textContent: t('cancel'), onclick: () => { editing = ''; render(); } }))
   );
   form.onsubmit = async (e) => {
     e.preventDefault();
-    const saved = await call<string>('family_save_student', { sid: s?.id ?? null, s: {
-      full_name: names.he(), full_name_en: names.en(), birth_date: birth.value, is_holder: yes.checked, relation: rel.value,
-      id_number: id.value, address: address.value, phone: phone.value, email: email.value, kind: hobbyKind.checked ? 'hobby' : 'regular',
-    } });
-    done(s ? undefined : saved);
+    await once(submit, async () => {
+      const saved = await call<string>('family_save_student', { sid: s?.id ?? null, s: {
+        full_name: names.he(), full_name_en: names.en(), birth_date: birth.value, is_holder: yes.checked, relation: rel.value,
+        id_number: id.value, address: address.value, phone: phone.value, email: email.value, kind: hobbyKind.checked ? 'hobby' : 'regular',
+      } });
+      await done(s ? undefined : saved);
+    });
   };
   return form;
 }
@@ -389,6 +395,13 @@ function shareRow(token: string, name: string) {
   );
 }
 
+/** Opens the holder's, a new or an existing student's form, at its top. */
+async function edit(what: string) {
+  editing = what;
+  await render();
+  view.querySelector('form')?.scrollIntoView({ block: 'start' });
+}
+
 async function homeView() {
   const me = await call<Answers | null>('family_me');
   const email = (await db!.auth.getUser()).data.user?.email ?? '';
@@ -401,7 +414,7 @@ async function homeView() {
   // A new family waits until the studio lets it in.
   if (!me.approved) return h('div', { className: 'stack' },
     card(
-      h('div', { className: 'row spread' }, h('h1', { textContent: nameIn(holder) }), h('button', { type: 'button', textContent: t('edit'), onclick: () => { editing = 'holder'; render(); } })),
+      h('div', { className: 'row spread' }, h('h1', { textContent: nameIn(holder) }), h('button', { type: 'button', textContent: t('edit'), onclick: () => edit('holder') })),
       note(parts(otherName(holder), holder.phone, holder.email).join(' · ')),
       note(t('waiting'), 'warn')
     ));
@@ -411,7 +424,7 @@ async function homeView() {
   if (!students.length) return h('div', { className: 'stack' },
     card(
       h('h1', { textContent: t('studentsTitle') }), note(t('studentsIntro')), note(t('noStudentsYet')),
-      h('button', { type: 'button', className: 'primary big', textContent: `+ ${t('addStudent')}`, onclick: () => { editing = 'new'; render(); } })
+      h('button', { type: 'button', className: 'primary big', textContent: `+ ${t('addStudent')}`, onclick: () => edit('new') })
     ));
 
   const todo = students.flatMap(todoFor);
@@ -421,15 +434,15 @@ async function homeView() {
   const relWord = (code: string) => tr(HOLDER_REL.find(([v]) => v === code)?.[1] ?? l('', '', ''));
   return h('div', { className: 'stack' },
     card(
-      h('div', { className: 'row spread' }, h('h1', { textContent: nameIn(holder) }), h('button', { type: 'button', textContent: t('edit'), onclick: () => { editing = 'holder'; render(); } })),
+      h('div', { className: 'row spread' }, h('h1', { textContent: nameIn(holder) }), h('button', { type: 'button', textContent: t('edit'), onclick: () => edit('holder') })),
       note(parts(otherName(holder), holder.phone, holder.email, relWord(holder.relation)).join(' · '))
     ),
     card(h('h2', { textContent: todo.length ? t('todo') : tr(W.allDone) }), todo.length > 0 && h('ul', { className: 'todo' }, ...todo.map((x) => h('li', { textContent: x })))),
     owes && money,
-    ...students.map((s) => editing === s.id ? studentForm(s, holder, () => { editing = ''; render(); }) : card(
+    ...students.map((s) => editing === s.id ? studentForm(s, holder, () => { editing = ''; return render(); }) : card(
       h('div', { className: 'row spread' },
         h('h2', {}, nameIn(s), h('small', { textContent: ` ${otherName(s)} · ${t('born')} ${s.birth_date}` })),
-        h('button', { type: 'button', textContent: t('edit'), onclick: () => { editing = s.id; render(); } })),
+        h('button', { type: 'button', textContent: t('edit'), onclick: () => edit(s.id) })),
       s.needed.length === 5 && !s.is_holder && note(fill(t('adultSelf'), { name: nameIn(s) }), 'warn'),
       !(s.needed.length === 5 && !s.is_holder) && nextFormOf(s) && h('a', { className: 'btn primary big', href: `#/s/${s.token}/${nextFormOf(s)!.code}`, textContent: fill(t('continueDocs'), { form: formName(nextFormOf(s)!) }) }),
       formList(s, s.token),
@@ -442,7 +455,7 @@ async function homeView() {
         shareRow(s.token, s.full_name),
         accessBox(s))
     )),
-    h('p', {}, h('button', { type: 'button', className: 'primary big', textContent: `+ ${t('addStudent')}`, onclick: () => { editing = 'new'; render(); } })),
+    h('p', {}, h('button', { type: 'button', className: 'primary big', textContent: `+ ${t('addStudent')}`, onclick: () => edit('new') })),
     !owes && money
   );
 }
@@ -454,7 +467,7 @@ async function afterStudentSaved(id?: string) {
   const s = me?.students.find((x: Answers) => x.id === id);
   const first = s && !(s.needed.length === 5 && !s.is_holder) ? nextFormOf(s) : undefined;
   if (s && first) location.hash = `#/s/${s.token}/${first.code}`;
-  else render();
+  else await render();
 }
 
 // --- the family's money: what is left to pay, the charges, the payments and their confirmations ---
@@ -505,6 +518,23 @@ const stash: Record<string, Answers> = {}; // answers being typed, per student a
 // Without a login the link gives back no answers (student_by_token), so what was sent on this
 // visit is remembered here, until the page is closed, to fill the same questions of the next form.
 const sentHere: Record<string, Answers> = {};
+// The answers being typed also survive a reload of this tab. They include health answers: only under the
+// stash key (it holds the login's id, or none), gone once sent, all gone when the person changes.
+const STORE = 'etude-stash';
+const storedAnswers = (key: string): Answers => {
+  try { return JSON.parse(sessionStorage.getItem(`${STORE}:${key}`) ?? '{}'); } catch { return {}; }
+};
+const storeAnswers = (key: string, a: Answers | null) => {
+  try { a ? sessionStorage.setItem(`${STORE}:${key}`, JSON.stringify(a)) : sessionStorage.removeItem(`${STORE}:${key}`); } catch { /* kept in memory only */ }
+};
+/** Drops every copy when someone else (or nobody) is signed in than when they were typed. */
+function answersBelongTo(who: string) {
+  try {
+    if ((sessionStorage.getItem(`${STORE}-who`) ?? '') === who) return;
+    for (const k of Object.keys(sessionStorage)) if (k.startsWith(`${STORE}:`)) sessionStorage.removeItem(k);
+    sessionStorage.setItem(`${STORE}-who`, who);
+  } catch { /* nothing was kept */ }
+}
 
 /** The link opened without a login, and there is something sent before: the way to the earlier answers. */
 const signForLast = (page: Answers) => !page.full && !signedIn && Object.keys(page.forms).length > 0 && h('p', { className: 'muted' }, `${t('signForLast')} `,
@@ -532,6 +562,7 @@ function control(q: Q, a: Answers, c: Ctx, redraw: () => void): Node {
     case 'select': {
       const el = h('select', {}, h('option', { value: '', textContent: t('choose') }), ...options().map(([id, lab]) => h('option', { value: id, textContent: lab, selected: id === v })));
       el.onchange = () => { set(el.value); redraw(); };
+      el.dataset.key = q.id;
       return el;
     }
     case 'one': case 'yesno': {
@@ -540,6 +571,7 @@ function control(q: Q, a: Answers, c: Ctx, redraw: () => void): Node {
       return h('div', { className: 'choices' }, ...opts.map(([id, lab]) => {
         const r = h('input', { type: 'radio', name: q.id, value: id, checked: v === id });
         r.onchange = () => { set(id); redraw(); };
+        r.dataset.key = `${q.id}:${id}`;
         return h('label', { className: 'tick' }, r, lab);
       }));
     }
@@ -548,12 +580,14 @@ function control(q: Q, a: Answers, c: Ctx, redraw: () => void): Node {
       return h('div', { className: 'choices' }, ...options().map(([id, lab]) => {
         const box = h('input', { type: 'checkbox', checked: list.includes(id) });
         box.onchange = () => { set(box.checked ? [...list.filter((x) => x !== id), id] : list.filter((x) => x !== id)); redraw(); };
+        box.dataset.key = `${q.id}:${id}`;
         return h('label', { className: 'tick' }, box, lab);
       }));
     }
     case 'tick': {
       const box = h('input', { type: 'checkbox', checked: v === true });
       box.onchange = () => { set(box.checked); redraw(); }; // a box ticked after "Send" loses its red frame at once
+      box.dataset.key = q.id;
       return h('label', { className: 'tick' }, box, tr(q.label));
     }
     default: {
@@ -569,6 +603,17 @@ const known = (q: Q, c: Ctx) => {
   const v = q.prefill?.(c);
   return v && (typeof v !== 'object' || (v.he && v.en)) ? v : undefined;
 };
+
+/** Ties a question's words to its control (or group of choices) and marks a missing one, for screen readers. */
+function labelled(q: Q, node: Node, bad: boolean) {
+  const el = node as HTMLElement;
+  if (q.type !== 'tick') {
+    if (el.tagName === 'DIV') el.setAttribute('role', q.type === 'one' || q.type === 'yesno' ? 'radiogroup' : 'group');
+    el.setAttribute('aria-labelledby', `q-${q.id}`);
+  }
+  if (bad) for (const x of el.matches('input, select, textarea') ? [el] : el.querySelectorAll('input, select, textarea')) x.setAttribute('aria-invalid', 'true');
+  return el;
+}
 
 function formView(token: string, page: Answers, f: Form) {
   const c: Ctx = { adult: page.adult, student: page, holder: page.holder, groups: page.groups ?? [], docs: page.docs ?? {} };
@@ -586,9 +631,11 @@ function formView(token: string, page: Answers, f: Form) {
     if (others._signed_by) others.signer = others._signed_by;
     others.s_birth ??= others.a_birth;
     others.f_phone ??= others.a_phone ?? others.p_phone;
+    const kept = storedAnswers(key);
     for (const s of f.sections) for (const q of s.qs) {
       if (before[q.id] !== undefined && !resigned(f, q)) a[q.id] = before[q.id];
       else if (others[q.id] !== undefined && (!resigned(f, q) || q.id === f.signer)) a[q.id] = others[q.id];
+      if (kept[q.id] !== undefined) a[q.id] = kept[q.id]; // typed before a reload
       if (known(q, c) !== undefined) a[q.id] = known(q, c); // always as the account has it now
       const v = q.prefill?.(c);
       if (a[q.id] === undefined && v && (typeof v !== 'object' || v.he || v.en)) a[q.id] = v;
@@ -597,6 +644,9 @@ function formView(token: string, page: Answers, f: Form) {
   }
   const a = stash[key];
   const box = h('div', { className: 'stack' });
+  const keep = () => { if (stash[key] === a) storeAnswers(key, a); };
+  box.addEventListener('input', keep);
+  box.addEventListener('change', keep);
   let tried = false;
   const draw = () => {
     const holes = new Set(tried ? missing(f, a, c).map((q) => q.id) : []);
@@ -610,10 +660,10 @@ function formView(token: string, page: Answers, f: Form) {
           ? h('p', {}, h('a', { href: `/${getLang()}/schedule/`, target: '_blank', rel: 'noopener', textContent: t('docSchedule') }))
           : docBox(t(({ doc_provider: 'docProvider', doc_offer: 'docOffer', doc_prices: 'docPrices', doc_terms: 'terms', doc_privacy: 'privacy' } as const)[d as 'doc_offer']), c.docs[d])),
         ...qs.map((q) => h('div', { className: `q${holes.has(q.id) ? ' need' : ''}` },
-          q.type !== 'tick' && h('p', { className: 'q-label' }, tr(q.label), !q.req && h('small', { textContent: ` (${t('optional')})` })),
+          q.type !== 'tick' && h('p', { className: 'q-label', id: `q-${q.id}` }, tr(q.label), !q.req && h('small', { textContent: ` (${t('optional')})` })),
           known(q, c) !== undefined
             ? h('p', { className: 'fixed', textContent: shownAnswer(q, known(q, c), getLang()), title: t('fixedHint') })
-            : control(q, a, c, draw),
+            : labelled(q, control(q, a, c, draw), holes.has(q.id)),
           q.id === f.signer && h('p', { className: 'sign-date' }, `${tr(W.signedOn)}: `, h('strong', { dir: 'ltr', textContent: dmy(today()) })),
           q.hint && h('small', { className: 'q-hint', textContent: tr(q.hint) }),
           q.stop && a[q.id] === q.stop[0] && note(tr(q.stop[1]), 'warn'),
@@ -626,7 +676,14 @@ function formView(token: string, page: Answers, f: Form) {
     form.onsubmit = async (e) => {
       e.preventDefault();
       tried = true;
-      if (missing(f, a, c).length || stopped(f, a, c)) return draw();
+      if (missing(f, a, c).length || stopped(f, a, c)) {
+        draw();
+        const bad = box.querySelector('.q.need');
+        bad?.scrollIntoView({ block: 'center' });
+        // Not a text field: focusing one would bring up the keyboard.
+        bad?.querySelector<HTMLElement>('input[type=radio], input[type=checkbox], select')?.focus({ preventScroll: true });
+        return;
+      }
       button.disabled = true;
       button.textContent = t('sending');
       // Only what was on screen goes: answers to questions that a later choice hid are dropped.
@@ -641,6 +698,7 @@ function formView(token: string, page: Answers, f: Form) {
         return draw();
       }
       delete stash[key];
+      storeAnswers(key, null);
       if (!page.full) (sentHere[token] ??= {})[f.code] = sent;
       box.replaceChildren(card(
         h('h2', { textContent: tr(f.title) }),
@@ -659,6 +717,10 @@ function formView(token: string, page: Answers, f: Form) {
       ));
       scrollTo(0, 0);
     };
+    // A tap on a choice redraws: opened documents stay open, the keyboard focus and the scroll stay where they were.
+    const held = box.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.key : undefined;
+    const opened = new Set([...box.querySelectorAll('details[open] > summary')].map((x) => x.textContent));
+    const y = scrollY;
     box.replaceChildren(
       card(h('p', { className: 'muted', textContent: f.code === 'hobby' ? nameIn(page) : `${nameIn(page)} · ${tr(W.appendix)}${f.num}` }), h('h1', { textContent: tr(f.title) }), f.intro && note(tr(f.intro)),
         page.adult && note(fill(t('adultHere'), { name: nameIn(page) }), 'warn'),
@@ -666,6 +728,10 @@ function formView(token: string, page: Answers, f: Form) {
         signForLast(page)),
       form
     );
+    if (!box.isConnected) return;
+    for (const x of box.querySelectorAll('summary')) if (opened.has(x.textContent)) (x.parentElement as HTMLDetailsElement).open = true;
+    if (held) box.querySelector<HTMLElement>(`[data-key="${CSS.escape(held)}"]`)?.focus({ preventScroll: true });
+    scrollTo(0, y);
   };
   draw();
   return box;
@@ -769,8 +835,24 @@ async function studentView(token: string, code?: string) {
 }
 
 // --- the page -------------------------------------------------------------------------
+/** Another language rebuilds the page: what is typed in the account's forms goes back in, by order. */
+async function redrawKeepingTyped() {
+  if (location.hash.startsWith('#/s/')) return render(); // the appendices keep their answers themselves (stash)
+  const fields = () => [...view.querySelectorAll<HTMLInputElement>('form input, form select, form textarea')];
+  const shape = (xs: HTMLInputElement[]) => xs.map((x) => x.type).join();
+  const before = fields();
+  const values = before.map((x) => ({ value: x.value, checked: x.checked }));
+  const was = shape(before);
+  await render();
+  const after = fields();
+  if (shape(after) !== was) return;
+  after.forEach((x, i) => (x.type === 'radio' || x.type === 'checkbox' ? (x.checked = values[i].checked) : (x.value = values[i].value)));
+  // A date of birth decides what else the student form asks.
+  for (const x of after) if (x.type === 'date') x.dispatchEvent(new Event('change'));
+}
+
 async function render() {
-  document.getElementById('langs')!.replaceChildren(...LANGS.map((x) => h('button', { type: 'button', textContent: x === 'he' ? 'עב' : x.toUpperCase(), lang: x, ariaPressed: String(x === getLang()), onclick: () => { setLang(x); render(); } })));
+  document.getElementById('langs')!.replaceChildren(...LANGS.map((x) => h('button', { type: 'button', textContent: x === 'he' ? 'עב' : x.toUpperCase(), lang: x, ariaPressed: String(x === getLang()), onclick: () => { setLang(x); redrawKeepingTyped(); } })));
   signOutBtn.hidden = !signedIn;
   (signOutBtn.querySelector('b') ?? signOutBtn).textContent = crmT('signOut');
   const [, route, token, code] = location.hash.split('/');
@@ -821,5 +903,7 @@ db!.auth.onAuthStateChange((event, session) => {
   const who = session?.user.id ?? null;
   if (who === signedIn && event !== 'PASSWORD_RECOVERY') return;
   signedIn = who;
+  answersBelongTo(who ?? '');
+  for (const k of Object.keys(stash)) delete stash[k];
   setTimeout(render);
 });

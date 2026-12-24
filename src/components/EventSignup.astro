@@ -15,7 +15,7 @@ import { SITE } from '../lib/site';
 <html lang="he" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#17224a" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -31,7 +31,7 @@ import { SITE } from '../lib/site';
       .su-top img { display: block; width: 132px; height: auto; margin-inline: auto; }
       .su-langs { display: flex; justify-content: center; gap: 6px; margin-block-start: 14px; }
       .su-langs button {
-        font: inherit; font-size: 0.8rem; font-weight: 600; padding: 4px 12px; border-radius: 999px; cursor: pointer;
+        font: inherit; font-size: 0.8rem; font-weight: 600; padding: 4px 12px; min-height: 44px; min-width: 44px; border-radius: 999px; cursor: pointer;
         border: 1px solid rgba(255, 255, 255, 0.35); background: transparent; color: #fff;
       }
       .su-langs button[aria-pressed='true'] { background: #fff; color: var(--su-accent, var(--color-navy-900)); border-color: #fff; }
@@ -50,7 +50,7 @@ import { SITE } from '../lib/site';
       .su-form label { display: grid; gap: 5px; font-size: 0.88rem; font-weight: 600; }
       .su-opt { font-weight: 400; color: var(--color-ink-soft); }
       .su-form input, .su-form textarea {
-        font: inherit; padding: 0.75em 0.9em; border: 1px solid var(--color-silver-300); border-radius: var(--radius-md);
+        font: inherit; font-size: 1rem; padding: 0.75em 0.9em; border: 1px solid var(--color-silver-300); border-radius: var(--radius-md);
         background: var(--color-surface); width: 100%; box-sizing: border-box;
       }
       .su-form textarea { resize: vertical; }
@@ -60,7 +60,7 @@ import { SITE } from '../lib/site';
         background: var(--su-accent, var(--color-navy-900)); color: var(--su-on, #fff);
       }
       .su-form button:disabled { opacity: 0.6; cursor: default; }
-      .su-form select { font: inherit; padding: 0.75em 0.9em; border: 1px solid var(--color-silver-300); border-radius: var(--radius-md); background: var(--color-surface); }
+      .su-form select { font: inherit; font-size: 1rem; padding: 0.75em 0.9em; border: 1px solid var(--color-silver-300); border-radius: var(--radius-md); background: var(--color-surface); }
       .su-form label.su-tick { display: flex; gap: 10px; align-items: flex-start; font-weight: 500; }
       .su-tick input { width: 1.4rem; height: 1.4rem; flex: none; margin: 0; }
       .su-counter { display: flex; gap: 8px; align-items: center; }
@@ -106,6 +106,7 @@ import { SITE } from '../lib/site';
     <script>
       import { createClient } from '@supabase/supabase-js';
       import { SUPABASE_URL, SUPABASE_KEY } from '../lib/crmConfig';
+      import '../lib/keyboard';
 
       type Lang = 'he' | 'ru' | 'en';
       type Row = Record<string, any>;
@@ -180,6 +181,17 @@ import { SITE } from '../lib/site';
       let people: Row[] | null = null; // a signed-in family's students; null = a visitor
       let waiting = false; // signed in, but the family is not let in yet
       let outcome: Key | null = null;
+      let sending = false;
+      /** What was typed, by field key: draw() rebuilds the page (a failed sign-up, another language) and puts it back. */
+      const typed = new Map<string, string | boolean>();
+      function keepValue(key: string, el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement) {
+        const v = typed.get(key);
+        const tick = el instanceof HTMLInputElement && el.type === 'checkbox';
+        if (v !== undefined) tick ? ((el as HTMLInputElement).checked = !!v) : (el.value = String(v));
+        const save = () => typed.set(key, tick ? (el as HTMLInputElement).checked : el.value);
+        el.addEventListener('input', save);
+        el.addEventListener('change', save);
+      }
 
       const plus = (time: string, mins: number) => {
         const [h, m] = time.split(':').map(Number);
@@ -194,7 +206,7 @@ import { SITE } from '../lib/site';
       const nameOf = (p: Row) => (lang === 'he' ? p.full_name : p.full_name_en || p.full_name);
 
       /** One of the event's own fields: its label (to put on the page) and how to read the answer. */
-      function makeField(f: Row) {
+      function makeField(f: Row, owner = '') {
         const title = f.label?.[lang] || f.label?.he || f.label?.ru || f.label?.en || '';
         const req = !!f.required;
         const ltrIn = (props: Record<string, unknown>) => el('input', { dir: 'ltr', required: req, ...props });
@@ -208,8 +220,8 @@ import { SITE } from '../lib/site';
             input = el('input', { type: 'text', lang: l, dir: l === 'he' ? 'rtl' : 'ltr', maxLength: 80, required: req, autocomplete: l === lang ? 'name' : 'off' });
             break;
           }
-          case 'phone': input = ltrIn({ type: 'tel', inputMode: 'tel', maxLength: 30 }); break;
-          case 'email': input = ltrIn({ type: 'email', maxLength: 120 }); break;
+          case 'phone': input = ltrIn({ type: 'tel', inputMode: 'tel', maxLength: 30, autocomplete: 'tel' }); break;
+          case 'email': input = ltrIn({ type: 'email', maxLength: 120, autocomplete: 'email' }); break;
           case 'id': input = ltrIn({ type: 'text', minLength: 5, maxLength: 20, autocomplete: 'off' }); break;
           case 'date': input = ltrIn({ type: 'date' }); break;
           case 'yesno': input = el('input', { type: 'checkbox', required: req }); break;
@@ -227,6 +239,7 @@ import { SITE } from '../lib/site';
           }
           default: input = el('input', { type: 'text', maxLength: 200, required: req });
         }
+        keepValue(`${owner}:${f.key}`, input);
         const label = f.type === 'yesno'
           ? el('label', { className: 'su-tick' }, input, el('span', {}, title))
           : el('label', {}, el('span', {}, title, !req && optional()), shown ?? input);
@@ -237,8 +250,9 @@ import { SITE } from '../lib/site';
 
       /** A visitor: the event's own fields (names, phone, email too), a partner when the event takes couples. */
       function guestForm(button: HTMLButtonElement) {
-        const partner = el('input', { type: 'text', maxLength: 80, placeholder: t('partner') });
-        const fields = (event!.fields ?? []).map(makeField);
+        const partner = el('input', { type: 'text', maxLength: 80, placeholder: t('partner'), autocomplete: 'off' });
+        keepValue('partner', partner);
+        const fields = (event!.fields ?? []).map((f: Row) => makeField(f));
         const trap = el('input', { type: 'text', name: 'website', tabIndex: -1, autocomplete: 'off' }); // people don't see it; scripts fill it
         const parts = [
           ...fields.map((f: Row) => f.label),
@@ -259,6 +273,7 @@ import { SITE } from '../lib/site';
       /** A signed-in family: which students, a partner, and only what their cards don't hold. */
       function familyForm(button: HTMLButtonElement) {
         const ticks = people!.map((p) => el('input', { type: 'checkbox', checked: people!.length === 1, value: p.id }));
+        ticks.forEach((x) => keepValue(`tick:${x.value}`, x));
         const extra = el('div', { className: 'su-who' });
         const KNOWN: Record<string, string> = { id: 'has_id', email: 'has_email', phone: 'has_phone' };
         let seatsNow: () => number | null = () => null;
@@ -267,7 +282,7 @@ import { SITE } from '../lib/site';
         const drawExtra = () => {
           const chosen = people!.filter((_, i) => ticks[i].checked);
           const groups = chosen.map((p) => {
-            const fields = (event!.fields ?? []).filter((f: Row) => !(/^name_/.test(f.type) || (KNOWN[f.type] && p[KNOWN[f.type]]))).map(makeField);
+            const fields = (event!.fields ?? []).filter((f: Row) => !(/^name_/.test(f.type) || (KNOWN[f.type] && p[KNOWN[f.type]]))).map((f: Row) => makeField(f, p.id));
             return { p, fields, node: fields.length > 0 && el('div', { className: 'su-group' }, chosen.length > 1 && el('h3', { textContent: nameOf(p), dir: 'auto' }), ...fields.map((f: Row) => f.label)) };
           });
           // A couple: only when one student comes; their partner from the card, or a name.
@@ -276,7 +291,9 @@ import { SITE } from '../lib/site';
             el('option', { value: '', textContent: t('alone') }),
             one?.partner_id && el('option', { value: 'card', textContent: t('withPartner').replace('{name}', lang === 'he' ? one.partner_he : one.partner) }),
             el('option', { value: 'guest', textContent: t('withGuest') }));
-          const pname = el('input', { type: 'text', maxLength: 80, ariaLabel: t('partner'), placeholder: t('partner'), hidden: true });
+          const pname = el('input', { type: 'text', maxLength: 80, ariaLabel: t('partner'), placeholder: t('partner'), autocomplete: 'off' });
+          if (one) { keepValue(`how:${one.id}`, how); keepValue(`pname:${one.id}`, pname); }
+          pname.hidden = how.value !== 'guest';
           how.onchange = () => (pname.hidden = how.value !== 'guest');
           kindNow = () => (how.value === 'guest' ? 'guest' : how.value === 'card' ? 'studio' : 'none');
           extra.replaceChildren(...groups.map((g) => g.node).filter((x): x is HTMLElement => !!x), ...(event!.pairs && one ? [el('label', {}, t('partner'), how), pname] : []));
@@ -322,12 +339,14 @@ import { SITE } from '../lib/site';
         const evTitle = event.titles?.[lang] || event.title;
         document.title = `${evTitle} — ETUDE`;
 
-        const button = el('button', { type: 'submit', textContent: t('signUp') });
+        const button = el('button', { type: 'submit', textContent: t(sending ? 'sending' : 'signUp'), disabled: sending });
         const { parts, send, seats, partnerKind } = family ? familyForm(button) : guestForm(button);
         const form = el('form', { className: 'su-form' }, ...parts.filter((x): x is HTMLElement => !!x),
           !family && el('p', { className: 'su-note' }, `${t('pay')} ${t('consent')} `, el('a', { href: `/${lang}/privacy/`, target: '_blank', rel: 'noopener', textContent: t('privacy') })));
         form.onsubmit = async (ev) => {
           ev.preventDefault();
+          if (sending) return;
+          sending = true;
           button.disabled = true;
           button.textContent = t('sending');
           try {
@@ -337,7 +356,11 @@ import { SITE } from '../lib/site';
           } catch {
             outcome = 'error';
           }
+          sending = false;
+          const failed = !['ok', 'already', 'waitlist'].includes(outcome!);
+          if (!failed) typed.clear();
           draw();
+          if (failed) card.querySelector('.su-msg')?.scrollIntoView({ block: 'center' });
         };
 
         const settled = outcome === 'ok' || outcome === 'already' || outcome === 'waitlist';
@@ -404,7 +427,7 @@ import { SITE } from '../lib/site';
           ),
           description && el('p', { className: 'su-desc', dir: 'auto', textContent: description }),
           family && el('p', { className: 'su-note', textContent: t('signedAs') }),
-          outcome && el('p', { className: `su-msg ${settled ? 'good' : 'bad'}`, textContent: t(outcome === 'waitlist' && family ? 'waitlistApp' : outcome).replace('{when}', whenText(event)) }),
+          outcome && el('p', { className: `su-msg ${settled ? 'good' : 'bad'}`, role: settled ? 'status' : 'alert', textContent: t(outcome === 'waitlist' && family ? 'waitlistApp' : outcome).replace('{when}', whenText(event)) }),
           !outcome && closed && el('p', { className: 'su-msg', textContent: t('closed') }),
           !settled && !closed && full && el('p', { className: 'su-note', textContent: t('fullNote') }),
           !settled && !closed && signIn && el('div', { className: 'su-member' },

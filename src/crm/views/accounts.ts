@@ -47,7 +47,8 @@ export async function accountsView() {
     const tools = h('td', { className: 'actions' });
     /** Swap the two buttons for one field and a confirm button. */
     const ask = (label: Key, type: string, send: (value: string) => Promise<boolean>) => {
-      const field = h('input', { type, placeholder: t(label), ariaLabel: t(label), autocomplete: 'off', dir: 'ltr' });
+      const field = h('input', { type, placeholder: t(label), ariaLabel: t(label), autocomplete: type === 'text' ? 'new-password' : 'off', autocapitalize: 'off', spellcheck: false, dir: 'ltr' });
+      field.setAttribute('autocorrect', 'off'); // a phone must not "correct" a password
       tools.replaceChildren(h('div', { className: 'row' }, field, h('button', { type: 'button', className: 'primary', textContent: t('save'), onclick: async () => {
         if (field.value.trim() && (await send(field.value.trim()))) nav.refresh();
       } })));
@@ -92,7 +93,8 @@ export async function accountsView() {
 
   // A new login: the email they sign in with, a first password to hand them, a name and what they may do.
   const email = h('input', { type: 'email', placeholder: t('email'), required: true, autocomplete: 'off', dir: 'ltr' });
-  const password = h('input', { type: 'text', placeholder: t('firstPassword'), required: true, minLength: 8, autocomplete: 'off', dir: 'ltr' });
+  const password = h('input', { type: 'text', placeholder: t('firstPassword'), required: true, minLength: 8, autocomplete: 'new-password', autocapitalize: 'off', spellcheck: false, dir: 'ltr' });
+  password.setAttribute('autocorrect', 'off');
   const name = h('input', { type: 'text', placeholder: t('name'), required: true });
   const chosen = new Set<string>();
   const roleButtons = ROLES.filter((r) => r !== 'client' && (r !== 'owner' || iAmOwner)).map((r) => {

@@ -127,7 +127,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
 <html lang="he" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#17224a" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -302,6 +302,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
 
     <script>
       import { weekOf, type TimetableItem } from '../../lib/timetable';
+      import '../../lib/keyboard';
       import { watchForChanges } from '../../lib/freshness';
       import { pushInit, followClicks } from '../../lib/pushClick';
       import { fitCards, weekGrid } from '../../lib/weekGrid';
@@ -780,31 +781,31 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
         $('reqForm').innerHTML = `
           <fieldset class="sa-choices sa-choices--type"><legend>${t.reqType}</legend>
             ${radio('type', 'private', t.private, icon('dance'))}${radio('type', 'rental', t.rental, icon('home'))}
-            <p class="sa-err" data-err="type" hidden>${t.pickOne}</p></fieldset>
-          <label class="sa-field"><span>${t.fullName}</span><input name="name" autocomplete="name" required minlength="2" value="${esc(req.name)}" /><small class="sa-err" hidden>${t.nameBad}</small></label>
-          <label class="sa-field"><span>${t.phone}</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" required value="${esc(req.phone)}" /><small class="sa-err" hidden>${t.phoneBad}</small></label>
+            <p class="sa-err" role="alert" data-err="type" hidden>${t.pickOne}</p></fieldset>
+          <label class="sa-field"><span>${t.fullName}</span><input name="name" autocomplete="name" required minlength="2" value="${esc(req.name)}" /><small class="sa-err" role="alert" hidden>${t.nameBad}</small></label>
+          <label class="sa-field"><span>${t.phone}</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" required value="${esc(req.phone)}" /><small class="sa-err" role="alert" hidden>${t.phoneBad}</small></label>
           <div data-show="private" hidden>
             <fieldset class="sa-choices"><legend>${t.trainer}</legend>
               ${data.request.trainers.map((x) => radio('trainer', x.id, x.name[lang])).join('')}
-              <p class="sa-err" data-err="trainer" hidden>${t.pickOne}</p></fieldset>
+              <p class="sa-err" role="alert" data-err="trainer" hidden>${t.pickOne}</p></fieldset>
             <fieldset class="sa-choices sa-choices--row"><legend>${t.length}</legend>
               ${LENGTHS.map((m) => radio('length', m, `${m} ${t.min}`)).join('')}
-              <p class="sa-err" data-err="length" hidden>${t.pickOne}</p></fieldset>
+              <p class="sa-err" role="alert" data-err="length" hidden>${t.pickOne}</p></fieldset>
             <div class="sa-pair">
-              <label class="sa-field"><span>${t.date}</span><input name="pdate" type="date" required min="${today()}" value="${esc(req.pdate)}" /><small class="sa-err" hidden>${t.dateBad}</small></label>
-              <label class="sa-field"><span>${t.time}</span><select name="ptime" required>${opts(req.ptime, halfHours())}</select><small class="sa-err" hidden>${t.pickOne}</small></label>
+              <label class="sa-field"><span>${t.date}</span><input name="pdate" type="date" required min="${today()}" value="${esc(req.pdate)}" /><small class="sa-err" role="alert" hidden>${t.dateBad}</small></label>
+              <label class="sa-field"><span>${t.time}</span><select name="ptime" required>${opts(req.ptime, halfHours())}</select><small class="sa-err" role="alert" hidden>${t.pickOne}</small></label>
             </div>
           </div>
           <div data-show="rental" hidden>
-            <label class="sa-field"><span>${t.date}</span><input name="date" type="date" required min="${today()}" value="${esc(req.date)}" /><small class="sa-err" hidden>${t.dateBad}</small></label>
+            <label class="sa-field"><span>${t.date}</span><input name="date" type="date" required min="${today()}" value="${esc(req.date)}" /><small class="sa-err" role="alert" hidden>${t.dateBad}</small></label>
             <div class="sa-pair">
               <label class="sa-field"><span>${t.from}</span><select name="from" required>${opts(req.from, hs.slice(0, -1))}</select></label>
               <label class="sa-field"><span>${t.to}</span><select name="to" required>${opts(req.to, hs.slice(1))}</select></label>
             </div>
-            <p class="sa-err" data-err="time" hidden>${t.toBad}</p>
+            <p class="sa-err" role="alert" data-err="time" hidden>${t.toBad}</p>
             <fieldset class="sa-choices"><legend>${t.hall}</legend>
               ${data.request.halls[lang].map((h, i) => radio('hall', String(i), h)).join('')}
-              <p class="sa-err" data-err="hall" hidden>${t.pickOne}</p></fieldset>
+              <p class="sa-err" role="alert" data-err="hall" hidden>${t.pickOne}</p></fieldset>
           </div>
           <label class="sa-field"><span>${t.note}</span><textarea name="note" rows="3" dir="auto">${esc(req.note)}</textarea></label>
           <button type="submit" class="btn btn--big">${t.continue}${icon('next', 'ic--flip')}</button>`;
@@ -824,7 +825,8 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
         const bad: HTMLElement[] = [];
         const mark = (el: HTMLElement, ok: boolean, err?: HTMLElement | null) => {
           (err ?? el.closest('.sa-field')?.querySelector<HTMLElement>('.sa-err'))?.toggleAttribute('hidden', ok);
-          if (!ok) bad.push(el);
+          if (ok) el.removeAttribute('aria-invalid');
+          else { el.setAttribute('aria-invalid', 'true'); bad.push(el); }
         };
         const field = (n: string) => f.elements.namedItem(n) as HTMLInputElement;
         const errOf = (k: string) => f.querySelector<HTMLElement>(`[data-err="${k}"]`);
@@ -868,7 +870,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
         if (reqStep === 'summary')
           $('reqSummary').innerHTML = `<h2>${t.sumTitle}</h2>${rowsHtml(reqRows(lang))}
             <p class="sa-note">${icon('info')}<span>${esc(t.reqOnly)}</span></p>
-            <p class="sa-err" id="reqErr" hidden></p>
+            <p class="sa-err" role="alert" id="reqErr" hidden></p>
             <div class="sa-row sa-row--end">
               <button type="button" class="btn btn--ghost" data-req="edit">${icon('edit')}${t.editReq}</button>
               <button type="button" class="btn btn--big" data-req="send">${icon('send', 'ic--flip')}${t.send}</button>
@@ -882,6 +884,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
         if (el.name in req) (req as Record<string, string>)[el.name] = el.value;
         if (el.name === 'type') showReqType();
         el.closest('.sa-field, fieldset')?.querySelector<HTMLElement>('.sa-err')?.setAttribute('hidden', '');
+        el.closest('.sa-field, fieldset')?.querySelector('[aria-invalid]')?.removeAttribute('aria-invalid');
         if (el.name === 'from' || el.name === 'to') $('reqForm').querySelector('[data-err="time"]')?.setAttribute('hidden', '');
       });
       $('reqForm').addEventListener('submit', (e) => {
@@ -1061,7 +1064,11 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
         $('menuBtn').setAttribute('aria-expanded', String(open));
         $('menuShade').hidden = !open;
       };
-      $('menuBtn').addEventListener('click', () => menu(!$('nav').classList.contains('open')));
+      $('menuBtn').addEventListener('click', () => {
+        const open = !$('nav').classList.contains('open');
+        menu(open);
+        if (open) $('nav').querySelector('a')?.focus();
+      });
       $('menuShade').addEventListener('click', () => menu(false));
       $('nav').addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a')) menu(false); });
       // Sign out: the account (if any), this phone's push link and the remembered studio code.
@@ -1069,12 +1076,14 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
         if (!confirm(t.logoutAsk)) return;
         menu(false);
         familyUser = null;
+        // Half-typed form answers kept by the account page (src/crm/family.ts) go with the login.
+        try { for (const k of Object.keys(sessionStorage)) if (k.startsWith('etude-stash')) sessionStorage.removeItem(k); } catch {}
         try { push?.logout?.(); } catch {}
         await crm?.auth.signOut().catch(() => {});
         store.set('etude-student', null);
         location.replace(location.pathname + location.search);
       });
-      addEventListener('keydown', (e) => { if (e.key === 'Escape') menu(false); });
+      addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('nav').classList.contains('open')) { menu(false); $('menuBtn').focus(); } });
       // Refresh: the newest app and data (the offline worker asks the network first).
       $('refreshBtn').addEventListener('click', () => {
         $('refreshBtn').classList.add('is-spinning');
@@ -1488,7 +1497,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
       .sa-alert > span { flex: 1; display: grid; gap: 2px; min-inline-size: 0; }
       .sa-alert small { font-size: 0.8rem; opacity: 0.85; }
       .sa-alert b { overflow-wrap: anywhere; }
-      .sa-alert--notice small { text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; color: #ffd34d; opacity: 1; }
+      .sa-alert--notice small { font-weight: 700; color: #ffd34d; opacity: 1; }
       #important .sa-alert { margin-block-end: 12px; }
       .sa-alert--pay { background: #fff4dc; color: #5a3d00; border: 1px solid #f0c674; }
       .sa-alert--pay.is-late { background: #fde8e6; color: #7a1d16; border-color: #eab8b3; }
@@ -1504,7 +1513,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
       .sa-timer b { font: 800 1.9rem 'Montserrat', sans-serif; font-variant-numeric: tabular-nums; }
       .sa-timer small { font-size: 0.72rem; font-weight: 600; opacity: 0.8; }
       .sa-timer--today b { font-size: 1rem; }
-      .sa-badge { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.85rem; color: #b3261e; }
+      .sa-badge { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 0.85rem; color: #b3261e; }
       .sa-badge--pay { color: #8a5a00; }
       .sa-pay h2 { display: flex; align-items: center; gap: 8px; }
       .sa-pay .hint .ic { margin-inline-end: 4px; }
@@ -1518,7 +1527,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
       .hol__text b { font-size: 1.1rem; }
       .hol--memorial { background: #3a3e48; }
       .hol--memorial .hol__icons, .hol--quiet .hol__icons { color: #e4e6ec; }
-      .sa-bday { display: flex; gap: 14px; align-items: center; background: linear-gradient(135deg, #fff4dc, #fde8f0); border-color: #f0c674; }
+      .sa-bday { display: flex; gap: 14px; align-items: center; background: #fff4dc; border-color: #f0c674; }
       .sa-bday > .ic { inline-size: 48px; block-size: 48px; color: #c2185b; }
       .sa-bday h2 { margin: 0 0 4px; }
       .sa-bday p { font-weight: 700; font-size: 1.05rem; color: var(--color-navy-900); }

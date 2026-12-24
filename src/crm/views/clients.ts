@@ -7,7 +7,7 @@ import { alike } from '../../lib/nameMatch';
 import { registrationCard, attention, regWord, formFacts } from './registration';
 import { exportCard } from './export';
 import { notifyCard, notifyMany } from './notify';
-import { db, h, get, ok, nav, input, number, checkbox, select, field, tick, sureButton, flash, money, ltr, telLink, pctOf, today, fillThisMonth, studentPicker, studentLabel, forgetHints, type Row, keep, nameIn, discountField, discountText, ico, iconNodes } from '../ui';
+import { db, h, get, ok, nav, input, number, checkbox, select, field, tick, sureButton, flash, money, ltr, telLink, pctOf, today, fillThisMonth, studentPicker, studentLabel, forgetHints, type Row, keep, nameIn, discountField, discountText, ico, iconNodes, once, refreshWhenIdle } from '../ui';
 
 const digits = (s: string) => s.replace(/\D/g, '').replace(/^972/, '0');
 /** The list's view (families or students) and sort order, kept while the CRM is open. */
@@ -184,10 +184,13 @@ export async function clientsView() {
     form.hidden = !form.hidden;
     if (!form.hidden) name.focus();
   } });
-  form.onsubmit = async (e) => {
+  form.onsubmit = (e) => {
     e.preventDefault();
-    const row = await get<Row>(db!.from('clients').insert({ full_name: name.value.trim(), phone: phone.value.trim() }).select('id').single());
-    location.hash = `#/client/${row.id}`;
+    once(e.submitter as HTMLButtonElement, async () => {
+      const row = await get<Row>(db!.from('clients').insert({ full_name: name.value.trim(), phone: phone.value.trim() }).select('id').single());
+      form.inert = true;
+      location.hash = `#/client/${row.id}`;
+    });
   };
 
   return h('div', { className: 'stack' },
@@ -232,7 +235,7 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
   const set = async (table: string, row: Row, patch: Row, redraw = false) => {
     const done = await ok(db!.from(table).update(patch).eq('id', row.id));
     if (done) Object.assign(row, patch);
-    if (done && redraw) nav.refresh();
+    if (done && redraw) refreshWhenIdle();
     return done;
   };
   /** A name can't be saved empty: put the old one back. */
@@ -299,7 +302,7 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
           flash(t('commentRequired'), true);
           return note.focus();
         }
-        if (await ok(db!.from('charges').update({ amount: Number(amount.value), manual: true, comment: note.value.trim() }).eq('id', c.id))) nav.refresh();
+        if (await ok(db!.from('charges').update({ amount: Number(amount.value), manual: true, comment: note.value.trim() }).eq('id', c.id))) refreshWhenIdle();
       };
       return h('tr', {},
         h('td', {}, c.month ? h('a', { href: `#/month/${c.month.slice(0, 7)}`, textContent: c.month.slice(0, 7) }) : ltr(c.day ?? '')),
@@ -317,20 +320,22 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
 
     // Charge one month: by the price list if the amount is left as suggested, else by hand with a reason.
     const newMonth = h('input', { type: 'month', value: today().slice(0, 7), required: true });
-    const newAmount = h('input', { type: 'number', step: 'any', min: 0, className: 'num', value: q?.amount ?? '', required: true });
+    const newAmount = h('input', { type: 'number', inputMode: 'decimal', step: 'any', min: 0, className: 'num', value: q?.amount ?? '', required: true });
     const newNote = h('input', { type: 'text' });
     const addCharge = h('form', { className: 'row add-charge' }, field(t('month'), newMonth), field(t('amount'), newAmount), field(t('comment'), newNote), h('button', { type: 'submit', textContent: t('addCharge') }));
     const hint = h('p', { className: 'muted', textContent: t('addChargeHint') });
-    addCharge.onsubmit = async (e) => {
+    addCharge.onsubmit = (e) => {
       e.preventDefault();
-      const value = Number(newAmount.value);
-      const listed = byPriceList && value === Number(q!.amount) && !newNote.value.trim();
-      if (!listed && !newNote.value.trim()) {
-        flash(t('commentRequired'), true);
-        return newNote.focus();
-      }
-      const line = listed ? byPriceList : { amount: value, manual: true, comment: newNote.value.trim(), description: q?.description ?? '', list_amount: q?.list_amount ?? null };
-      if (await ok(db!.from('charges').insert({ student_id: s.id, kind: 'membership', month: `${newMonth.value}-01`, ...line }))) nav.refresh();
+      once(e.submitter as HTMLButtonElement, async () => {
+        const value = Number(newAmount.value);
+        const listed = byPriceList && value === Number(q!.amount) && !newNote.value.trim();
+        if (!listed && !newNote.value.trim()) {
+          flash(t('commentRequired'), true);
+          return newNote.focus();
+        }
+        const line = listed ? byPriceList : { amount: value, manual: true, comment: newNote.value.trim(), description: q?.description ?? '', list_amount: q?.list_amount ?? null };
+        if (await ok(db!.from('charges').insert({ student_id: s.id, kind: 'membership', month: `${newMonth.value}-01`, ...line }))) await nav.refresh();
+      });
     };
 
     // A folded part of the card; open or closed is remembered over redraws.
@@ -349,7 +354,7 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
         field(t('birthDate'), input(s.birth_date, (v) => upd({ birth_date: v || null }), { type: 'date' })),
         field(t('phone'), input(s.phone, (v) => upd({ phone: v }), { type: 'tel' })),
         field(t('email'), input(s.email, (v) => upd({ email: v }), { type: 'email', dir: 'ltr' })),
-        field(t('idNumber'), input(s.id_number, (v) => upd({ id_number: v }), { dir: 'ltr' })),
+        field(t('idNumber'), input(s.id_number, (v) => upd({ id_number: v }), { dir: 'ltr', inputMode: 'numeric' })),
         field(t('address'), input(s.address, (v) => upd({ address: v }))),
         field(t('level'), input(s.level, (v) => upd({ level: v }))),
         // A couple: the two point at each other, and a private lesson for one offers the other.
@@ -369,15 +374,13 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
         ...mine.map((e) => h('span', { className: 'chip' },
           groups.find((g) => g.id === e.group_id)?.name ?? '?',
           select([1, 2, 3, 4, 5].map((n) => [String(n), `${n}× ${t('perWeek')}`]), String(e.per_week), async (v) => {
-            if (await ok(db!.from('enrollments').update({ per_week: Number(v) }).eq('id', e.id))) nav.refresh();
-          }),
-          h('button', { type: 'button', className: 'x', textContent: '×', title: t('remove'), ariaLabel: t('remove'), onclick: async () => {
-            if (await ok(db!.from('enrollments').delete().eq('id', e.id))) nav.refresh();
-          } })
+            if (await ok(db!.from('enrollments').update({ per_week: Number(v) }).eq('id', e.id))) refreshWhenIdle();
+          }, { ariaLabel: t('perWeek') }),
+          sureButton('×', async () => { if (await ok(db!.from('enrollments').delete().eq('id', e.id))) nav.refresh(); }, { className: 'x', title: t('remove'), ariaLabel: t('remove') })
         )),
         free.length > 0 && select([['', t('addGroup')], ...free.map((g): [string, string] => [g.id, g.name])], '', async (v) => {
           if (v && (await ok(db!.from('enrollments').insert({ student_id: s.id, group_id: v })))) nav.refresh();
-        })
+        }, { ariaLabel: t('addGroup') })
       ),
       h('div', { className: 'row' },
         field(t('studentKind'), select([['regular', t('kindRegular')], ['hobby', t('kindHobby')]], s.kind ?? 'regular', (v) => upd({ kind: v }, true), { ariaLabel: t('studentKind') })),
@@ -411,16 +414,16 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
     );
   };
 
-  const addStudent = async (row: Row) => {
-    if (await ok(db!.from('students').insert({ client_id: client.id, ...row }))) nav.refresh();
-  };
+  const addStudent = (button: EventTarget | null, row: Row) => once(button as HTMLButtonElement, async () => {
+    if (await ok(db!.from('students').insert({ client_id: client.id, ...row }))) await nav.refresh();
+  });
   const newName = h('input', { type: 'text', placeholder: t('name'), required: true });
   const addForm = h('form', { className: 'row' }, newName, h('button', { type: 'submit', textContent: t('addStudent') }),
-    !students.length && h('button', { type: 'button', textContent: t('clientIsStudent'), onclick: () => addStudent({ full_name: client.full_name, phone: client.phone }) })
+    !students.length && h('button', { type: 'button', textContent: t('clientIsStudent'), onclick: (e: Event) => addStudent(e.currentTarget, { full_name: client.full_name, phone: client.phone }) })
   );
   addForm.onsubmit = (e) => {
     e.preventDefault();
-    addStudent({ full_name: newName.value.trim() });
+    addStudent(e.submitter, { full_name: newName.value.trim() });
   };
 
   // Three tabs, so the page isn't one long scroll: details, money, students.

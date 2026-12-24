@@ -212,11 +212,12 @@ body.embed .crm { max-width: none; }
   .field.wide { grid-column: auto; }
   .doc-row { align-items: stretch; }
   .doc-row > .btn { flex: 1 1 100%; text-align: center; }
-  .crm input, .crm select, .crm textarea { font-size: 16px; } /* no zoom-in on iPhone */
   .crm .card { padding: 14px; }
   .q { padding-block: 0.5rem; }
   .choices .tick { padding: 0.4rem 0; }
 }
+
+@media (max-width: 600px), (pointer: coarse) { .crm :is(input, select, textarea) { font-size: 16px; } } /* no zoom-in on iPhone, also on its side */
 
 .sign-date { margin: 0; font-size: 0.9rem; color: var(--color-ink-soft); }
 
@@ -294,6 +295,7 @@ body.embed .crm { max-width: none; }
 .tile strong { font-size: 1.6rem; color: var(--color-navy-900); }
 .tile small { color: var(--color-ink-soft); }
 .tile.warn-tile { border-color: #e0a800; box-shadow: inset 4px 0 0 #e0a800; }
+[dir='rtl'] .tile.warn-tile { box-shadow: inset -4px 0 0 #e0a800; }
 .bars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.5rem; align-items: end; block-size: 11rem; }
 .bar { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; block-size: 100%; text-decoration: none; color: var(--color-ink); }
 .bar-fill { align-self: end; inline-size: 70%; min-block-size: 2px; border-radius: 6px 6px 0 0; background: var(--color-blue-600); }
@@ -364,7 +366,13 @@ body.embed .crm { max-width: none; }
   .crm a.tel { display: inline-block; padding-block: 0.8rem; }
   .crm a.btn { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
   .crm { font-size: 1rem; }
-  .crm button.x, .crm .langs button { min-block-size: 0; }
+  .crm .langs button { min-block-size: 0; }
+  .crm button.x { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+  .crm .picker > input { padding-inline-end: 2.9rem; }
+  .crm .picker > .x { inset-inline-end: 0; }
+  .subtabs a { display: inline-flex; align-items: center; min-block-size: 2.75rem; box-sizing: border-box; }
+  /* Above the bar of tabs, not behind it. */
+  .status { z-index: 31; inset-block-end: calc(4.6rem + env(safe-area-inset-bottom)); }
   .crm h1 { font-size: 1.2rem; }
 
   /* Filters fold under one line. */
@@ -570,3 +578,6 @@ body.family-page details > summary { cursor: pointer; font-weight: 600; min-heig
 .week-pick-input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; opacity: 0; pointer-events: none; border: 0; padding: 0; }
 .week-pick-hit { position: absolute; inset: 0; }
 @media (pointer: coarse) { .week-pick-input { pointer-events: auto; } .week-pick-hit { display: none; } }
+
+/* These screens redraw after every save and put the scroll back: at once, not sliding there (global.css has it smooth). */
+html:has(body .crm, body.crm) { scroll-behavior: auto; }

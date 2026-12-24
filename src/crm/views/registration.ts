@@ -4,7 +4,7 @@
 // family asked the studio to contact them about, and staff comments. For a
 // family that registered online and is already in the CRM: join the two.
 import { getLang, t, tr } from '../i18n';
-import { db, h, get, ok, nav, select, field, checkbox, tick, sureButton, flash, ltr, studentPicker, type Row, nameIn, ico } from '../ui';
+import { db, h, get, ok, nav, select, field, checkbox, tick, sureButton, flash, ltr, studentPicker, type Row, nameIn, ico, once, refreshWhenIdle } from '../ui';
 import { FORMS, formsOf, formName, neededFor, W, visible, missing, flags, answered, stateOf, dmy, shownAnswer, STUDENT_REL, STATE_WORD, type Ctx, type Form, type L, type Q, type Sent, l } from '../forms';
 
 
@@ -53,6 +53,9 @@ const adult = (birth: string | null) => {
 };
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Jerusalem', dateStyle: 'short', timeStyle: 'short' });
 
+/** Which forms' answers are open ("<student id>:<form code>"), kept over redraws. */
+const openForms = new Set<string>();
+
 /** One answer as text, in the screen's language. */
 const shown = (q: Q, v: any) => shownAnswer(q, v, getLang());
 
@@ -87,7 +90,7 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
     client.online && h('div', { className: 'stack' },
       h('p', { className: 'warn', textContent: tr(S.online) }),
       h('div', { className: 'row' },
-        h('button', { type: 'button', className: 'primary', textContent: tr(S.approve), onclick: async () => { if (await ok(db!.rpc('approve_family', { cid: client.id }))) nav.refresh(); } }),
+        h('button', { type: 'button', className: 'primary', textContent: tr(S.approve), onclick: (e: Event) => once(e.currentTarget as HTMLButtonElement, async () => { if (await ok(db!.rpc('approve_family', { cid: client.id }))) await nav.refresh(); }) }),
         sureButton(tr(S.refuse), async () => { if (await ok(db!.rpc('refuse_family', { cid: client.id }))) location.hash = '#/clients'; })),
       h('h3', { textContent: tr(S.joinTitle) }),
       h('p', { className: 'muted', textContent: tr(S.joinHint) }),
@@ -96,7 +99,7 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
         const { error } = await db!.rpc('merge_client', { from_id: client.id, into_id: into });
         if (error) return flash(error.message, true);
         location.hash = `#/client/${into}/reg`;
-      })
+      }, { ariaLabel: tr(S.joinInto) })
     ),
     client.user_id
       ? h('p', { className: 'muted' }, `${tr(S.hasLogin)}: `, ltr(client.email))
@@ -120,7 +123,8 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
       const onPaper = !!row?.answers?._paper; // marked as handed in on paper: no answers here
       const holes = row && !onPaper ? missing(f, row.answers, c) : [];
       const asks = row ? flags(f, row.answers, c) : [];
-      return h('details', { className: 'block' },
+      const key = `${s.id}:${f.code}`;
+      return h('details', { className: 'block', open: openForms.has(key), ontoggle: (e: Event) => { openForms[(e.target as HTMLDetailsElement).open ? 'add' : 'delete'](key); } },
         h('summary', {},
           h('strong', { textContent: `${formName(f, getLang())} ` }),
           h('span', { className: `pill ${state}`, textContent: tr(STATE_WORD[state]) }),
@@ -136,8 +140,8 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
           ...asks.map((x) => h('p', { className: 'warn' }, ico('alert'), ` ${tr(x)}`)),
           holes.length > 0 && h('p', { className: 'warn', textContent: `${tr(S.missingAnswers)}: ${holes.map((q) => tr(q.label)).join('; ')}` }),
           h('div', { className: 'row' },
-            tick(tr(S.needsUpdate), checkbox(row.needs_update, async (v) => { if (await ok(db!.from('student_forms').update({ needs_update: v }).eq('id', row.id))) nav.refresh(); })),
-            asks.length > 0 && tick(tr(S.clarified), checkbox(row.clarified, async (v) => { if (await ok(db!.from('student_forms').update({ clarified: v }).eq('id', row.id))) nav.refresh(); }))
+            tick(tr(S.needsUpdate), checkbox(row.needs_update, async (v) => { if (await ok(db!.from('student_forms').update({ needs_update: v }).eq('id', row.id))) refreshWhenIdle(); })),
+            asks.length > 0 && tick(tr(S.clarified), checkbox(row.clarified, async (v) => { if (await ok(db!.from('student_forms').update({ clarified: v }).eq('id', row.id))) refreshWhenIdle(); }))
           ),
           !onPaper && answersOf(f, row.answers, c, row.submitted_at)
         )
@@ -146,9 +150,11 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
 
     const noteBox = h('textarea', { rows: 2 });
     const noteForm = h('form', { className: 'row' }, noteBox, h('button', { type: 'submit', textContent: tr(S.addNote) }));
-    noteForm.onsubmit = async (e) => {
+    noteForm.onsubmit = (e) => {
       e.preventDefault();
-      if (noteBox.value.trim() && (await ok(db!.from('student_notes').insert({ student_id: s.id, body: noteBox.value.trim() })))) nav.refresh();
+      once(e.submitter as HTMLButtonElement, async () => {
+        if (noteBox.value.trim() && (await ok(db!.from('student_notes').insert({ student_id: s.id, body: noteBox.value.trim() })))) await nav.refresh();
+      });
     };
 
     return h('section', { className: 'card' },

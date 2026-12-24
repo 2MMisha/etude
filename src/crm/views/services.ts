@@ -32,7 +32,7 @@ export function saleForm(items: Service[], chosen: () => { students: string[]; c
     h('option', { value: 'own', textContent: say('Другое — написать самому…', 'אחר — לכתוב בעצמי…', 'Other — type it…') }));
   const own = h('input', { type: 'text', placeholder: say('Название услуги', 'שם השירות', 'Service name') });
   const ownField = field(say('Название', 'שם', 'Name'), own);
-  const price = h('input', { type: 'number', min: 0, step: 'any', className: 'num', ariaLabel: t('amount') });
+  const price = h('input', { type: 'number', inputMode: 'decimal', min: 0, step: 'any', className: 'num', ariaLabel: t('amount') });
   const date = h('input', { type: 'date', value: today(), ariaLabel: t('date') });
   const comment = h('input', { type: 'text', placeholder: t('comment') });
   const push = h('input', { type: 'checkbox', checked: true });
@@ -186,9 +186,10 @@ export async function servicesView() {
       h('h1', { textContent: t('services') }),
       h('h2', { className: 'step', textContent: say('1. Выберите учеников', '1. בחירת תלמידים', '1. Choose students') }),
       h('div', { className: 'row' }, search, groupSel, programSel, trainerSel, ageSel, kindSel),
-      h('div', { className: 'row' }, count, clear),
+      // Not in the table head: phones hide it.
+      h('div', { className: 'row' }, tick(say('Выбрать всех показанных', 'לבחור את כל המוצגים', 'Choose everyone shown'), all), count, clear),
       h('div', { className: 'scroll' }, h('table', { className: 'no-tools' },
-        h('thead', {}, h('tr', {}, h('th', {}, all), h('th', {}, t('student')), h('th', {}, t('client')), h('th', {}, say('Группы', 'קבוצות', 'Groups')), h('th', {}, say('Возраст', 'גיל', 'Age')))),
+        h('thead', {}, h('tr', {}, h('th'), h('th', {}, t('student')), h('th', {}, t('client')), h('th', {}, say('Группы', 'קבוצות', 'Groups')), h('th', {}, say('Возраст', 'גיל', 'Age')))),
         body)),
       h('h2', { className: 'step', textContent: say('2. Что начислить', '2. מה לחייב', '2. What to charge') }),
       form),
@@ -218,7 +219,7 @@ export function servicesSettings(saved: unknown) {
       el.onchange = () => { x[k] = el.value.trim(); store(); };
       return h('td', {}, el);
     };
-    const price = h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: x.price ?? '', ariaLabel: t('amount') });
+    const price = h('input', { type: 'number', inputMode: 'decimal', min: 0, step: 'any', className: 'num', value: x.price ?? '', ariaLabel: t('amount') });
     price.onchange = () => { x.price = price.value === '' ? null : Number(price.value); store(); };
     return h('tr', {}, text('he'), text('ru'), text('en'), h('td', {}, price),
       h('td', { className: 'actions' }, sureButton(t('del'), async () => { list.splice(i, 1); if (await store()) draw(); })));
