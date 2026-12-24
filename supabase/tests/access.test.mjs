@@ -740,8 +740,31 @@ assert.equal((await rpc('anon', 'public_docs')).rows[0].public_docs.doc_offer, '
 assert.ok(!('second_child_pct' in (await rpc('anon', 'public_docs')).rows[0].public_docs), 'but no other setting');
 const states = (await rpc('anon', 'student_by_token', [tok])).rows[0].student_by_token.forms;
 assert.ok(states.f2.at && !('answers' in states.f2) && !JSON.stringify(states).includes('limits'), 'the states say that a form is done, not what it says');
-// The newest answers come back too, to start a yearly renewal from them.
-assert.equal((await rpc('anon', 'student_by_token', [tok])).rows[0].student_by_token.last.f2.limits, 'no');
+// Without a login the link tells nothing private (owner, 2026-12-24): no answers, no ID, birth date, address or contacts.
+{
+  const open = async (who, k = tok) => (await rpc(who, 'student_by_token', [k])).rows[0].student_by_token;
+  await as('admin', `update public.students set id_number = '987654321', address = 'Secret street 7', phone = '0507777777', email = 'kid@secret.example' where id = $1`, [kid]);
+  await rpc('anon', 'submit_student_form', [tok, 'f2', JSON.stringify({ limits: 'no', allergy: 'peanuts', _ask: '1', _signed_by: 'Parent One' }), 'ru']);
+  for (const who of ['anon', 'nobody', 'trainer']) { // a visitor, another family, a trainer
+    const seen = await open(who);
+    assert.deepEqual(Object.keys(seen).sort(), ['adult', 'docs', 'forms', 'full', 'full_name', 'full_name_en', 'groups', 'holder', 'kind', 'last', 'needed'], `${who}: only these`);
+    assert.deepEqual([seen.full, seen.last, seen.holder, Object.keys(seen.forms.f2).sort()], [false, {}, {}, ['at', 'needs_update']]);
+    assert.ok(!/peanuts|limits|_ask|"ask"|987654321|Secret street|0507777777|secret\.example|2015-03-01|Parent One|1234567/.test(JSON.stringify(seen)), `${who}: nothing private`);
+  }
+  // Staff and the family: everything, to start a yearly renewal or a paper form from the newest answers.
+  for (const who of ['admin', 'client']) {
+    const seen = await open(who);
+    assert.deepEqual([seen.full, seen.last.f2.allergy, seen.id_number, seen.birth_date, seen.holder.full_name_en, seen.forms.f2.ask], [true, 'peanuts', '987654321', '2015-03-01', 'Parent One', '1'], who);
+  }
+  // Staff give the student a new link: the old one opens and sends nothing.
+  await as('client', 'update public.students set form_token = gen_random_uuid() where id = $1', [kid]).catch(() => {});
+  assert.ok(await open('anon'), 'a family cannot change it by itself');
+  await as('admin', `update public.students set form_token = '00000000-0000-4000-8000-00000000abcd' where id = $1`, [kid]);
+  assert.equal(await open('anon'), null, 'the old link is dead');
+  await denied(rpc('anon', 'submit_student_form', [tok, 'f2', JSON.stringify({ limits: 'no', _signed_by: 'Parent One' }), 'ru']), /not active/);
+  assert.equal((await open('anon', '00000000-0000-4000-8000-00000000abcd')).full_name_en, 'Kid', 'the new one works');
+  await as('admin', 'update public.students set form_token = $2 where id = $1', [kid, tok]);
+}
 await denied(as('anon', 'select * from public.student_forms'), /permission denied/);
 // A hobby student: no appendices, one HOBBY form (owner, 2026-12-08). No PDF upload of forms any more.
 {
@@ -804,6 +827,9 @@ await denied(as('anon', 'select * from public.student_forms'), /permission denie
   const me = (await asMem('select public.accept_invite($1) m', [inv])).rows[0].m;
   assert.equal(me.id, kid);
   assert.ok(!('balance' in me), 'no money');
+  const linkAs = async (k) => (await asMem('select public.student_by_token($1) p', [k])).rows[0].p;
+  assert.equal((await linkAs(tok)).last.f2.allergy, 'peanuts', 'their own earlier answers');
+  assert.deepEqual([(await linkAs(grownTok)).full, (await linkAs(grownTok)).last], [false, {}], "not another family member's");
   await denied(asMem('select public.accept_invite($1)', [inv]), /already belongs|not valid/);
   assert.equal((await asMem('select public.family_me() m')).rows[0].m, null, 'not the family account');
   assert.equal((await asMem('select public.family_money() m')).rows[0].m, null, 'no payments');

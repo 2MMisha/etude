@@ -85,6 +85,9 @@ const T = {
   fixThese: l('Заполните, пожалуйста:', 'נא למלא:', 'Please fill in:'),
   backToList: l('← К документам', '← למסמכים', '← Back to the documents'),
   backHome: l('← В личный кабинет', '← לאזור האישי', '← Back to the account'),
+  signForLast: l('Есть вход в личный кабинет? Войдите, чтобы увидеть прошлые ответы и начать с них.', 'יש לכם כניסה לאזור האישי? היכנסו כדי לראות את התשובות הקודמות ולהתחיל מהן.', 'Do you have a login to the account? Sign in to see the earlier answers and start from them.'),
+  signIn: l('Войти', 'כניסה', 'Sign in'),
+  renewalEmpty: l('Начался новый учебный год — заполните эту форму заново.', 'התחילה שנת לימודים חדשה — מלאו את הטופס מחדש.', 'A new school year has started: please fill in this form again.'),
   notActive: l('Эта ссылка не активна. Обратитесь к администратору Студии.', 'הקישור אינו פעיל. נא לפנות למנהלת הסטודיו.', "This link is not active. Please contact the studio's administrator."),
   notPublished: l('Студия ещё не опубликовала этот текст.', 'הסטודיו עדיין לא פרסם את הטקסט הזה.', 'The studio has not published this text yet.'),
   docProvider: l('Сведения об Исполнителе', 'פרטי נותן השירות', 'Provider details'),
@@ -499,6 +502,16 @@ async function receiptPage(id: string) {
 
 // --- 4. one student's forms (by link) ----------------------------------------------------
 const stash: Record<string, Answers> = {}; // answers being typed, per student and form, kept across redraws
+// Without a login the link gives back no answers (student_by_token), so what was sent on this
+// visit is remembered here, until the page is closed, to fill the same questions of the next form.
+const sentHere: Record<string, Answers> = {};
+
+/** The link opened without a login, and there is something sent before: the way to the earlier answers. */
+const signForLast = (page: Answers) => !page.full && !signedIn && Object.keys(page.forms).length > 0 && h('p', { className: 'muted' }, `${t('signForLast')} `,
+  h('a', { href: '#/', textContent: t('signIn'), onclick: () => {
+    mode = 'signin';
+    try { localStorage.setItem('etude-next', location.pathname + location.hash); } catch { /* signs in, stays in the account */ }
+  } }));
 
 function control(q: Q, a: Answers, c: Ctx, redraw: () => void): Node {
   const v = a[q.id];
@@ -559,7 +572,7 @@ const known = (q: Q, c: Ctx) => {
 
 function formView(token: string, page: Answers, f: Form) {
   const c: Ctx = { adult: page.adult, student: page, holder: page.holder, groups: page.groups ?? [], docs: page.docs ?? {} };
-  const key = `${token}/${f.code}`;
+  const key = `${token}/${f.code}/${page.full ? signedIn : ''}`; // never one login's answers for another, or for none
   if (!stash[key]) {
     // Start from the last time this form was sent (all but the confirmations and the signature),
     // then fill what is still empty from what is already known: names, dates, contacts.
@@ -571,6 +584,8 @@ function formView(token: string, page: Answers, f: Form) {
     if (others.e_name && others.e_phone) others.ec1 ??= [others.e_name, others.e_rel, others.e_phone].filter(Boolean).join(', ');
     if (others.e_more) others.ec2 ??= others.e_more;
     if (others._signed_by) others.signer = others._signed_by;
+    others.s_birth ??= others.a_birth;
+    others.f_phone ??= others.a_phone ?? others.p_phone;
     for (const s of f.sections) for (const q of s.qs) {
       if (before[q.id] !== undefined && !resigned(f, q)) a[q.id] = before[q.id];
       else if (others[q.id] !== undefined && (!resigned(f, q) || q.id === f.signer)) a[q.id] = others[q.id];
@@ -626,6 +641,7 @@ function formView(token: string, page: Answers, f: Form) {
         return draw();
       }
       delete stash[key];
+      if (!page.full) (sentHere[token] ??= {})[f.code] = sent;
       box.replaceChildren(card(
         h('h2', { textContent: tr(f.title) }),
         note(tr(f.done), 'ok'),
@@ -646,7 +662,8 @@ function formView(token: string, page: Answers, f: Form) {
     box.replaceChildren(
       card(h('p', { className: 'muted', textContent: f.code === 'hobby' ? nameIn(page) : `${nameIn(page)} · ${tr(W.appendix)}${f.num}` }), h('h1', { textContent: tr(f.title) }), f.intro && note(tr(f.intro)),
         page.adult && note(fill(t('adultHere'), { name: nameIn(page) }), 'warn'),
-        page.forms[f.code] && expired(page.forms[f.code].at) && note(tr(W.renewal), 'warn')),
+        page.forms[f.code] && expired(page.forms[f.code].at) && note(page.full ? tr(W.renewal) : t('renewalEmpty'), 'warn'),
+        signForLast(page)),
       form
     );
   };
@@ -731,7 +748,8 @@ function pdfView(token: string, page: Answers) {
 async function studentView(token: string, code?: string) {
   const { data: page } = /^[0-9a-f-]{36}$/i.test(token) ? await db!.rpc('student_by_token', { tok: token }) : { data: null };
   if (!page) return card(note(t('notActive'), 'warn'));
-  if (code === 'pdf') return pdfView(token, page);
+  if (code === 'pdf' && page.full) return pdfView(token, page);
+  if (!page.full) page.last = sentHere[token] ?? {};
   // The HOBBY form's text shows the prices, dates and bank details from Settings.
   if (page.kind === 'hobby') page.docs = { ...page.docs, hobby: (await db!.rpc('hobby_terms', { tok: token })).data ?? {} };
   if (code && page.needed.includes(code)) return formView(token, page, formOf(code));
@@ -739,11 +757,12 @@ async function studentView(token: string, code?: string) {
   return h('div', { className: 'stack' },
     signedIn && h('a', { href: '#/', textContent: t('backHome') }),
     card(
-      h('h1', {}, nameIn(page), h('small', { textContent: ` ${otherName(page)} · ${t('born')} ${page.birth_date}` })),
+      h('h1', {}, nameIn(page), h('small', { textContent: ` ${otherName(page)}${page.birth_date ? ` · ${t('born')} ${page.birth_date}` : ''}` })),
       page.adult && note(fill(t('adultHere'), { name: nameIn(page) }), 'warn'),
       nextFormOf(page) && h('a', { className: 'btn primary big', href: `#/s/${token}/${nextFormOf(page)!.code}`, textContent: Object.keys(page.forms).length ? fill(t('continueDocs'), { form: formName(nextFormOf(page)!) }) : t('startDocs') }),
       formList(page, token),
-      Object.keys(page.forms ?? {}).length > 0 && h('a', { className: 'btn', href: `#/s/${token}/pdf` }, ico('file'), ` ${t('pdf')}`)
+      signForLast(page),
+      page.full && Object.keys(page.forms ?? {}).length > 0 && h('a', { className: 'btn', href: `#/s/${token}/pdf` }, ico('file'), ` ${t('pdf')}`)
     ),
     card(h('h2', { textContent: todo.length ? t('todo') : tr(W.allDone) }), todo.length > 0 && h('ul', { className: 'todo' }, ...todo.map((x) => h('li', { textContent: x }))))
   );
@@ -772,11 +791,11 @@ async function render() {
       const { error } = await db!.rpc('accept_invite', { tok });
       flash(error ? error.message : t('joinDone'), !!error);
     }
-    // Came from a master class's sign-up page ("Our student? Sign in"): back there once signed in.
+    // Came from a master class's sign-up page ("Our student? Sign in") or a student's link: back there once signed in.
     const next = (() => { try { return localStorage.getItem('etude-next') ?? ''; } catch { return ''; } })();
     if (signedIn && next) {
       try { localStorage.removeItem('etude-next'); } catch { /* nothing kept */ }
-      if (/^\/(student\/)?signup\/\?e=[0-9a-f-]{36}$/i.test(next)) return location.replace(next);
+      if (/^\/(student\/)?(signup\/\?e=|family\/#\/s\/)[0-9a-f-]{36}(\/\w+)?$/i.test(next)) return location.replace(next);
     }
     if (route === 'new') {
       editing = 'new';

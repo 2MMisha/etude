@@ -343,7 +343,7 @@ export const translations = {
         },
         {
           title: "הקישור האישי לטפסים",
-          body: "לכל תלמיד ותלמידה יש קישור אישי לטפסים שלהם. הקישור נפתח בלי כניסה לחשבון, מציג את הפרטים, את התשובות, כולל המידע הרפואי, ואת פרטי הקשר של בעל או בעלת החשבון, ומאפשר למלא ולשלוח טפסים. אל תעבירו אותו לאחרים. אם הקישור הגיע לידיים הלא נכונות, כתבו לנו.",
+          body: "לכל תלמיד ותלמידה יש קישור אישי לטפסים שלהם. הקישור נפתח בלי כניסה לחשבון, ואז הוא מציג רק את השם, אילו טפסים נדרשים ואילו כבר נשלחו ומתי, ומאפשר למלא ולשלוח טפסים. התשובות הקודמות, כולל המידע הרפואי, ושאר הפרטים האישיים מוצגים רק אחרי כניסה לחשבון: למשפחה, לתלמיד או לתלמידה עצמם ולצוות הסטודיו. אל תעבירו את הקישור לאחרים. אם הוא הגיע לידיים הלא נכונות, כתבו לנו: ניצור קישור חדש, והישן יפסיק לפעול.",
         },
         {
           title: "שיעורים ותשלומים",
@@ -859,7 +859,7 @@ export const translations = {
         },
         {
           title: "The personal link to a student's forms",
-          body: "Each student has a personal link to their forms. It opens without signing in, shows the student's details, the answers, including health information, and the account holder's contact details, and lets whoever has it fill in and send forms. Do not pass it on to others. If the link reached the wrong person, write to us.",
+          body: "Each student has a personal link to their forms. It opens without signing in, and then shows only the student's name, which forms are needed, and which have been sent and when, and lets whoever has it fill in and send forms. Earlier answers, including health information, and other personal details are shown only after signing in: to the family, to the student and to the studio's staff. Do not pass the link on to others. If it reached the wrong person, write to us: we will make a new link and the old one will stop working.",
         },
         {
           title: "Classes and payments",
@@ -1375,7 +1375,7 @@ export const translations = {
         },
         {
           title: "Личная ссылка на формы ученика",
-          body: "У каждого ученика есть личная ссылка на его формы. Она открывается без входа в аккаунт, показывает данные ученика, ответы, включая сведения о здоровье, и контакты владельца аккаунта и позволяет заполнять и отправлять формы. Не пересылайте её посторонним. Если ссылка попала не в те руки, напишите нам.",
+          body: "У каждого ученика есть личная ссылка на его формы. Она открывается без входа в аккаунт и тогда показывает только имя, какие формы нужны, какие уже отправлены и когда, и позволяет заполнять и отправлять формы. Прошлые ответы, включая сведения о здоровье, и остальные личные данные видны только после входа: семье, самому ученику и сотрудникам студии. Не пересылайте ссылку посторонним. Если она попала не в те руки, напишите нам: мы сделаем новую, а старая перестанет работать.",
         },
         {
           title: "Занятия и оплата",

@@ -28,6 +28,9 @@ const S = {
   noLogin: l('Семья ещё не зарегистрировалась онлайн. Отправьте ей ссылку на регистрацию:', 'המשפחה עוד לא נרשמה באינטרנט. שלחו לה את קישור ההרשמה:', 'This family has not registered online yet. Send them the registration link:'),
   hasLogin: l('Вход семьи', 'כניסת המשפחה', 'Family login'),
   link: l('Ссылка ученика', 'קישור התלמיד/ה', "Student's link"),
+  newLink: l('Новая ссылка', 'קישור חדש', 'New link'),
+  newLinkDone: l('Новая ссылка готова, старая больше не работает. Отправьте новую ученику.', 'הקישור החדש מוכן, הישן כבר לא פעיל. שלחו את החדש לתלמיד/ה.', 'The new link is ready and the old one no longer works. Send the new one to the student.'),
+  linkHint: l('Без входа по ссылке можно только заполнить и отправить анкеты: прошлые ответы и личные данные не видны. Если ссылка попала не тому, сделайте новую.', 'בלי כניסה לחשבון אפשר בקישור רק למלא ולשלוח טפסים: תשובות קודמות ופרטים אישיים לא מוצגים. אם הקישור הגיע לידיים הלא נכונות, צרו קישור חדש.', 'Without signing in, the link only lets someone fill in and send forms: earlier answers and personal details are not shown. If it reached the wrong person, make a new one.'),
   answers: l('Ответы', 'תשובות', 'Answers'),
   needsUpdate: l('Попросить обновить', 'לבקש עדכון', 'Ask to update'),
   clarified: l('Уточнено', 'הובהר', 'Clarified'),
@@ -152,7 +155,9 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
       h('h2', {}, s.full_name, h('small', { textContent: ` ${s.full_name_en || ''} · ${s.birth_date ?? '?'} · ${tr(isAdult ? S.adult : S.minor)}${s.is_holder ? ` · ${tr(S.holder)}` : rel ? ` · ${tr(rel)}` : ''}` })),
       field(tr(S.link), h('div', { className: 'row' },
         h('input', { type: 'text', readOnly: true, value: link, dir: 'ltr' }),
-        h('button', { type: 'button', title: 'Copy', ariaLabel: 'Copy', onclick: async () => { await navigator.clipboard?.writeText(link); flash('✓'); } }, ico('copy')))),
+        h('button', { type: 'button', title: 'Copy', ariaLabel: 'Copy', onclick: async () => { await navigator.clipboard?.writeText(link); flash('✓'); } }, ico('copy')),
+        sureButton(tr(S.newLink), async () => { if (await ok(db!.from('students').update({ form_token: crypto.randomUUID() }).eq('id', s.id))) { await nav.refresh(); flash(tr(S.newLinkDone)); } }))),
+      h('p', { className: 'muted', textContent: tr(S.linkHint) }),
       client.online && studentPicker(everyone.filter((x) => x.id !== s.id && x.client_id !== client.id), '', async (into) => {
         if (!into) return;
         const { error } = await db!.rpc('merge_student', { from_id: s.id, into_id: into });
