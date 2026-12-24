@@ -731,7 +731,7 @@ const promo = {
           <p class="welcome__hello">${t.welcome}</p>
           <h2 class="welcome__name" dir="auto">${rentals.map((i) => esc(i.title)).join(' · ')}</h2>
           <ul class="welcome__info">
-            <li>${icon('pin')}<bdi>${esc(SITE.address.street)}, ${SITE.address.cityLocalized[lang]}</bdi></li>
+            <li>${icon('pin')}<bdi>${esc(SITE.address.streetLocalized[lang])}, ${SITE.address.cityLocalized[lang]}</bdi></li>
             <li>${icon('phone')}<bdi dir="ltr">${SITE.phoneDisplay}</bdi></li>
             <li>${icon('globe')}<bdi dir="ltr">${SITE.domain}</bdi></li>
             <li>${icon('instagram')}<bdi dir="ltr">@${esc(insta)}</bdi></li>

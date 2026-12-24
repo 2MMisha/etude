@@ -33,7 +33,7 @@ const whatsappHref = `https://wa.me/${SITE.whatsapp}`;
             <li><a href={`tel:${SITE.phone}`} dir="ltr">{SITE.phoneDisplay}</a></li>
             <li><a href={whatsappHref} target="_blank" rel="noopener noreferrer">{copy.common.whatsapp}</a></li>
             <li><a href={`mailto:${SITE.email}`}>{SITE.email}</a></li>
-            <li>{SITE.address.street}, {SITE.address.cityLocalized[lang]}</li>
+            <li>{SITE.address.streetLocalized[lang]}, {SITE.address.cityLocalized[lang]}</li>
           </ul>
           <h3>{copy.contact.hoursTitle}</h3>
           <p>{hoursDisplay}</p>

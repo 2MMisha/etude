@@ -20,6 +20,7 @@ const whatsappHref = `https://wa.me/${SITE.whatsapp}`;
         <span>{SITE.brandNameLocalized[lang]}</span>
       </a>
       <p>{SITE.tagline[lang]}</p>
+      <p class="footer-slogan">{SITE.slogan[lang]}</p>
       <p class="footer-about">{copy.common.footerAbout}</p>
     </div>
 
@@ -29,7 +30,7 @@ const whatsappHref = `https://wa.me/${SITE.whatsapp}`;
         <li><a href={`tel:${SITE.phone}`} dir="ltr">{SITE.phoneDisplay}</a></li>
         <li><a href={whatsappHref} target="_blank" rel="noopener noreferrer">{copy.common.whatsapp}</a></li>
         <li><a href={`mailto:${SITE.email}`}>{SITE.email}</a></li>
-        <li>{SITE.address.street}, {SITE.address.cityLocalized[lang]}</li>
+        <li>{SITE.address.streetLocalized[lang]}, {SITE.address.cityLocalized[lang]}</li>
       </ul>
     </div>
 
@@ -114,6 +115,10 @@ const whatsappHref = `https://wa.me/${SITE.whatsapp}`;
   .footer-col p {
     color: var(--color-silver-300);
     font-size: 0.92rem;
+  }
+  .footer-col .footer-slogan {
+    color: #fff;
+    font-weight: 600;
   }
   .footer-about {
     font-size: 0.85rem;

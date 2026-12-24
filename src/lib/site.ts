@@ -32,6 +32,11 @@ export const SITE = {
     en: 'Ballroom & Latin Dance School',
     ru: 'Школа бальных и латиноамериканских танцев',
   },
+  slogan: {
+    he: 'כולם יכולים לרקוד',
+    en: 'Dancing is for everyone',
+    ru: 'Танцевать может каждый',
+  },
 
   // Contact — editable via /admin/ "Site settings"
   phone: settings.phone,
@@ -42,6 +47,13 @@ export const SITE = {
   // Location — street is editable via /admin/; the rest rarely changes
   address: {
     street: settings.address.street,
+    // Only the street name is translated, so a new number typed in /admin/
+    // flows through, and a different street shows as typed.
+    streetLocalized: {
+      he: settings.address.street.replace('Rothschild', 'רוטשילד'),
+      en: settings.address.street,
+      ru: settings.address.street.replace('Rothschild', 'Ротшильд'),
+    },
     city: 'Rishon LeZion',
     cityLocalized: {
       he: 'ראשון לציון',

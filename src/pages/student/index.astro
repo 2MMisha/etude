@@ -116,7 +116,7 @@ const data = {
     // Directions straight to the studio, in Google Maps or Waze.
     google: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(DESTINATION)}`,
     waze: `https://waze.com/ul?ll=${SITE.geo.lat},${SITE.geo.lng}&navigate=yes`,
-    street: SITE.address.street,
+    street: SITE.address.streetLocalized,
     city: SITE.address.cityLocalized,
   },
 };
@@ -638,9 +638,9 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
         $('eventPost').innerHTML = e
           ? `<p class="sa-badge sa-badge--event">${icon('trophy')}${t.events}</p><h1 dir="auto">${esc(e.title[lang])}</h1>
             <p class="sa-meta">${icon('calendar')}<span>${evWhen(e)}</span></p>
-            <p class="sa-meta">${icon('pin')}<span dir="auto">${esc(e.place || `ETUDE, ${c.street}, ${c.city[lang]}`)}</span></p>
+            <p class="sa-meta">${icon('pin')}<span dir="auto">${esc(e.place || `ETUDE, ${c.street[lang]}, ${c.city[lang]}`)}</span></p>
             ${e.html[lang] ? `<div class="post__body" dir="auto">${e.html[lang]}</div>` : ''}
-            <div class="sa-row"><a class="btn" href="${esc(googleCalendarUrl({ date: e.date, start: e.start || '00:00', end: e.end || '00:00', allDay: !e.start, title: e.title[lang], location: e.place || `ETUDE, ${c.street}` }))}" target="_blank" rel="noopener">${icon('calendar')}${t.addCal} (Google)</a></div>
+            <div class="sa-row"><a class="btn" href="${esc(googleCalendarUrl({ date: e.date, start: e.start || '00:00', end: e.end || '00:00', allDay: !e.start, title: e.title[lang], location: e.place || `ETUDE, ${c.street.en}` }))}" target="_blank" rel="noopener">${icon('calendar')}${t.addCal} (Google)</a></div>
             <div class="card">${$('eventsSub').innerHTML}</div>`
           : '';
       }
@@ -743,7 +743,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
         $('contactTitle').textContent = t.contact;
         const c = data.contact;
         $('contact').innerHTML = `
-          <p>${icon('pin')} ${esc(c.street)}, ${esc(c.city[lang])}</p>
+          <p>${icon('pin')} ${esc(c.street[lang])}, ${esc(c.city[lang])}</p>
           <div class="sa-row">
             <a class="btn" href="https://wa.me/${c.whatsapp}" target="_blank" rel="noopener">${icon('chat')}${t.whatsapp}</a>
             <a class="btn btn--ghost" href="tel:${c.phone}">${icon('phone')}<span dir="ltr">${esc(c.phoneDisplay)}</span></a>

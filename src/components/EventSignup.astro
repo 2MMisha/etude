@@ -92,7 +92,7 @@ import { SITE } from '../lib/site';
       [hidden] { display: none !important; }
     </style>
   </head>
-  <body data-wa={SITE.whatsapp} data-where={`${SITE.address.street}, ${SITE.address.city}`}>
+  <body data-wa={SITE.whatsapp} data-where={JSON.stringify(Object.fromEntries((['he', 'ru', 'en'] as const).map((l) => [l, `${SITE.address.streetLocalized[l]}, ${SITE.address.cityLocalized[l]}`])))}>
     <header class="su-top">
       <img src="/images/brand/logo-full-white.svg" alt="ETUDE" width="132" height="55" />
       <div class="su-langs" id="langs" role="group" aria-label="Language">
@@ -390,7 +390,7 @@ import { SITE } from '../lib/site';
         const description = event.description?.[lang] || event.description?.he || event.description?.ru || event.description?.en || '';
         const where = event.place
           ? el('a', { href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.place)}`, target: '_blank', rel: 'noopener', textContent: event.place })
-          : [event.hall, document.body.dataset.where].filter(Boolean).join(' · ');
+          : [event.hall, JSON.parse(document.body.dataset.where!)[lang]].filter(Boolean).join(' · ');
         const items = [
           event.poster && el('img', { className: 'su-poster', src: event.poster, alt: evTitle, loading: 'eager' }),
           el('h1', { textContent: evTitle, dir: 'auto' }),
