@@ -95,7 +95,9 @@ export const SITE = {
   // widget language follows the page (see AccessibilityWidget.astro).
   tabnavReq: 'qpW9foMfxTXWGKBm8tUELM3lhjYtKw',
 
-  // Google Analytics 4 ID; loads only after cookie consent (Analytics.astro).
+  // Google Analytics 4 ID. The tag always loads, in Consent Mode: no cookies, only
+  // cookieless pings, until the visitor accepts in the cookie bar (Analytics.astro).
+  // What the privacy policy says about it must match (translations.ts, privacy).
   // Empty string disables analytics.
   ga4MeasurementId: 'G-PYNX9TKS20',
   // Google Ads "יצירת קשר" conversion — fired on WhatsApp/phone clicks and
