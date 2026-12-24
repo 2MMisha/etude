@@ -1250,7 +1250,7 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   const someLesson = (await one('admin', 'select id from public.lessons limit 1'))?.id ?? z;
   const someClient = (await one('admin', 'select id from public.clients limit 1'))?.id ?? z;
   const someSlot = (await one('admin', 'select id from public.group_slots limit 1'))?.id ?? z;
-  const tables = ['clients', 'students', 'charges', 'payments', 'payment_lines', 'lessons', 'lesson_students', 'entries', 'class_sessions', 'push_log', 'profiles', 'settings', 'trainer_payouts'];
+  const tables = ['clients', 'students', 'charges', 'payments', 'payment_lines', 'lessons', 'lesson_students', 'entries', 'class_sessions', 'push_log', 'profiles', 'settings', 'trainer_payouts', 'student_nicknames'];
   const snapshot = async () => Object.fromEntries(await Promise.all(tables.map(async (t) => [t, (await one('admin', `select count(*)::int n, coalesce(md5(string_agg(x::text, '' order by x::text)), '') h from public.${t} x`))])));
   const before = await snapshot();
   const tries = [
@@ -1277,6 +1277,7 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
     ['event_reminders', `select public.event_reminders()`],
     ['event_thanks', `select public.event_thanks()`],
     ['event_announce', `select public.event_announce('${z}', '{"all": true}'::jsonb)`],
+    ['remember_name', `select public.remember_name('hack', (select id from public.students limit 1))`],
   ];
   for (const who of ['nobody', 'anon']) {
     for (const [name, sql] of tries) {
@@ -1619,6 +1620,48 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   await as('admin', 'update public.events set capacity = 5 where id = $1', [ev.id]);
   await step('admin', st.id, -1);
   assert.equal((await one('admin', 'select waiting from public.entries where id = $1', [w.id])).waiting, false);
+}
+
+// Student nicknames and hints: staff and linked trainers only; a trainer's "recent" is their own lessons.
+{
+  await setRoles('owner', 'trainer', '{trainer}');
+  await db.query('update public.trainers set user_id = null where user_id = $1', [U.trainer]);
+  const mineT = await ins('trainers', { full_name: 'Nick Trainer', user_id: U.trainer });
+  const otherT = await ins('trainers', { full_name: 'Other Trainer' });
+  const fam = await ins('clients', { full_name: 'Nick Family' });
+  const kid = async (n) => (await ins('students', { client_id: fam.id, full_name: n })).id;
+  const [s1, s2, gone] = [await kid('Nick One'), await kid('Nick Two'), await kid('Nick Gone')];
+  const lesson = async (trainer, sid, time = '06:00') => {
+    const l = (await db.query(`insert into public.lessons (trainer_id, held_on, start_time, minutes, price, trainer_pay, status) values ($1, current_date - 3, $2, 45, 0, 0, 'done') returning id`, [trainer, time])).rows[0];
+    await db.query('insert into public.lesson_students (lesson_id, student_id) values ($1, $2)', [l.id, sid]);
+  };
+  await lesson(mineT.id, s1);
+  await lesson(otherT.id, s2);
+  await lesson(mineT.id, gone, '08:00');
+  await as('admin', 'update public.students set archived = true where id = $1', [gone]);
+  const hints = async (who) => (await one(who, 'select public.student_hints() h')).h;
+  const remember = (who, typed, sid) => as(who, 'select public.remember_name($1, $2)', [typed, sid]);
+  await remember('trainer', '  Sa   SHA ', s1);
+  await remember('trainer', 'sa sha', s1);
+  await remember('admin', 'x', s1); // too short
+  await remember('admin', 'y'.repeat(41), s1);
+  await remember('admin', 'gone', gone);
+  await remember('admin', 'misha', s2);
+  for (const who of ['trainer', 'admin']) {
+    assert.deepEqual((await hints(who)).nicks, [{ nick: 'sa sha', student_id: s1 }, { nick: 'misha', student_id: s2 }], who);
+  }
+  assert.deepEqual((await hints('trainer')).recent, [s1], "a trainer's own lessons' students only, none archived");
+  const all = (await hints('admin')).recent;
+  assert.ok(all.includes(s1) && all.includes(s2) && !all.includes(gone), "staff see everybody's");
+  for (const who of ['client', 'nobody']) {
+    await denied(remember(who, 'hack', s1), /staff and trainers only/);
+    assert.deepEqual(await hints(who), { nicks: [], recent: [] }, who);
+  }
+  await denied(remember('anon', 'hack', s1), /permission denied/);
+  await denied(as('anon', 'select public.student_hints()'), /permission denied/);
+  await denied(as('anon', 'select * from public.student_nicknames'), /permission denied/);
+  for (const who of ['trainer', 'client', 'nobody']) assert.equal(await count(who, 'student_nicknames'), 0, who);
+  assert.equal(await count('admin', 'student_nicknames'), 2);
 }
 
 console.log('access rules: all checks passed');

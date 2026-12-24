@@ -2,6 +2,7 @@
 // who signed up, who has arrived, who has paid, a search over everything we know about a person,
 // payment taken on the spot, and a form for someone who just walks in. Route: #/event/<event id>.
 import { getLang, t } from '../i18n';
+import { alike } from '../../lib/nameMatch';
 import { db, field, flash, get, h, keep, ltr, money, nameIn, ok, select, telLink, today, type Row } from '../ui';
 
 const METHODS = ['cash', 'bit', 'transfer', 'cheque'] as const;
@@ -73,7 +74,8 @@ export async function checkinView(id?: string) {
   const matches = (e: Row, q: string) => {
     if (!q.trim()) return true;
     const text = hayOf(e), hay = plain(text), dig = digits(text);
-    return q.trim().split(/\s+/).every((tok) => hay.includes(plain(tok)) || (digits(tok).length >= 3 && dig.includes(digits(tok))));
+    return q.trim().split(/\s+/).every((tok) => hay.includes(plain(tok)) || (digits(tok).length >= 3 && dig.includes(digits(tok))))
+      || alike(q, [e.guest_name, e.students?.full_name, e.students?.full_name_en, e.students?.clients?.full_name, e.students?.clients?.full_name_en]);
   };
 
   // ── Screen ──

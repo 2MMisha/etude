@@ -2,6 +2,7 @@
 // sold to one student or many. A sale becomes an ordinary charge on each student's account
 // (sell_service), so it is owed and paid with the other lines everywhere.
 // The ready list and its prices are the setting 'services', edited in Settings.
+import { alike } from '../../lib/nameMatch';
 import { getLang, t, type Lang } from '../i18n';
 import { db, h, get, ok, nav, flash, money, ltr, today, field, tick, sureButton, keep, nameIn, addTableTools, type Row } from '../ui';
 import { dateText } from './payments';
@@ -150,7 +151,7 @@ export async function servicesView() {
       const gs = groupsOf(s.id);
       const a = age(s.birth_date);
       const text = [s.full_name, s.full_name_en, fam.full_name, fam.full_name_en, fam.phone, groupText(s.id)].join(' ').toLowerCase();
-      return (!q() || text.includes(q()))
+      return (!q() || text.includes(q()) || alike(q(), [s.full_name, s.full_name_en, fam.full_name, fam.full_name_en]))
         && (!groupSel.value || (groupSel.value === 'none' ? !gs.length : gs.includes(groupSel.value)))
         && (!programSel.value || gs.some((g) => groups.find((x) => x.id === g)?.program_id === programSel.value))
         && (!trainerSel.value || slots.some((sl) => sl.trainer_id === trainerSel.value && gs.includes(sl.group_id)))

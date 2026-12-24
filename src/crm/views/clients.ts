@@ -3,10 +3,11 @@
 import { t, LANGS, getLang } from '../i18n';
 import { pick, stateOf, neededFor } from '../forms';
 import { paymentsCard } from './payments';
+import { alike } from '../../lib/nameMatch';
 import { registrationCard, attention, regWord, formFacts } from './registration';
 import { exportCard } from './export';
 import { notifyCard, notifyMany } from './notify';
-import { db, h, get, ok, nav, input, number, checkbox, select, field, tick, sureButton, flash, money, ltr, telLink, pctOf, today, fillThisMonth, studentPicker, studentLabel, type Row, keep, nameIn, discountField, discountText, ico, iconNodes } from '../ui';
+import { db, h, get, ok, nav, input, number, checkbox, select, field, tick, sureButton, flash, money, ltr, telLink, pctOf, today, fillThisMonth, studentPicker, studentLabel, forgetHints, type Row, keep, nameIn, discountField, discountText, ico, iconNodes } from '../ui';
 
 const digits = (s: string) => s.replace(/\D/g, '').replace(/^972/, '0');
 /** The list's view (families or students) and sort order, kept while the CRM is open. */
@@ -122,12 +123,13 @@ export async function clientsView() {
 
   // One student passes the filters the same way a family does, but by its own groups, age and documents.
   const q = () => search.value.trim().toLowerCase();
-  const found = (text: string) => !q() || text.includes(q()) || (digitsOf(q()).length >= 3 && text.includes(digitsOf(q())));
+  // The last part also finds a name spelled differently or in another language.
+  const found = (text: string, names: unknown[]) => !q() || text.includes(q()) || (digitsOf(q()).length >= 3 && text.includes(digitsOf(q()))) || alike(q(), names);
   const familyOk = (c: Row) => (!owesBox.checked || owes(c.id)) && (!waitingBox.checked || (c.online && !c.approved)) && (!appBox.checked || (c.user_id && c.approved));
   const studentOk = (x: Row) => {
     const c = familyOf(x);
     const own = [x.full_name, x.full_name_en, x.phone, x.email, x.id_number, c.full_name, c.full_name_en, c.phone];
-    return (archived.checked || (!x.archived && !c.archived)) && found(`${own.join(' ')} ${own.map(digitsOf).filter((d) => d.length >= 3).join(' ')}`.toLowerCase())
+    return (archived.checked || (!x.archived && !c.archived)) && found(`${own.join(' ')} ${own.map(digitsOf).filter((d) => d.length >= 3).join(' ')}`.toLowerCase(), [x.full_name, x.full_name_en, c.full_name, c.full_name_en])
       && familyOk(c)
       && (!groupSel.value || groupsOf(x.id).includes(groupSel.value))
       && (!contactBox.checked || asking.has(x.id))
@@ -144,7 +146,7 @@ export async function clientsView() {
   const modeBtns = (['families', 'students'] as const).map((m) => h('button', { type: 'button', textContent: m === 'families' ? fsay('Семьи', 'משפחות', 'Families') : t('students'),
     ariaPressed: String(list.mode === m), onclick: () => { list.mode = m; list.sort = ''; modeBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(['families', 'students'][i] === m))); draw(); } }));
   const draw = () => {
-    const families = clients.filter((c) => (archived.checked || !c.archived) && found(searchText(c))
+    const families = clients.filter((c) => (archived.checked || !c.archived) && found(searchText(c), [c, ...students.filter((s) => s.client_id === c.id)].flatMap((r) => [r.full_name, r.full_name_en]))
       && (!groupSel.value || inGroup(c.id, groupSel.value))
       && familyOk(c)
       && (!contactBox.checked || students.some((s) => s.client_id === c.id && asking.has(s.id)))
@@ -218,11 +220,12 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
     get<Row[]>(db!.from('students').select('id, full_name, full_name_en, client_id').eq('archived', false).order('full_name')),
   ]);
   const ids = students.map((s) => s.id);
-  const [enrollments, quotes, charges, forms] = await Promise.all([
+  const [enrollments, quotes, charges, forms, nicks] = await Promise.all([
     get<Row[]>(db!.from('enrollments').select('*').in('student_id', ids)),
     get<Row[]>(db!.from('student_quotes').select('*').in('student_id', ids)),
     get<Row[]>(db!.from('charges').select('*').in('student_id', ids).order('month', { ascending: false }).limit(500)),
     get<Row[]>(db!.from('student_forms').select('student_id, form, answers, submitted_at').in('student_id', ids).order('submitted_at', { ascending: false })),
+    get<Row[]>(db!.from('student_nicknames').select('id, nick, student_id').in('student_id', ids).order('created_at')),
   ]);
 
   /** Save one or more columns; `redraw` when the change moves the suggested price. */
@@ -352,6 +355,12 @@ export async function clientView(id?: string, tab?: string, focus?: string) {
         // A couple: the two point at each other, and a private lesson for one offers the other.
         field(t('partner'), studentPicker(everyone.filter((x) => x.id !== s.id), s.partner_id ?? '', (v) => upd({ partner_id: v || null }, true), { ariaLabel: t('partner') }))
       ),
+      // Names learned by the pickers; × forgets one.
+      nicks.some((n) => n.student_id === s.id) && h('div', { className: 'chips' }, h('span', { className: 'muted', textContent: t('alsoFound') }),
+        ...nicks.filter((n) => n.student_id === s.id).map((n) => h('span', { className: 'chip' }, n.nick,
+          h('button', { type: 'button', className: 'x', textContent: '×', title: t('remove'), ariaLabel: `${t('remove')} ${n.nick}`, onclick: async () => {
+            if (await ok(db!.from('student_nicknames').delete().eq('id', n.id))) { forgetHints(); nav.refresh(); }
+          } })))),
       field(t('notes'), input(s.notes, (v) => upd({ notes: v }))),
       formFacts(s.id, client.id, forms),
 

@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY } from '../lib/crmConfig';
 import { t, getLang } from './i18n';
 import { ico, iconNodes } from '../lib/uiIcons';
+import { normName, rankStudents, type Hints } from '../lib/nameMatch';
 export { ico, iconNodes };
 
 export type Row = Record<string, any>;
@@ -274,6 +275,41 @@ export const nameIn = (r: Row | null | undefined, lang: string = getLang()): str
   !r ? '' : lang !== 'he' && String(r.full_name_en ?? '').trim() ? String(r.full_name_en).trim() : r.full_name ?? '';
 export const studentLabel = (s: Row) => nameIn(s);
 
+// Nicknames and recent students for the pickers: asked once, again for another person.
+const noHints = (): Hints => ({ nicks: [], recent: [] });
+let hintData = noHints();
+let hintsAsked = false;
+let hintsUser: string | null | undefined;
+export const hints = () => hintData;
+export function forgetHints() {
+  hintData = noHints();
+  hintsAsked = false;
+}
+db?.auth.onAuthStateChange((_event, session) => {
+  const who = session?.user.id ?? null;
+  if (hintsUser !== undefined && who !== hintsUser) forgetHints();
+  hintsUser = who;
+});
+function loadHints() {
+  if (!db || hintsAsked) return;
+  hintsAsked = true;
+  const asked = hintsUser;
+  db.rpc('student_hints').then(({ data, error }) => {
+    if (error || !data) hintsAsked = false; // silent: the next picker tries again
+    else if (asked === hintsUser) hintData = data as Hints;
+  }, () => (hintsAsked = false));
+}
+/** Keep a typed name that didn't find the student who was then chosen. Silent. */
+export function rememberName(typed: string, id: string) {
+  const nick = normName(typed);
+  if (nick.length < 2 || nick.length > 40) return;
+  db?.rpc('remember_name', { typed: nick, sid: id }).then(({ error }) => {
+    if (!error && !hintData.nicks.some((n) => n.nick === nick && n.student_id === id)) hintData.nicks.push({ nick, student_id: id });
+  }, () => {});
+}
+/** Whether a typed name finds this student as it is (not merely by a guess at a typo). */
+export const knows = (s: Row, typed: string) => (rankStudents([s], typed, hintData)[0]?.rank ?? 3) < 3;
+
 /**
  * A student picker with search, instead of the system drop-down: type part of a
  * name in Hebrew or English, choose from the list under the field (tap, or arrows
@@ -281,6 +317,8 @@ export const studentLabel = (s: Row) => nameIn(s);
  * .value (the student id, '' for none) and calls onchange(id) on a choice.
  * `empty` names the "nobody" choice (e.g. "Guest"); `required` refuses the form without a choice.
  * `free`: a name that matches nobody may stay typed (a guest); it is .text, and .value is ''.
+ * Names in another language or spelling are suggested too (nameMatch.ts); choosing after a
+ * name that found nobody remembers it as that student's nickname.
  */
 export function studentPicker(students: Row[], value: string, onchange: (id: string) => void = () => {}, opts: { empty?: string; required?: boolean; ariaLabel?: string; free?: boolean; text?: string } = {}) {
   let current = value;
@@ -290,8 +328,16 @@ export function studentPicker(students: Row[], value: string, onchange: (id: str
   const clear = h('button', { type: 'button', className: 'x', textContent: '×', title: opts.empty ?? '—', ariaLabel: opts.empty ?? '—', hidden: !current });
   const box = h('div', { className: 'picker' }, field, clear, list) as HTMLDivElement & { value: string; text: string };
   let shown: Row[] = [];
-  let active = 0;
+  let active = -1;
+  let moved = false; // the arrows were used: keep their row
+  let missed = ''; // the last typed name that found nobody
+  loadHints();
   const choose = (id: string) => {
+    const s = students.find((x) => x.id === id);
+    const typed = normName(field.value);
+    // Not remembered if it was only the start of a name that then found them.
+    if (s && missed && !knows(s, missed) && !(typed.startsWith(missed) && knows(s, typed))) rememberName(missed, id);
+    missed = '';
     current = id;
     field.value = labelOf(id);
     clear.hidden = !id;
@@ -299,30 +345,47 @@ export function studentPicker(students: Row[], value: string, onchange: (id: str
     onchange(id);
   };
   const draw = () => {
-    const q = field.value.trim().toLowerCase();
-    shown = students.filter((s) => !q || `${s.full_name} ${s.full_name_en ?? ''}`.toLowerCase().includes(q)).slice(0, 50);
-    active = Math.min(active, Math.max(shown.length - 1, 0));
+    const q = field.value.trim();
+    const ranked = rankStudents(students, q, hintData).slice(0, 50);
+    const lost = !!q && !ranked.length;
+    shown = lost
+      ? hintData.recent.map((id) => students.find((s) => s.id === id)).filter((s): s is Row => !!s).slice(0, 8)
+      : ranked.map((r) => r.student);
+    // Enter takes the first row only when it is surely meant; a guest's name must not become a student.
+    if (!moved) active = lost || (opts.free && ranked[0]?.rank > 1) || !shown.length ? -1 : 0;
+    active = Math.min(active, shown.length - 1);
     list.replaceChildren(...shown.map((s, i) => {
       const li = h('li', { role: 'option', textContent: studentLabel(s), ariaSelected: String(i === active) });
       li.onmousedown = (e) => { e.preventDefault(); choose(s.id); }; // before the field loses focus
       return li;
     }));
+    // A guest's name: say so in the list, or it would only cover what is under it.
+    if (opts.free && q && !current && shown.length && !(ranked[0]?.rank < 2)) {
+      list[lost ? 'prepend' : 'append'](h('li', { role: 'option', textContent: `${t('guest')}: ${q}`, onmousedown: (e: Event) => { e.preventDefault(); list.hidden = true; } }));
+    }
+    if (lost && shown.length) list.prepend(h('li', { role: 'presentation', className: 'picker-note', textContent: t('notFoundPick'), onmousedown: (e: Event) => e.preventDefault() }));
     list.hidden = !shown.length;
   };
-  field.onfocus = () => { field.select(); draw(); };
+  field.onfocus = () => { field.select(); moved = false; draw(); };
   field.oninput = () => {
     if (opts.free && current) { current = ''; clear.hidden = true; onchange(''); } // typing again: a guest until a student is chosen
-    active = 0;
+    const q = normName(field.value);
+    // The longest try counts: deleting letters doesn't shorten it.
+    if (q.length >= 2 && !missed.startsWith(q) && (rankStudents(students, q, hintData)[0]?.rank ?? 3) === 3) missed = q;
+    moved = false;
     draw();
   };
   field.onkeydown = (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % Math.max(shown.length, 1);
+      const n = Math.max(shown.length, 1);
+      active = active < 0 ? (e.key === 'ArrowDown' ? 0 : n - 1) : (active + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+      moved = true;
       draw();
-    } else if (e.key === 'Enter' && !list.hidden && shown[active]) {
+    } else if (e.key === 'Enter' && !list.hidden) {
       e.preventDefault();
-      choose(shown[active].id);
+      if (shown[active]) choose(shown[active].id);
+      else list.hidden = true;
     } else if (e.key === 'Escape') list.hidden = true;
   };
   // Leaving the field without a choice puts back what was chosen (or nothing).
@@ -330,7 +393,7 @@ export function studentPicker(students: Row[], value: string, onchange: (id: str
   clear.onclick = () => choose('');
   Object.defineProperty(box, 'value', {
     get: () => current,
-    set: (id: string) => { current = id ?? ''; field.value = labelOf(current); clear.hidden = !current; },
+    set: (id: string) => { missed = ''; current = id ?? ''; field.value = labelOf(current); clear.hidden = !current; },
   });
   Object.defineProperty(box, 'text', { get: () => (current ? labelOf(current) : field.value.trim()) });
   return box;

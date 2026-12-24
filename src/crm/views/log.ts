@@ -35,12 +35,13 @@ const TABLES: Record<string, L> = {
   trainer_rates: l('Ставка тренера', 'תעריף מאמן/ת', 'Trainer rate'), trainer_payouts: l('Выплата тренеру', 'תשלום למאמן/ת', 'Trainer payout'),
   expenses: l('Расход', 'הוצאה', 'Expense'), events: l('Мастер-класс', 'כיתת אמן', 'Master class'), entries: l('Разовый вход', 'כניסה חד-פעמית', 'One-time entry'),
   rentals: l('Аренда', 'השכרה', 'Rental'), profiles: l('Учётная запись', 'חשבון', 'Account'), settings: l('Настройка', 'הגדרה', 'Setting'),
+  student_nicknames: l('Прозвище ученика', 'כינוי של תלמיד/ה', 'Student nickname'),
   student_forms: l('Анкета', 'טופס', 'Form'), student_notes: l('Комментарий', 'הערה', 'Comment'),
   class_sessions: l('Проведённое занятие', 'שיעור שהתקיים', 'Class held'), attendance: l('Посещаемость', 'נוכחות', 'Attendance'),
 };
 // The commonest column names in words; any other column stays as it is.
 const COLUMNS: Record<string, L> = {
-  full_name: l('Имя', 'שם', 'Name'), full_name_en: l('Имя (англ.)', 'שם (אנגלית)', 'Name (English)'), phone: l('Телефон', 'טלפון', 'Phone'), email: l('Эл. почта', 'אימייל', 'Email'),
+  nick: l('Прозвище', 'כינוי', 'Nickname'), full_name: l('Имя', 'שם', 'Name'), full_name_en: l('Имя (англ.)', 'שם (אנגלית)', 'Name (English)'), phone: l('Телефон', 'טלפון', 'Phone'), email: l('Эл. почта', 'אימייל', 'Email'),
   amount: l('Сумма', 'סכום', 'Amount'), price: l('Цена', 'מחיר', 'Price'), held_on: l('Дата', 'תאריך', 'Date'), paid_on: l('Дата оплаты', 'תאריך תשלום', 'Paid on'),
   spent_on: l('Дата расхода', 'תאריך הוצאה', 'Spent on'), start_time: l('Время', 'שעה', 'Time'), minutes: l('Минуты', 'דקות', 'Minutes'), hall: l('Зал', 'אולם', 'Hall'),
   status: l('Статус', 'סטטוס', 'Status'), roles: l('Роли', 'תפקידים', 'Roles'), note: l('Комментарий', 'הערה', 'Comment'), comment: l('Комментарий', 'הערה', 'Comment'),
@@ -60,7 +61,7 @@ const colName = (k: string) => (COLUMNS[k] ? tr(COLUMNS[k]) : k);
 // Fields that say nothing to a person.
 const NOISE = new Set(['id', 'created_at', 'created_by', 'updated_at', 'form_token', 'user_id', 'client_id', 'student_id', 'group_id', 'program_id', 'trainer_id', 'charge_id', 'payment_id', 'lesson_id', 'slot_id', 'event_id', 'decided_by', 'answers']);
 /** A short name for a row: its name, title or description. */
-const nameOf = (r: Row | null) => (r ? (r.full_name != null ? nameIn(r) : null) ?? r.name ?? r.title ?? r.who ?? r.description ?? r.guest_name ?? r.label ?? (r.number != null ? `№ ${r.number}` : '') : '');
+const nameOf = (r: Row | null) => (r ? (r.full_name != null ? nameIn(r) : null) ?? r.name ?? r.title ?? r.who ?? r.description ?? r.guest_name ?? r.label ?? r.nick ?? (r.number != null ? `№ ${r.number}` : '') : '');
 const show = (v: unknown) => (v == null || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
 export async function logView(filter?: string) {

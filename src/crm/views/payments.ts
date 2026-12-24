@@ -1,6 +1,7 @@
 // Money in: the payments card on a client's page (balance, record a payment,
 // void, refund), the printable confirmation, the Debts list and the monthly
 // report with its Excel export.
+import { alike } from '../../lib/nameMatch';
 import { getLang, t, tIn, LOCALE, type Key, type Lang } from '../i18n';
 import { tillCanvas, escposFromCanvas, sendToTill } from '../escpos';
 import { serviceList, clientServiceBox } from './services';
@@ -481,11 +482,11 @@ export async function debtsView() {
     ...([['', say('Клиенты и не клиенты', 'לקוחות ולא לקוחות', 'Clients and non-clients')], ['clients', say('Только клиенты', 'רק לקוחות', 'Clients only')], ['guests', say('Только не клиенты', 'רק לא לקוחות', 'Non-clients only')]] as [string, string][])
       .map(([v, l]) => h('option', { value: v, textContent: l }))));
   const digits = (x: unknown) => String(x ?? '').replace(/\D/g, '');
-  const found = (words: unknown[]) => {
+  const found = (words: unknown[], names: unknown[]) => {
     const q = search.value.trim().toLowerCase();
     if (!q) return true;
     const text = words.map((w) => String(w ?? '')).join(' ').toLowerCase();
-    return text.includes(q) || (digits(q).length >= 3 && words.map(digits).join(' ').includes(digits(q)));
+    return text.includes(q) || (digits(q).length >= 3 && words.map(digits).join(' ').includes(digits(q))) || alike(q, names);
   };
   const enough = (n: number) => !(Number(minSum.value) > 0) || n >= Number(minSum.value);
 
@@ -534,9 +535,10 @@ export async function debtsView() {
   const draw = () => {
     const g = groupSel.value;
     famTable.draw(families.filter((r) => (!g || r.gids.includes(g)) && enough(r.owed)
-      && found([r.full_name, r.full_name_en, r.phone, r.email, r.groupsText, ...r.kids.flatMap((x: Row) => [x.full_name, x.full_name_en, x.phone])])));
+      && found([r.full_name, r.full_name_en, r.phone, r.email, r.groupsText, ...r.kids.flatMap((x: Row) => [x.full_name, x.full_name_en, x.phone])],
+        [r.full_name, r.full_name_en, ...r.kids.flatMap((x: Row) => [x.full_name, x.full_name_en])])));
     // A group filter keeps only guests' entries to that group's classes.
-    guestTable.draw(guests.filter((x) => (!g || x.gid === g) && enough(x.owed) && found([x.payer, x.phone, x.what])));
+    guestTable.draw(guests.filter((x) => (!g || x.gid === g) && enough(x.owed) && found([x.payer, x.phone, x.what], [x.payer])));
     famBox.hidden = whoSel.value === 'guests';
     guestBox.hidden = whoSel.value === 'clients' || !guests.length;
     addTableTools(famBox);

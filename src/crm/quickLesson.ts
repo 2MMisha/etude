@@ -7,7 +7,8 @@
 //     the student has one, takes a guest's name when nobody matches, shows what
 //     will be set, and sets it.
 import { getLang, t, LOCALE, type Key } from './i18n';
-import { db, h, get, flash, studentLabel, type Row } from './ui';
+import { db, h, get, flash, studentLabel, hints, knows, rememberName, type Row } from './ui';
+import { rankStudents } from '../lib/nameMatch';
 
 const KIND: Record<string, Key> = { group: 'groupClass', event: 'masterClass', lesson: 'privateLesson', rental: 'rent', rental_full: 'fullRental' };
 
@@ -30,13 +31,15 @@ export function hallNotice() {
 }
 
 const words = (s: string) => s.toLocaleLowerCase().split(/[\s\-–'"()]+/).filter(Boolean);
-/** Students whose first name or surname (Hebrew or English) starts with what was typed. */
-export const findStudents = (students: Row[], name: string) => {
-  const q = words(name);
-  return q.length ? students.filter((s) => {
-    const w = words(`${s.full_name ?? ''} ${s.full_name_en ?? ''}`);
-    return q.every((x) => w.some((y) => y.startsWith(x)));
-  }) : [];
+/** Students a typed name may mean, best first (nameMatch.ts). */
+const matches = (students: Row[], name: string) => (words(name).length ? rankStudents(students, name, hints()) : []);
+export const findStudents = (students: Row[], name: string) => matches(students, name).map((r) => r.student);
+/** The one student to take without asking: the only match, by the start of each name as written. A nickname or another spelling is only suggested. */
+const onlyOne = (found: { student: Row; rank: number }[], name: string) => {
+  if (found.length !== 1) return undefined;
+  const { student: s, rank } = found[0];
+  const w = words(`${s.full_name ?? ''} ${s.full_name_en ?? ''}`);
+  return rank === 0 && words(name).every((x) => w.some((y) => y.startsWith(x))) ? s : undefined;
 };
 
 /**
@@ -55,7 +58,11 @@ export function guestAsk(pick: (id: string, name: string) => void, again: () => 
       if (!found.length) continue;
       el.append(
         h('p', { className: 'warn', textContent: t('guestOrStudent').replace('{name}', name) }),
-        ...found.slice(0, 12).map((s) => btn(studentLabel(s), () => { el.replaceChildren(); pick(s.id, name); })),
+        ...found.slice(0, 12).map((s) => btn(studentLabel(s), () => {
+          if (!knows(s, name)) rememberName(name, s.id);
+          el.replaceChildren();
+          pick(s.id, name);
+        })),
         btn(`${t('guest')}: ${name}`, () => { guests.add(name); el.replaceChildren(); again(); }));
       for (const l of document.querySelectorAll<HTMLElement>('.picker-list')) l.hidden = true; // an open list would cover the question
       el.scrollIntoView({ block: 'nearest' });
@@ -130,16 +137,18 @@ export function quickAdd(o: {
       close));
   };
 
-  /** One name after another: a single match is taken, several ask which, none is the guest (one at most). */
+  /** One name after another: a sure single match is taken, else it asks which; no match is the guest (one at most). */
   const together = (q: { time: string; minutes: number }, parts: string[], ids: string[], guest: string): unknown => {
     if (!parts.length) return confirm(q, ids, guest);
     if (parts.length + ids.length + (guest ? 1 : 0) > 4) return flash(t('quickFour'), true);
     const [name, ...rest] = parts;
-    const found = findStudents(o.students, name).filter((s) => !ids.includes(s.id));
-    if (found.length === 1) return together(q, rest, [...ids, found[0].id], guest);
-    if (found.length > 1) {
+    const found = matches(o.students, name).filter((r) => !ids.includes(r.student.id));
+    const one = onlyOne(found, name);
+    if (one) return together(q, rest, [...ids, one.id], guest);
+    if (found.length) {
       return out.replaceChildren(h('p', { textContent: `${t('quickWho')} (${name})` }),
-        h('div', { className: 'row' }, ...found.slice(0, 12).map((s) => btn(studentLabel(s), () => together(q, rest, [...ids, s.id], guest))), close));
+        h('div', { className: 'row' }, ...found.slice(0, 12).map(({ student: s }) => btn(studentLabel(s), () => together(q, rest, [...ids, s.id], guest))),
+          !guest && btn(`${t('guest')}: ${name}`, () => together(q, rest, ids, name)), close));
     }
     if (guest) return flash(t('quickOneGuest'), true);
     const field = h('input', { type: 'text', value: name, ariaLabel: t('guestName') });
@@ -155,11 +164,13 @@ export function quickAdd(o: {
     // "Dana - Avi": several people share the lesson, its price split between them.
     const parts = q.name.split(/\s*-\s*/).map((x) => x.trim()).filter(Boolean);
     if (parts.length > 1) return together(q, parts, [], '');
-    const found = findStudents(o.students, q.name);
-    if (found.length === 1) return pick(q, found[0]);
-    if (found.length > 1) {
+    const found = matches(o.students, q.name);
+    const one = onlyOne(found, q.name);
+    if (one) return pick(q, one);
+    if (found.length) {
       return out.replaceChildren(h('p', { textContent: t('quickWho') }),
-        h('div', { className: 'row' }, ...found.slice(0, 12).map((s) => btn(studentLabel(s), () => pick(q, s))), close));
+        h('div', { className: 'row' }, ...found.slice(0, 12).map(({ student: s }) => btn(studentLabel(s), () => pick(q, s))),
+          btn(`${t('guest')}: ${q.name}`, () => confirm(q, [], q.name)), close));
     }
     const guest = h('input', { type: 'text', value: q.name, ariaLabel: t('guestName') });
     out.replaceChildren(h('p', { textContent: t('quickNone') }),

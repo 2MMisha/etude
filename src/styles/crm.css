@@ -312,6 +312,7 @@ body.embed .crm { max-width: none; }
 .picker-list { position: absolute; z-index: 15; inset-block-start: 100%; inset-inline: 0; margin: 2px 0 0; padding: 0.25rem 0; list-style: none; max-block-size: 16rem; overflow-y: auto; background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-sm); box-shadow: 0 10px 28px rgba(23, 34, 74, 0.18); }
 .picker-list li { padding: 0.45rem 0.7rem; cursor: pointer; }
 .picker-list li[aria-selected='true'], .picker-list li:hover { background: var(--color-blue-100); }
+.picker-list li.picker-note { cursor: default; background: none; font-size: 0.85rem; color: var(--color-ink-soft); }
 
 /* ── The phone (owner, 2026-11-28): an app, not a shrunk computer page ──────────
    Tabs: a bar at the bottom (Dashboard, Clients, Schedule, Debts, More); "More" opens a
