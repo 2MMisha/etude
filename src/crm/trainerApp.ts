@@ -15,7 +15,7 @@
 import { db, h, get, ok, flash, money, ltr, today, studentPicker, sureButton, type Row } from './ui';
 import { t, setLang, getLang, LOCALE, type Key, type Lang } from './i18n';
 import { signInView, newPasswordView } from './auth';
-import { hallNotice } from './quickLesson';
+import { guestAsk, hallNotice } from './quickLesson';
 import { landing } from './dragMove';
 import { daysFromCrm, type CrmTimetableRow, type TimetableItem } from '../lib/timetable';
 import { svg } from '../lib/uiIcons';
@@ -208,18 +208,25 @@ export function startTrainerApp(o: TrainerAppHooks) {
     let partnerId = '';
     const pickers: (HTMLDivElement & { value: string; text: string })[] = [];
     const addPicker = () => {
-      const p = studentPicker(m.students, '', (id) => {
-        if (p !== pickers[0]) return;
-        const s = m.students.find((x) => x.id === id);
-        const partner = s?.partner_id && m.students.find((x) => x.id === s.partner_id);
-        partnerId = partner ? partner.id : '';
-        partnerBox.hidden = !partner;
-        if (partner) partnerBox.replaceChildren(h('input', { type: 'checkbox', checked: true }), ` ${t('withPartner')} ${getLang() !== 'he' && partner.full_name_en ? partner.full_name_en : partner.full_name}`);
-      }, { free: true, empty: t('whoOrGuest'), ariaLabel: t('tsWho') });
+      const p = studentPicker(m.students, '', (id) => { if (p === pickers[0]) offerPartner(id); }, { free: true, empty: t('whoOrGuest'), ariaLabel: t('tsWho') });
       pickers.push(p);
       who.append(p);
       more.hidden = pickers.length >= 4;
     };
+    const offerPartner = (id: string) => {
+      const s = m.students.find((x) => x.id === id);
+      const partner = s?.partner_id && m.students.find((x) => x.id === s.partner_id);
+      partnerId = partner ? partner.id : '';
+      partnerBox.hidden = !partner;
+      if (partner) partnerBox.replaceChildren(h('input', { type: 'checkbox', checked: true }), ` ${t('withPartner')} ${getLang() !== 'he' && partner.full_name_en ? partner.full_name_en : partner.full_name}`);
+    };
+    // The student meant by a typed name: chosen in that field, the partner offered; the trainer then sends the form.
+    const ask = guestAsk((id, name) => {
+      const p = pickers.find((x) => !x.value && x.text === name);
+      if (!p) return;
+      p.value = id;
+      if (p === pickers[0]) offerPartner(id);
+    }, () => f.requestSubmit());
     const more = h('button', { type: 'button', className: 'ts-link', textContent: t('tsMoreStudent'), onclick: () => addPicker() });
     addPicker();
 
@@ -229,7 +236,7 @@ export function startTrainerApp(o: TrainerAppHooks) {
       h('div', { className: 'ts-two' }, h('label', {}, h('span', { textContent: t('date') }), date), h('label', {}, h('span', { textContent: t('time') }), time)),
       h('div', { className: 'ts-field' }, h('span', { textContent: t('tsLength') }), chips(m.rates.map((r) => r.minutes), () => minutes, (v) => (minutes = v), (v) => `${v}′`)),
       m.halls.length > 1 && h('div', { className: 'ts-field' }, h('span', { textContent: t('hall') }), chips(m.halls, () => hall, (v) => (hall = v), (v) => o.hallName(v))),
-      h('div', { className: 'ts-field' }, h('span', { textContent: t('tsWho') }), who, partnerBox, more),
+      h('div', { className: 'ts-field' }, h('span', { textContent: t('tsWho') }), who, ask.el, partnerBox, more),
       notice.el,
       submit
     );
@@ -240,6 +247,7 @@ export function startTrainerApp(o: TrainerAppHooks) {
       if (partnerOn) ids.splice(1, 0, partnerId);
       const unique = ids.filter((id, i) => ids.indexOf(id) === i).slice(0, 4);
       const guests = pickers.filter((p) => !p.value && p.text).map((p) => p.text);
+      if (ask.check(m.students, guests)) return;
       if (guests.length > 1) return flash(t('quickOneGuest'), true);
       if (!unique.length && !guests.length) return flash(t('needName'), true);
       if (unique.length + guests.length > 4) return flash(t('quickFour'), true);

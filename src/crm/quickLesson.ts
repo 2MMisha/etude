@@ -39,6 +39,33 @@ export const findStudents = (students: Row[], name: string) => {
   }) : [];
 };
 
+/**
+ * A name typed as a guest that is also a student's: asks which one it is, so a lesson is not
+ * set for a nameless guest when the student (and their partner) was meant. check() is true
+ * while the question is open; "guest" sends the form again.
+ */
+export function guestAsk(pick: (id: string, name: string) => void, again: () => void) {
+  const el = h('div', { className: 'stack guest-ask' });
+  const guests = new Set<string>(); // names already said to be guests
+  const btn = (text: string, onclick: () => void) => h('button', { type: 'button', className: 'ts-btn', textContent: text, onclick });
+  const check = (students: Row[], names: string[]): boolean => {
+    el.replaceChildren();
+    for (const name of names) {
+      const found = guests.has(name) ? [] : findStudents(students, name);
+      if (!found.length) continue;
+      el.append(
+        h('p', { className: 'warn', textContent: t('guestOrStudent').replace('{name}', name) }),
+        ...found.slice(0, 12).map((s) => btn(studentLabel(s), () => { el.replaceChildren(); pick(s.id, name); })),
+        btn(`${t('guest')}: ${name}`, () => { guests.add(name); el.replaceChildren(); again(); }));
+      for (const l of document.querySelectorAll<HTMLElement>('.picker-list')) l.hidden = true; // an open list would cover the question
+      el.scrollIntoView({ block: 'nearest' });
+      return true;
+    }
+    return false;
+  };
+  return { el, check };
+}
+
 /** "18:30 Dana Levi 45" → time, name, minutes; null when it isn't that shape. */
 export const parseQuick = (text: string) => {
   const m = text.trim().match(/^(\d{1,2})[:.](\d{2})\s+(.+?)\s+(\d{2,3})$/);

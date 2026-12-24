@@ -10,7 +10,7 @@
 import { LANGS, LOCALE, getLang, setLang, t, type Key } from './i18n';
 import { db, h, get, ok, nav, select, field, sureButton, flash, money, ltr, today, addTableTools, studentPicker, skeleton, type Row, iconNodes } from './ui';
 import { signInView, newPasswordView } from './auth';
-import { hallNotice, quickAdd } from './quickLesson';
+import { guestAsk, hallNotice, quickAdd } from './quickLesson';
 import { weekGrid, fitCards } from '../lib/weekGrid';
 import type { TimetableItem } from '../lib/timetable';
 
@@ -190,6 +190,13 @@ async function home() {
   const notice = hallNotice();
   const recheck = () => notice.check(date.value, time.value, Number(minutes.value), hall.value);
   for (const x of [date, time, minutes, hall]) x.addEventListener('change', recheck);
+  const ask = guestAsk((id) => {
+    guest.value = '';
+    if (!first.value) {
+      first.value = id;
+      others[0].value = students.find((s) => s.id === id)?.partner_id ?? '';
+    } else (others.find((o) => !o.value) ?? others[2]).value = id;
+  }, () => form.requestSubmit());
   const form = h('form', { className: 'card' },
     h('h2', { textContent: t('scheduleLesson') }),
     h('div', { className: 'grid' },
@@ -197,6 +204,7 @@ async function home() {
       field(t('student'), first), field(t('guestName'), guest), field(t('comment'), note, 'wide'),
       field(t('secondStudent'), h('div', { className: 'row' }, ...others), 'full')
     ),
+    ask.el,
     notice.el,
     h('div', {}, h('button', { className: 'primary', type: 'submit', textContent: t('putOnSchedule') }))
   );
@@ -204,6 +212,7 @@ async function home() {
     e.preventDefault();
     const group = [first.value, ...others.map((o) => o.value)].filter((id, i, all) => id && all.indexOf(id) === i);
     if (!group.length && !guest.value.trim()) return flash(t('needName'), true);
+    if (guest.value.trim() && ask.check(students, [guest.value.trim()])) return;
     if (await recheck()) return flash(t('hallBlocked'), true);
     const id = await get<string>(db!.rpc('trainer_add_lesson', {
       l: { held_on: date.value, start_time: time.value, minutes: Number(minutes.value), hall: hall.value, note: note.value.trim(), guest_name: guest.value.trim() },
