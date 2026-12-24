@@ -1620,6 +1620,17 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   await as('admin', 'update public.events set capacity = 5 where id = $1', [ev.id]);
   await step('admin', st.id, -1);
   assert.equal((await one('admin', 'select waiting from public.entries where id = $1', [w.id])).waiting, false);
+  // A charge left from the old rule, holding only what was paid: no debt before "came", all of it after.
+  await db.exec('begin');
+  await db.query('update public.entries set came = false where id = $1', [st.id]);
+  await db.query(`insert into public.charges (student_id, kind, day, description, list_amount, amount, entry_id) values ($1, 'entry', '2027-06-01', 'Steps', 50, 50, $2)`, [sid, st.id]);
+  const old = async () => (await db.query('select x.amount::float ea, c.amount::float ca from public.entries x join public.charges c on c.entry_id = x.id where x.id = $1', [st.id])).rows;
+  await db.query('select public.entry_step_guests($1, 1)', [st.id]);
+  assert.deepEqual(await old(), [{ ea: 160, ca: 50 }]);
+  await db.query('update public.events set held_on = current_date - 1 where id = $1', [ev.id]);
+  await db.query('update public.entries set came = true where id = $1', [st.id]);
+  assert.deepEqual(await old(), [{ ea: 160, ca: 160 }]);
+  await db.exec('rollback');
 }
 
 // Student nicknames and hints: staff and linked trainers only; a trainer's "recent" is their own lessons.
