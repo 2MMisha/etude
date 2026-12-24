@@ -1055,31 +1055,61 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   await denied(rpc('client', 'staff_push_many', [[famClient], JSON.stringify({ he: ['a', 'b'] })]), /staff only/);
 }
 
-// Stage 6: the site's timetable from the CRM, public, with no student or renter names.
+// The timetable: names only for a signed-in owner, admin or trainer (owner, 2026-12-24).
 {
-  const rows = (await rpc('anon', 'site_timetable', ['2026-11-01', '2026-11-30'])).rows;
+  // The trainer's role was taken away above: no role, no names.
+  assert.ok((await rpc('trainer', 'site_timetable', ['2026-11-01', '2026-11-30'])).rows.every((r) => r.kind !== 'private' || r.title === 'Private lesson'), 'no role, no names');
+  await db.query(`update public.profiles set roles = '{trainer}' where id = $1`, [U.trainer]);
+  const rows = (await rpc('trainer', 'site_timetable', ['2026-11-01', '2026-11-30'])).rows;
   assert.ok(rows.some((r) => r.kind === 'class' && r.trainer), 'group classes with their trainer');
   const priv = rows.filter((r) => r.kind === 'private');
   // Private lessons by first names (owner, 2026-11-20), a couple joined by " - "; never a whole name with a surname.
-  assert.ok(priv.length > 0 && priv.every((r) => r.title && !r.title.includes('  ')), 'private lessons are named');
+  assert.ok(priv.length > 0 && priv.every((r) => r.title && !r.title.includes('  ')) && priv.some((r) => r.title !== 'Private lesson'), 'private lessons are named');
   const full = (await one('admin', `select string_agg(full_name, '|') n from public.students where full_name like '% %'`)).n?.split('|') ?? [];
-  assert.ok(!rows.some((r) => full.some((n) => r.title.includes(n))), 'no surname on the public timetable');
+  assert.ok(!rows.some((r) => full.some((n) => r.title.includes(n))), 'no surname on the timetable');
   const couple = (await one('admin', `select l.id from public.lessons l where l.held_on between '2026-11-01' and '2026-11-30' and l.start_time is not null
     and l.status in ('planned','done','no_show','late_cancel') and (select count(*) from public.lesson_students ls where ls.lesson_id = l.id) = 2 limit 1`));
   if (couple) assert.ok(priv.some((r) => / - /.test(r.title)), 'a couple as "A - B"');
   const pair = (await one('admin', 'select public.record_lesson($1, $2) id', [JSON.stringify({ trainer_id: roman.id, minutes: 45, held_on: '2026-11-03', start_time: '06:00', hall: 'Small Hall' }), [a.id, b.id]])).id;
-  const pairTitle = (await rpc('anon', 'site_timetable', ['2026-11-03', '2026-11-03'])).rows.find((r) => r.kind === 'private' && r.start_time.startsWith('06:00')).title;
-  assert.match(pairTitle, /^\S+ - \S+$/, 'two first names with a dash');
+  const pairTitle = async (who) => (await rpc(who, 'site_timetable', ['2026-11-03', '2026-11-03'])).rows.find((r) => r.kind === 'private' && r.start_time.startsWith('06:00')).title;
+  for (const who of ['owner', 'admin', 'trainer']) assert.match(await pairTitle(who), /^\S+ - \S+$/, `${who}: two first names with a dash`);
+  for (const who of ['anon', 'nobody', 'client']) {
+    assert.equal(await pairTitle(who), 'Private lesson', `${who} sees no names`);
+    const seen = (await rpc(who, 'site_timetable', ['2026-11-01', '2026-11-30'])).rows;
+    assert.equal(seen.length, rows.length + 1, `${who} sees the same lessons, only without names`);
+    assert.ok(seen.every((r) => r.kind !== 'private' || r.title === 'Private lesson'), `${who}: every private lesson without names`);
+  }
+  // A trainer whose login was switched off is a visitor.
+  await as('admin', 'update public.profiles set active = false where id = $1', [U.trainer]);
+  assert.equal(await pairTitle('trainer'), 'Private lesson', 'a switched-off trainer sees no names');
+  await as('admin', 'update public.profiles set active = true where id = $1', [U.trainer]);
   await as('admin', 'delete from public.lessons where id = $1', [pair]);
   console.log('  private lesson titles:', [...new Set(priv.map((r) => r.title))].join(' / '));
   await denied(rpc('anon', 'site_timetable', ['2026-01-01', '2026-12-31']), /ten weeks/);
-  // A rental shows its title, else the renter's name, never just "Rental" (owner, 2026-12-11).
+  // A rental shows its title; without one, the renter's name to staff and trainers, "Rental" to the rest.
   const rent = (await one('admin', `insert into public.rentals (held_on, start_time, minutes, hall, who) values ('2026-11-04', '05:00', 60, 'Small Hall', 'Dance Club') returning id`)).id;
-  const rentTitle = async () => (await rpc('anon', 'site_timetable', ['2026-11-04', '2026-11-04'])).rows.find((r) => r.kind === 'rental' && r.start_time.startsWith('05:00')).title;
-  assert.equal(await rentTitle(), 'Dance Club', 'no title: the renter');
+  const rentTitle = async (who) => (await rpc(who, 'site_timetable', ['2026-11-04', '2026-11-04'])).rows.find((r) => r.kind === 'rental' && r.start_time.startsWith('05:00'))?.title;
+  assert.equal(await rentTitle('trainer'), 'Dance Club', 'no title: the renter');
+  for (const who of ['anon', 'nobody', 'client']) assert.equal(await rentTitle(who), 'Rental', `${who} does not see the renter`);
   await as('admin', `update public.rentals set title = 'Wedding rehearsal' where id = $1`, [rent]);
-  assert.equal(await rentTitle(), 'Wedding rehearsal', 'the title when there is one');
+  for (const who of ['anon', 'admin']) assert.equal(await rentTitle(who), 'Wedding rehearsal', 'the title when there is one');
+  // "(?)" = not settled: hidden without a login, and no sign-up page.
+  await as('admin', `update public.rentals set title = '(?) Wedding' where id = $1`, [rent]);
+  assert.equal(await rentTitle('anon'), undefined);
+  assert.equal(await rentTitle('admin'), '(?) Wedding');
+  const maybe = (await one('admin', `insert into public.events (title, held_on, start_time, minutes, hall, price, public_signup, in_app) values ('(?) Camp', '2027-06-01', '10:00', 60, 'Big Hall', 1, true, true) returning id`)).id;
+  const shownTo = async (who) => (await rpc(who, 'site_timetable', ['2027-06-01', '2027-06-01'])).rows.some((r) => r.kind === 'event');
+  assert.deepEqual([await shownTo('anon'), await shownTo('client'), await shownTo('trainer'), await shownTo('admin')], [false, false, true, true]);
+  assert.equal(await pub('public_event', [maybe]), null, 'no sign-up page');
+  assert.equal(await signUp(maybe, { name_en: 'Dana Levi', phone: '054-111-2222' }), 'closed');
+  await as('admin', `update public.events set title = 'Camp', titles = '{"ru":"(?) Camp"}' where id = $1`, [maybe]);
+  assert.equal(await pub('public_event', [maybe]), null, 'any language counts');
+  await as('admin', `update public.events set titles = '{}' where id = $1`, [maybe]);
+  assert.equal(await shownTo('anon'), true, 'settled: shown');
+  assert.equal((await pub('public_event', [maybe])).state, 'open');
+  await as('admin', 'delete from public.events where id = $1', [maybe]);
   await as('admin', 'delete from public.rentals where id = $1', [rent]);
+  await db.query(`update public.profiles set roles = '{}' where id = $1`, [U.trainer]);
 }
 
 // Guests, the hall check, and the trainer setting a lesson.
