@@ -331,19 +331,19 @@ export const translations = {
       sections: [
         {
           title: "טופס יצירת קשר ובקשות",
-          body: "כשאתם שולחים טופס באתר, אנחנו מקבלים שם, טלפון, הודעה, וגם אימייל אם מילאתם אותו. בדפי הפרסום מבקשים רק שם וטלפון. יחד עם הטופס מגיעים כתובת העמוד ותגי הפרסום מהקישור שדרכו הגעתם. באפליקציה אפשר לשלוח בקשה לשיעור פרטי או להשכרת אולם, ובה שם, טלפון והפרטים שביקשתם. את כל ההודעות האלה מעביר לתיבת המייל שלנו שירות חיצוני בשם FormSubmit.",
+          body: "כשאתם שולחים טופס באתר, אנחנו מקבלים שם, טלפון, הודעה, וגם אימייל אם מילאתם אותו. בדפי הפרסום מבקשים רק שם וטלפון. יחד עם הטופס מגיעים כתובת העמוד ותגי הפרסום מהקישור שדרכו הגעתם. באפליקציה אפשר לשלוח בקשה לשיעור פרטי או להשכרת אולם, ובה שם, טלפון ופרטי הבקשה. את כל ההודעות האלה מעביר לתיבת המייל שלנו שירות חיצוני בשם FormSubmit.",
         },
         {
           title: "הרשמה לאירועים",
-          body: "טופס ההרשמה לסדנה או למסיבה עשוי לבקש שם, טלפון, אימייל, מספר תעודת זהות, שם של בן או בת זוג לריקוד, מספר אורחים ותשובות לשאלות על האירוע. בטופס עצמו רואים אילו שדות נדרשים. המידע נשמר במסד הנתונים של הסטודיו. אם אתם נרשמים דרך האזור האישי, הפרטים נלקחים מכרטיס התלמיד.",
+          body: "טופס ההרשמה לסדנה או למסיבה עשוי לבקש שם, טלפון, אימייל, מספר תעודת זהות, שם של בן או בת זוג לריקוד, מספר אורחים ותשובות לשאלות על האירוע. בטופס עצמו רואים אילו שדות נדרשים. המידע נשמר במסד הנתונים של הסטודיו. אם אתם נרשמים דרך האזור האישי, הפרטים נלקחים מכרטיס התלמיד, והטופס מבקש רק את מה שחסר.",
         },
         {
           title: "הרשמה וחשבונות של תלמידים",
-          body: "לפתיחת חשבון נדרשים אימייל וסיסמה. באזור האישי אנחנו אוספים שם, טלפון, כתובת, תאריך לידה ומספר תעודת זהות של התלמיד או התלמידה, פרטי קשר של הורה או מבוגר אחראי אחר, ותשובות בטפסים של הסטודיו. בטפסים יש גם מידע רפואי, קופת חולים, אנשי קשר לשעת חירום, מי רשאי לאסוף את הילד או הילדה, הסכמות לצילום, לווידאו ולפרסום, ושם החותם או החותמת ותאריך. את פרטי הילדים ממלאים הורה או מבוגר אחראי.",
+          body: "לפתיחת חשבון נדרשים אימייל וסיסמה. באזור האישי אנחנו אוספים שם, טלפון, אימייל, כתובת, תאריך לידה ומספר תעודת זהות של התלמיד או התלמידה, פרטי קשר, כתובת ותאריך לידה של בעל או בעלת החשבון (הורה, מבוגר אחראי אחר או התלמיד עצמו), ותשובות בטפסים של הסטודיו. בטפסים יש גם מידע רפואי, קופת חולים, אנשי קשר לשעת חירום, מי רשאי לאסוף את הילד או הילדה, הסכמות לצילום, לווידאו ולפרסום, ושם החותם או החותמת ותאריך. את פרטי הילדים ממלא הורה או מבוגר אחראי.",
         },
         {
           title: "הקישור האישי לטפסים",
-          body: "לכל תלמיד ותלמידה יש קישור אישי לטפסים שלהם. הקישור נפתח בלי כניסה לחשבון ומציג את הפרטים ואת התשובות, כולל המידע הרפואי. אל תעבירו אותו לאחרים. אם הקישור הגיע לידיים לא נכונות, כתבו לנו.",
+          body: "לכל תלמיד ותלמידה יש קישור אישי לטפסים שלהם. הקישור נפתח בלי כניסה לחשבון, מציג את הפרטים, את התשובות, כולל המידע הרפואי, ואת פרטי הקשר של בעל או בעלת החשבון, ומאפשר למלא ולשלוח טפסים. אל תעבירו אותו לאחרים. אם הקישור הגיע לידיים הלא נכונות, כתבו לנו.",
         },
         {
           title: "שיעורים ותשלומים",
@@ -351,35 +351,35 @@ export const translations = {
         },
         {
           title: "התראות",
-          body: "את ההתראות באפליקציה שולח שירות OneSignal. הקוד שלו נטען כשאתם פותחים את האפליקציה או את האזור האישי, אבל התראות מגיעות רק אם אישרתם אותן בעצמכם. כדי לשלוח הודעה למשפחה הנכונה אנחנו מעבירים ל-OneSignal מספר פנימי של החשבון, שפה ואת נוסח ההודעה. בהודעה יכולים להופיע שם התלמיד או התלמידה, שעת השיעור או סכום לתשלום. אנחנו שומרים גם את רשימת ההודעות שנשלחו. אפשר לכבות את ההתראות בהגדרות הטלפון או הדפדפן.",
+          body: "את ההתראות באפליקציה שולח שירות OneSignal. הקוד שלו נטען כשאתם פותחים את האפליקציה או את האזור האישי, אבל התראות מגיעות רק אם אישרתם אותן בעצמכם. כדי לשלוח הודעה למשפחה הנכונה אנחנו מעבירים ל-OneSignal את המספר הפנימי של החשבון, את השפה ואת נוסח ההודעה. בהודעה יכולים להופיע שם התלמיד או התלמידה, שעת השיעור או סכום לתשלום. גם בעלי הסטודיו, המנהלים והמורים מקבלים התראות דרך OneSignal. בהתראות האלה יכולים להופיע שמות של נרשמים לאירוע, של בעלי חשבון חדש או של תלמידים בשיעור. אנחנו שומרים גם את רשימת ההודעות שנשלחו. אפשר לכבות את ההתראות בהגדרות הטלפון או הדפדפן.",
         },
         {
           title: "Google Analytics ו-Google Ads",
-          body: "הקוד של Google Analytics ושל Google Ads נטען תמיד בדפי האתר, עוד לפני שבחרתם בחלון העוגיות. לפני הסכמה ואחרי סירוב הוא פועל בלי עוגיות: Google מקבלת רק אות על כך שנפתח עמוד, שלחצו על וואטסאפ או על הטלפון או שנשלח טופס. כך אנחנו מבינים אם הפרסום עובד, אבל לא יודעים מי אתם. כמו בכל בקשה באינטרנט, Google רואה בה נתונים טכניים: כתובת העמוד, סוג הדפדפן וכתובת ה-IP. אם הסכמתם, Google Analytics שומר גם עוגיות משלו ומבחין בין ביקור חוזר לביקור חדש. עוגיות פרסום והתאמה אישית של פרסומות אינן מופעלות אצלנו גם אחרי הסכמה. בדפי ההרשמה לאירועים, באפליקציה ובאזור האישי אין קוד של Analytics או של Ads.",
+          body: "הקוד של Google Analytics ושל Google Ads נטען תמיד בדפי האתר, עוד לפני שבחרתם אם לאשר עוגיות. לפני הסכמה ואחרי סירוב הוא פועל בלי עוגיות: Google מקבלת אותות על פעולות בעמוד, למשל שנפתח עמוד, שלחצו על וואטסאפ או על הטלפון או שנשלח טופס. כך אנחנו מבינים אם הפרסום עובד, אבל לא יודעים מי אתם. כמו בכל בקשה באינטרנט, Google רואה בה נתונים טכניים: כתובת העמוד (כולל תגי הפרסום מהקישור, אם יש), סוג הדפדפן וכתובת ה-IP. אם הסכמתם, Google Analytics שומר גם עוגיות משלו ומבחין בין ביקור חוזר לביקור חדש. עוגיות פרסום והתאמה אישית של פרסומות אינן מופעלות אצלנו גם אחרי הסכמה. בדפי ההרשמה לאירועים, באפליקציה ובאזור האישי אין קוד של Analytics או של Ads.",
         },
         {
           title: "עוגיות וזיכרון הדפדפן",
-          body: "אפשר לשנות את הבחירה בכל עת בקישור \"הגדרות עוגיות\" בתחתית האתר. סירוב נכנס לתוקף מהעמוד הבא שתפתחו, ועוגיות שכבר נשמרו אפשר למחוק בהגדרות הדפדפן. בנוסף, האתר והאפליקציה שומרים בזיכרון הדפדפן שלכם את מה שדרוש לפעולתם: הבחירה בנוגע לעוגיות, השפה, הכניסה לחשבון והגדרות האפליקציה.",
+          body: "אפשר לשנות את הבחירה בכל עת בקישור \"הגדרות עוגיות\" בתחתית האתר. סירוב נכנס לתוקף מהעמוד הבא שתפתחו, ועוגיות שכבר נשמרו אפשר למחוק בהגדרות הדפדפן. בנוסף, האתר והאפליקציה שומרים בזיכרון הדפדפן שלכם את מה שדרוש לפעולתם: הבחירה בנוגע לעוגיות, השפה, הכניסה לחשבון, הגדרות האפליקציה, עותקים של עמודים לשימוש בלי אינטרנט, והשם והטלפון מהבקשה האחרונה ששלחתם באפליקציה.",
         },
         {
           title: "שירותים שעוזרים לנו",
-          body: "מסד הנתונים, החשבונות והקבצים של הסטודיו פועלים על פלטפורמת Supabase, והאתר מתארח ב-GitHub Pages. בפתיחת העמודים הדפדפן פונה גם ל-Google Fonts (גופנים), ל-Tabnav (רכיב הנגישות באתר), ל-OpenStreetMap (המפה בעמוד יצירת הקשר) ול-Postimages (חלק מהתמונות באפליקציה). החברות האלה מקבלות נתונים טכניים של הבקשה, למשל כתובת IP, ולכל אחת מהן מדיניות פרטיות משלה. השרתים של מסד הנתונים נמצאים בגרמניה, וגם לחלק מהשירותים האחרים יש שרתים מחוץ לישראל.",
+          body: "מסד הנתונים, החשבונות והקבצים של הסטודיו פועלים על פלטפורמת Supabase, והאתר מתארח ב-GitHub Pages. בפתיחת העמודים הדפדפן פונה גם ל-Google Fonts (גופנים), ל-Tabnav (רכיב הנגישות באתר) ול-OpenStreetMap (המפה בעמוד יצירת הקשר). החברות האלה מקבלות נתונים טכניים של הבקשה, למשל כתובת IP, ולכל אחת מהן מדיניות פרטיות משלה. השרתים של מסד הנתונים נמצאים בגרמניה, וגם לחלק מהשירותים האחרים יש שרתים מחוץ לישראל.",
         },
         {
           title: "לשם מה המידע נחוץ",
-          body: "אנחנו משתמשים במידע כדי לענות לפניות, לרשום לשיעורים ולאירועים, לקיים שיעורים בבטחה, לנהל את לוח הזמנים והתשלומים ולשלוח הודעות על שיעורים, חדשות ואירועים של הסטודיו. איננו מוכרים או משכירים את פרטיכם. השירותים שמופיעים בעמוד הזה מקבלים אותם רק כדי שהאתר והאפליקציה יפעלו.",
+          body: "אנחנו משתמשים במידע כדי לענות לפניות, לרשום לשיעורים ולאירועים, לקיים שיעורים בבטחה, לנהל את לוח הזמנים והתשלומים ולשלוח הודעות על שיעורים, חדשות ואירועים של הסטודיו. איננו מוכרים או משכירים את פרטיכם. אנחנו נעזרים בשירותים שמופיעים בעמוד הזה רק כדי להפעיל את האתר והאפליקציה וכדי למדוד את השימוש באתר ואת הפרסום.",
         },
         {
           title: "מי רואה את המידע",
-          body: "את הפרטים המלאים, הטפסים והתשלומים רואים בעלי הסטודיו והמנהלים. מורים שאין להם הרשאת ניהול רואים את שמות התלמידים ואת השיעורים שלהם, אבל לא את הטפסים הרפואיים ולא את פרטי הקשר. שם התלמיד או התלמידה בשיעור פרטי ושם שוכר האולם עשויים להופיע בלוח הזמנים הפתוח של הסטודיו. ביום ההולדת השם הפרטי נשלח בהתראה באפליקציה, והשם המלא מוצג על המסך בסטודיו. אם אינכם מעוניינים בכך, כתבו לנו.",
+          body: "את הפרטים המלאים, הטפסים והתשלומים רואים בעלי הסטודיו והמנהלים. מורים שאין להם הרשאת ניהול רואים את שמות התלמידים ואת השיעורים שלהם, אבל לא את הטפסים הרפואיים ולא את פרטי הקשר. השם הפרטי של התלמיד או התלמידה בשיעור פרטי ושם שוכר האולם עשויים להופיע בלוח הזמנים של הסטודיו, שפתוח לכולם באינטרנט ומוצג על המסך בסטודיו. ביום ההולדת השם הפרטי נשלח בהתראה לכל מי שהפעיל התראות באפליקציה, והשם המלא מוצג על המסך בסטודיו. משפחות מחוברות רואות באפליקציה גם ימי הולדת קרובים: שם פרטי, יום וחודש. אם אינכם מעוניינים בכך, כתבו לנו.",
         },
         {
           title: "שמירת מידע",
-          body: "הודעות מהטפסים באתר ובקשות מהאפליקציה נשמרות בתיבת המייל שלנו. הרשמות לאירועים, חשבונות, טפסים של תלמידים, שיעורים ותשלומים נשמרים במסד הנתונים של הסטודיו ואינם נמחקים אוטומטית. בכל לילה נוצר גיבוי מוצפן של מסד הנתונים, והוא נשמר 90 יום.",
+          body: "הודעות מהטפסים באתר ובקשות מהאפליקציה נשמרות בתיבת המייל שלנו. הרשמות לאירועים, חשבונות, טפסים של תלמידים, שיעורים ותשלומים נשמרים במסד הנתונים של הסטודיו ואינם נמחקים אוטומטית. בכל לילה נוצר גיבוי מוצפן של מסד הנתונים, והוא נשמר ב-GitHub למשך 90 יום.",
         },
         {
           title: "הזכויות שלכם",
-          body: "אפשר לבקש מאיתנו בכל עת לעיין במידע שלכם או של ילדיכם, לתקן אותו או למחוק אותו. חלק מהפרטים אפשר לתקן לבד באזור האישי, וכדי למחוק את החשבון כתבו לנו. ייתכן שנשמור את פרטי התשלומים לצורכי הנהלת חשבונות, ועקבות של רשומות שנמחקו עשויים להישאר ביומן השינויים ובגיבויים.",
+          body: "אפשר לבקש מאיתנו בכל עת לעיין במידע שלכם או של ילדיכם, לתקן אותו או למחוק אותו. חלק מהפרטים אפשר לתקן לבד באזור האישי, וכדי למחוק את החשבון כתבו לנו. ייתכן שנשמור את פרטי התשלומים לצורכי הנהלת חשבונות. כשרשומה נמחקת, עותק שלה נשאר ביומן השינויים הפנימי, שרק בעלי הסטודיו והמנהלים רואים, ובגיבויים עד 90 יום.",
         },
         {
           title: "יצירת קשר",
@@ -851,15 +851,15 @@ export const translations = {
         },
         {
           title: "Event sign-up",
-          body: "The sign-up form for a master class or party may ask for a name, phone number, email address, ID number, dance partner's name, number of guests and answers to questions about the event. The form itself shows which fields are needed. This information is stored in the studio's database. If you sign up through your account, the details come from the student's record.",
+          body: "The sign-up form for a master class or party may ask for a name, phone number, email address, ID number, dance partner's name, number of guests and answers to questions about the event. The form itself shows which fields are needed. This information is stored in the studio's database. If you sign up through your account, the details come from the student's record and the form asks only for what is missing.",
         },
         {
           title: "Registration and student accounts",
-          body: "An account needs an email address and a password. In the account we collect the student's name, phone number, address, date of birth and ID number, the contact details of a parent or other responsible adult, and the answers in the studio's forms. These include health information, the health fund, emergency contacts, who may pick a child up, consents for photos, video and marketing, and the signer's name and date. A child's details are filled in by a parent or responsible adult.",
+          body: "An account needs an email address and a password. In the account we collect the student's name, phone number, email, address, date of birth and ID number, the contact details, address and date of birth of the account holder (a parent, another responsible adult or the student), and the answers in the studio's forms. These include health information, the health fund, emergency contacts, who may pick a child up, consents for photos, video and marketing, and the signer's name and date. A child's details are filled in by a parent or responsible adult.",
         },
         {
           title: "The personal link to a student's forms",
-          body: "Each student has a personal link to their forms. It opens without signing in and shows the student's details and answers, including health information. Do not pass it on to others. If the link reached the wrong person, write to us.",
+          body: "Each student has a personal link to their forms. It opens without signing in, shows the student's details, the answers, including health information, and the account holder's contact details, and lets whoever has it fill in and send forms. Do not pass it on to others. If the link reached the wrong person, write to us.",
         },
         {
           title: "Classes and payments",
@@ -867,35 +867,35 @@ export const translations = {
         },
         {
           title: "Notifications",
-          body: "App notifications are sent by a service called OneSignal. Its code loads when you open the app or your account, but notifications arrive only if you allowed them yourself. To reach the right family, we give OneSignal an internal account number, the language and the text of the message. The text may include a student's name, a lesson time or an amount to pay. We also keep a list of the messages sent. You can turn notifications off in your phone or browser settings.",
+          body: "App notifications are sent by a service called OneSignal. Its code loads when you open the app or your account, but notifications arrive only if you allowed them yourself. To reach the right family, we give OneSignal an internal account number, the language and the text of the message. The text may include a student's name, a lesson time or an amount to pay. The studio's owners, administrators and teachers also get notifications through OneSignal. These may include the name of a person who signed up for an event, of a new account holder or of the students in a lesson. We also keep a list of the messages sent. You can turn notifications off in your phone or browser settings.",
         },
         {
           title: "Google Analytics and Google Ads",
-          body: "The Google Analytics and Google Ads code always loads on the site's pages, even before you choose in the cookie banner. Before you accept, and after you decline, it works without cookies: Google receives only a signal that a page was opened, that WhatsApp or the phone number was tapped, or that a form was sent. This tells us whether our advertising works, but not who you are. As with any request on the internet, Google also sees technical data: the page address, browser type and IP address. If you accept, Google Analytics also sets its own cookies and tells returning visits from new ones. We do not turn on advertising cookies or ad personalisation, even after you accept. The event sign-up pages, the app and the account have no Analytics or Ads code.",
+          body: "The Google Analytics and Google Ads code always loads on the site's pages, even before you choose in the cookie banner. Before you accept, and after you decline, it works without cookies: Google receives signals about actions on the page, for example that a page was opened, that WhatsApp or the phone number was tapped, or that a form was sent. This tells us whether our advertising works, but not who you are. As with any request on the internet, Google also sees technical data: the page address (with the advertising tags from the link, if any), browser type and IP address. If you accept, Google Analytics also sets its own cookies and tells returning visits from new ones. We do not turn on advertising cookies or ad personalisation, even after you accept. The event sign-up pages, the app and the account have no Analytics or Ads code.",
         },
         {
           title: "Cookies and browser storage",
-          body: "You can change your choice at any time with the \"Cookie settings\" link at the bottom of the site. Declining takes effect from the next page you open, and cookies already saved can be deleted in your browser settings. The site and app also keep in your browser what they need to work: your cookie choice, language, account sign-in and app settings.",
+          body: "You can change your choice at any time with the \"Cookie settings\" link at the bottom of the site. Declining takes effect from the next page you open, and cookies already saved can be deleted in your browser settings. The site and app also keep in your browser what they need to work: your cookie choice, language, account sign-in, app settings, copies of pages for offline use, and the name and phone number from your last request in the app.",
         },
         {
           title: "Services that help us",
-          body: "The studio's database, accounts and files run on the Supabase platform, and the site is hosted on GitHub Pages. When pages open, your browser also contacts Google Fonts (fonts), Tabnav (the site's accessibility widget), OpenStreetMap (the map on the Contact page) and Postimages (some pictures in the app). These companies receive technical data about the request, such as your IP address, and each has its own privacy policy. The database servers are in Germany, and some of the other services also have servers outside Israel.",
+          body: "The studio's database, accounts and files run on the Supabase platform, and the site is hosted on GitHub Pages. When pages open, your browser also contacts Google Fonts (fonts), Tabnav (the site's accessibility widget) and OpenStreetMap (the map on the Contact page). These companies receive technical data about the request, such as your IP address, and each has its own privacy policy. The database servers are in Germany, and some of the other services also have servers outside Israel.",
         },
         {
           title: "What we use the information for",
-          body: "We use it to answer enquiries, sign people up for classes and events, run classes safely, manage the schedule and payments, and send messages about classes, studio news and events. We don't sell or rent your details. The services listed on this page receive them only so that the site and app can work.",
+          body: "We use it to answer enquiries, sign people up for classes and events, run classes safely, manage the schedule and payments, and send messages about classes, studio news and events. We don't sell or rent your details. We use the services listed on this page only to run the site and app and to measure traffic and advertising.",
         },
         {
           title: "Who sees the information",
-          body: "The studio's owner and administrators see full details, forms and payments. Teachers without administrator rights see students' names and their own lessons, but not health forms or contact details. A student's name on a private lesson and the name of a hall renter may appear in the studio's open timetable. On a birthday, the student's first name is sent in an app notification and the full name is shown on the screen at the studio. If you don't want this, write to us.",
+          body: "The studio's owners and administrators see full details, forms and payments. Teachers without administrator rights see students' names and their own lessons, but not health forms or contact details. A student's first name on a private lesson and the name of a hall renter may appear in the studio's timetable, which is open to anyone on the internet and shown on the screen at the studio. On a birthday, the student's first name is sent in a notification to everyone who turned notifications on in the app, and the full name is shown on the screen at the studio. Signed-in families also see upcoming birthdays in the app: first name, day and month. If you don't want this, write to us.",
         },
         {
           title: "Data retention",
-          body: "Messages from the site's forms and requests from the app are kept in our email inbox. Event sign-ups, accounts, student forms, classes and payments are kept in the studio's database and are not deleted automatically. An encrypted backup of the database is made every night and kept for 90 days.",
+          body: "Messages from the site's forms and requests from the app are kept in our email inbox. Event sign-ups, accounts, student forms, classes and payments are kept in the studio's database and are not deleted automatically. An encrypted backup of the database is made every night and kept on GitHub for 90 days.",
         },
         {
           title: "Your rights",
-          body: "You can ask us at any time to show, correct or delete your information or your child's. You can correct some details yourself in the account; to delete the account, write to us. We may keep payment records for our bookkeeping, and traces of deleted records may remain in the change log and in backups.",
+          body: "You can ask us at any time to show, correct or delete your information or your child's. You can correct some details yourself in the account; to delete the account, write to us. We may keep payment records for our bookkeeping. When a record is deleted, a copy stays in our internal change log, which only the studio's owners and administrators can see, and in backups for up to 90 days.",
         },
         {
           title: "Contact us",
@@ -1367,15 +1367,15 @@ export const translations = {
         },
         {
           title: "Запись на мероприятия",
-          body: "Форма записи на мастер-класс или праздник может спрашивать имя, телефон, email, номер удостоверения личности, имя партнёра, число гостей и ответы на вопросы о мероприятии. Какие поля нужны, видно в самой форме. Эти данные сохраняются в базе данных студии. Если вы записываетесь через личный кабинет, данные берутся из карточки ученика.",
+          body: "Форма записи на мастер-класс или праздник может спрашивать имя, телефон, email, номер удостоверения личности, имя партнёра, число гостей и ответы на вопросы о мероприятии. Какие поля нужны, видно в самой форме. Эти данные сохраняются в базе данных студии. Если вы записываетесь через личный кабинет, данные берутся из карточки ученика, а форма спрашивает только то, чего не хватает.",
         },
         {
           title: "Регистрация и аккаунты учеников",
-          body: "Для аккаунта нужны email и пароль. В личном кабинете мы собираем имя, телефон, адрес, дату рождения и номер удостоверения личности ученика, контакты родителя или другого ответственного взрослого и ответы в формах студии. Среди них есть сведения о здоровье, больничная касса, контакты на экстренный случай, кто может забрать ребёнка, согласия на фото, видео и рекламу, а также имя подписавшего и дата. Данные ребёнка вносит родитель или ответственный взрослый.",
+          body: "Для аккаунта нужны email и пароль. В личном кабинете мы собираем имя, телефон, email, адрес, дату рождения и номер удостоверения личности ученика, контакты, адрес и дату рождения владельца аккаунта (родителя, другого ответственного взрослого или самого ученика) и ответы в формах студии. Среди них есть сведения о здоровье, больничная касса, контакты на экстренный случай, кто может забрать ребёнка, согласия на фото, видео и рекламу, а также имя подписавшего и дата. Данные ребёнка вносит родитель или ответственный взрослый.",
         },
         {
           title: "Личная ссылка на формы ученика",
-          body: "У каждого ученика есть личная ссылка на его формы. Она открывается без входа в аккаунт и показывает данные ученика и ответы, включая сведения о здоровье. Не пересылайте её посторонним. Если ссылка попала не в те руки, напишите нам.",
+          body: "У каждого ученика есть личная ссылка на его формы. Она открывается без входа в аккаунт, показывает данные ученика, ответы, включая сведения о здоровье, и контакты владельца аккаунта и позволяет заполнять и отправлять формы. Не пересылайте её посторонним. Если ссылка попала не в те руки, напишите нам.",
         },
         {
           title: "Занятия и оплата",
@@ -1383,35 +1383,35 @@ export const translations = {
         },
         {
           title: "Уведомления",
-          body: "Уведомления в приложении отправляет сервис OneSignal. Его программа загружается, когда вы открываете приложение или личный кабинет, но уведомления приходят, только если вы сами их разрешили. Чтобы отправить сообщение нужной семье, мы передаём OneSignal внутренний номер аккаунта, язык и текст сообщения. В тексте могут быть имя ученика, время урока или сумма к оплате. Мы также храним список отправленных сообщений. Отключить уведомления можно в настройках телефона или браузера.",
+          body: "Уведомления в приложении отправляет сервис OneSignal. Его программа загружается, когда вы открываете приложение или личный кабинет, но уведомления приходят, только если вы сами их разрешили. Чтобы отправить сообщение нужной семье, мы передаём OneSignal внутренний номер аккаунта, язык и текст сообщения. В тексте могут быть имя ученика, время урока или сумма к оплате. Владельцы, администраторы и преподаватели студии тоже получают уведомления через OneSignal. В них могут быть имена тех, кто записался на мероприятие, нового владельца аккаунта или учеников на уроке. Мы также храним список отправленных сообщений. Отключить уведомления можно в настройках телефона или браузера.",
         },
         {
           title: "Google Analytics и Google Ads",
-          body: "Код Google Analytics и Google Ads загружается на страницах сайта всегда, ещё до вашего выбора в окне о cookies. До согласия и после отказа он работает без cookies: Google получает только сигнал о том, что открыли страницу, нажали на WhatsApp или телефон или отправили форму. Так мы понимаем, работает ли реклама, но не узнаём, кто вы. Как при любом запросе в интернете, Google при этом видит технические данные: адрес страницы, тип браузера и IP-адрес. Если вы согласились, Google Analytics дополнительно ставит свои cookies и отличает повторные визиты от новых. Рекламные cookies и персонализацию рекламы мы не включаем даже после согласия. На страницах записи на мероприятия, в приложении и в личном кабинете кода Analytics и Ads нет.",
+          body: "Код Google Analytics и Google Ads загружается на страницах сайта всегда, ещё до вашего выбора в окне о cookies. До согласия и после отказа он работает без cookies: Google получает сигналы о действиях на странице, например что открыли страницу, нажали на WhatsApp или телефон или отправили форму. Так мы понимаем, работает ли реклама, но не узнаём, кто вы. Как при любом запросе в интернете, Google при этом видит технические данные: адрес страницы (вместе с рекламными метками из ссылки, если они есть), тип браузера и IP-адрес. Если вы согласились, Google Analytics дополнительно ставит свои cookies и отличает повторные визиты от новых. Рекламные cookies и персонализацию рекламы мы не включаем даже после согласия. На страницах записи на мероприятия, в приложении и в личном кабинете кода Analytics и Ads нет.",
         },
         {
           title: "Cookies и память браузера",
-          body: "Изменить выбор можно в любой момент по ссылке «Настройки cookies» внизу сайта. Отказ начинает действовать со следующей открытой страницы, а уже сохранённые cookies можно удалить в настройках браузера. Кроме того, сайт и приложение хранят в памяти вашего браузера то, без чего они не работают: ваш выбор о cookies, язык, вход в аккаунт и настройки приложения.",
+          body: "Изменить выбор можно в любой момент по ссылке «Настройки cookies» внизу сайта. Отказ начинает действовать со следующей открытой страницы, а уже сохранённые cookies можно удалить в настройках браузера. Кроме того, сайт и приложение хранят в памяти вашего браузера то, что нужно для их работы: ваш выбор о cookies, язык, вход в аккаунт, настройки приложения, копии страниц для работы без интернета, а также имя и телефон из последней заявки в приложении.",
         },
         {
           title: "Сервисы, которые нам помогают",
-          body: "База данных, аккаунты и файлы студии работают на платформе Supabase, сайт размещён на GitHub Pages. При открытии страниц браузер также обращается к Google Fonts (шрифты), Tabnav (виджет доступности на сайте), OpenStreetMap (карта на странице контактов) и Postimages (часть картинок в приложении). Эти компании получают технические данные запроса, например IP-адрес, и у каждой своя политика конфиденциальности. Серверы базы данных находятся в Германии, у некоторых других сервисов они тоже за пределами Израиля.",
+          body: "База данных, аккаунты и файлы студии работают на платформе Supabase, сайт размещён на GitHub Pages. При открытии страниц браузер также обращается к Google Fonts (шрифты), Tabnav (виджет доступности на сайте) и OpenStreetMap (карта на странице контактов). Эти компании получают технические данные запроса, например IP-адрес, и у каждой своя политика конфиденциальности. Серверы базы данных находятся в Германии, у некоторых других сервисов тоже есть серверы за пределами Израиля.",
         },
         {
           title: "Зачем нам эти данные",
-          body: "Мы используем их, чтобы отвечать на обращения, записывать на занятия и мероприятия, проводить занятия безопасно, вести расписание и оплату, присылать сообщения о занятиях, новостях и событиях студии. Мы не продаём и не сдаём ваши данные в аренду. Сервисы, перечисленные на этой странице, получают их, только чтобы сайт и приложение работали.",
+          body: "Мы используем их, чтобы отвечать на обращения, записывать на занятия и мероприятия, проводить занятия безопасно, вести расписание и оплату, присылать сообщения о занятиях, новостях и событиях студии. Мы не продаём и не сдаём ваши данные в аренду. Сервисы, перечисленные на этой странице, мы используем только для работы сайта и приложения и для оценки посещаемости и рекламы.",
         },
         {
           title: "Кто видит данные",
-          body: "Полные данные, формы и платежи видят владелец и администраторы студии. Преподаватели без прав администратора видят имена учеников и свои уроки, но не формы о здоровье и не контакты. Имя ученика на индивидуальном уроке и имя арендатора зала могут быть видны в открытом расписании студии. В день рождения имя ученика приходит в уведомлении приложения, а имя и фамилия показываются на экране в студии. Если вы этого не хотите, напишите нам.",
+          body: "Полные данные, формы и платежи видят владельцы и администраторы студии. Преподаватели без прав администратора видят имена учеников и свои уроки, но не формы о здоровье и не контакты. Имя ученика (без фамилии) на индивидуальном уроке и имя арендатора зала могут быть видны в расписании студии: оно открыто для всех в интернете и показывается на экране в студии. В день рождения имя ученика приходит в уведомлении всем, кто включил уведомления в приложении, а имя и фамилия показываются на экране в студии. Семьи, вошедшие в аккаунт, видят в приложении и ближайшие дни рождения: имя, день и месяц. Если вы этого не хотите, напишите нам.",
         },
         {
           title: "Хранение данных",
-          body: "Сообщения из форм сайта и заявки из приложения хранятся в нашей почте. Записи на мероприятия, аккаунты, формы учеников, занятия и платежи хранятся в базе данных студии и не удаляются автоматически. Каждую ночь создаётся зашифрованная резервная копия базы, она хранится 90 дней.",
+          body: "Сообщения из форм сайта и заявки из приложения хранятся в нашей почте. Записи на мероприятия, аккаунты, формы учеников, занятия и платежи хранятся в базе данных студии и не удаляются автоматически. Каждую ночь создаётся зашифрованная резервная копия базы, она хранится на GitHub 90 дней.",
         },
         {
           title: "Ваши права",
-          body: "Вы можете в любое время попросить нас показать, исправить или удалить ваши данные или данные вашего ребёнка. Часть данных можно исправить самостоятельно в личном кабинете, а чтобы удалить аккаунт, напишите нам. Сведения о платежах мы можем сохранить для учёта, а следы удалённых записей ещё могут оставаться в журнале изменений и в резервных копиях.",
+          body: "Вы можете в любое время попросить нас показать, исправить или удалить ваши данные или данные вашего ребёнка. Часть данных можно исправить самостоятельно в личном кабинете, а чтобы удалить аккаунт, напишите нам. Сведения о платежах мы можем сохранить для учёта. Когда запись удаляют, её копия остаётся во внутреннем журнале изменений, который видят только владельцы и администраторы студии, и в резервных копиях до 90 дней.",
         },
         {
           title: "Связаться с нами",
