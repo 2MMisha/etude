@@ -9,7 +9,7 @@ import NewsCard from './NewsCard.astro';
 import PromoBanner from './PromoBanner.astro';
 import { localizePath, type Lang } from '../lib/languages';
 import { translations } from '../lib/translations';
-import { SITE, freeTrialActive } from '../lib/site';
+import { SITE, freeTrialActive, waHref } from '../lib/site';
 import { getPublishedNews } from '../lib/news';
 
 interface Props {
@@ -19,6 +19,7 @@ const { lang } = Astro.props;
 const copy = translations[lang];
 // "Free trial" wording only while the free-trial promo is switched on.
 const trialCta = freeTrialActive ? copy.home.heroCtaPrimary : copy.home.heroCtaTrial;
+const trialHref = waHref({ number: SITE.whatsapp, text: freeTrialActive ? copy.home.heroMessageFree : copy.home.heroMessageTrial });
 
 const allNews = await getPublishedNews();
 const latestNews = allNews
@@ -43,7 +44,7 @@ const latestNews = allNews
         </svg>
         <p class="hero__subtitle">{copy.home.heroSubtitle}</p>
         <div class="hero__ctas">
-          <a href={localizePath(lang, '/contact')} class="btn btn--primary">{trialCta}</a>
+          <a href={trialHref} target="_blank" rel="noopener noreferrer" class="btn btn--primary">{trialCta}</a>
           <a href={localizePath(lang, '/schedule')} class="btn btn--secondary">{copy.home.heroCtaSecondary}</a>
         </div>
       </div>
@@ -117,7 +118,7 @@ const latestNews = allNews
         <h2>{copy.home.ctaBandTitle}</h2>
         <p>{copy.home.ctaBandBody}</p>
       </div>
-      <a href={localizePath(lang, '/contact')} class="btn btn--primary">{copy.home.ctaBandButton}</a>
+      <a href={`${localizePath(lang, '/contact')}#form`} class="btn btn--primary">{copy.home.ctaBandButton}</a>
     </div>
   </section>
 </BaseLayout>

@@ -33,21 +33,21 @@ const next = `${SITE.siteUrl}${localizePath(lang, '/thanks')}${lead ? '?from=lp'
     <input id="name" name="name" type="text" required autocomplete="name" />
   </div>
 
-  {!lead && (
-    <div class="field">
-      <label for="email">{copy.contact.formEmail}</label>
-      <input id="email" name="email" type="email" required autocomplete="email" />
-    </div>
-  )}
-
   <div class="field">
     <label for="phone">{copy.contact.formPhone}</label>
     {lead ? (
       <input id="phone" name="phone" type="tel" required autocomplete="tel" inputmode="tel" dir="ltr" pattern="[0-9 +\-\(\)]{9,}" title={lead.phoneHint} />
     ) : (
-      <input id="phone" name="phone" type="tel" autocomplete="tel" />
+      <input id="phone" name="phone" type="tel" required autocomplete="tel" inputmode="tel" dir="ltr" />
     )}
   </div>
+
+  {!lead && (
+    <div class="field">
+      <label for="email">{copy.contact.formEmail}</label>
+      <input id="email" name="email" type="email" autocomplete="email" />
+    </div>
+  )}
 
   {!lead && (
     <div class="field">

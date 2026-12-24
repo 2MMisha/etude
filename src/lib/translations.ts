@@ -123,6 +123,8 @@ export const translations = {
         'חוגי ריקודים סלוניים ולטיניים לילדים ולמבוגרים, בקבוצות ובשיעורים פרטיים: מהצעד הראשון ועד לרחבת הריקודים.',
       heroCtaPrimary: 'שיעור ניסיון חינם',
       heroCtaTrial: 'קביעת שיעור ניסיון',
+      heroMessageFree: 'שלום! אשמח לקבוע שיעור ניסיון חינם באטיוד',
+      heroMessageTrial: 'שלום! אשמח לקבוע שיעור ניסיון באטיוד',
       heroCtaSecondary: 'לוח השיעורים',
       introTitle: 'סטודיו לריקוד באווירה מקצועית ונעימה',
       introBody:
@@ -230,7 +232,7 @@ export const translations = {
       metaTitleNoTrial: 'הרשמה לשיעורי ריקוד בראשון לציון',
       title: 'מחירים והרשמה',
       intro: 'המחירים משתנים בהתאם למסלול, לתדירות השיעורים ולגיל. נשמח לבנות עבורכם הצעה מותאמת אישית.',
-      contactForPricing: 'לקבלת פרטי מחירים ותהליך ההרשמה, צרו איתנו קשר בטלפון, בוואטסאפ או במייל.',
+      contactForPricing: 'לקבלת פרטי מחירים ותהליך ההרשמה, צרו איתנו קשר בוואטסאפ, בטלפון או במייל.',
       registrationStepsTitle: 'איך נרשמים',
       registrationSteps: [
         'יוצרים קשר ומספרים לנו קצת על עצמכם ועל מטרותיכם',
@@ -254,7 +256,7 @@ export const translations = {
       intro: 'נשמח לשמוע מכם ולעזור לכם למצוא את מסלול הריקוד המתאים — בטלפון, בוואטסאפ, במייל או דרך הטופס.',
       formTitle: 'השאירו הודעה',
       formName: 'שם מלא',
-      formEmail: 'אימייל',
+      formEmail: 'אימייל (לא חובה)',
       formPhone: 'טלפון',
       formMessage: 'הודעה',
       formSubmit: 'שליחה',
@@ -306,7 +308,7 @@ export const translations = {
         },
         {
           q: 'אני עולה חדש/ה — יש לכם תנאים מיוחדים?',
-          a: 'כן, לעולים חדשים יש תנאים מיוחדים למנוי. צרו איתנו קשר בטלפון, בוואטסאפ או במייל ונסביר את כל הפרטים.',
+          a: 'כן, לעולים חדשים יש תנאים מיוחדים למנוי. צרו איתנו קשר בוואטסאפ, בטלפון או במייל ונסביר את כל הפרטים.',
         },
         {
           q: 'אין לי שום ניסיון קודם בריקוד — זה מתאים לי?',
@@ -318,7 +320,7 @@ export const translations = {
         },
         {
           q: 'איך נרשמים או קובעים שיעור ניסיון?',
-          a: 'יוצרים איתנו קשר בטלפון, בוואטסאפ או במייל, ואנחנו נקבע יחד את השיעור המתאים לכם.',
+          a: 'יוצרים איתנו קשר בוואטסאפ, בטלפון או במייל, ואנחנו נקבע יחד את השיעור המתאים לכם.',
         },
       ],
     },
@@ -610,6 +612,8 @@ export const translations = {
         'Group and private lessons in ballroom and Latin dance, for every age and level: from your first step to the dance floor.',
       heroCtaPrimary: 'Book a free trial class',
       heroCtaTrial: 'Book a trial class',
+      heroMessageFree: "Hello! I'd like to book a free trial class at ETUDE",
+      heroMessageTrial: "Hello! I'd like to book a trial class at ETUDE",
       heroCtaSecondary: 'View the schedule',
       introTitle: 'A dance studio built on patience and progress',
       introBody:
@@ -717,7 +721,7 @@ export const translations = {
       metaTitleNoTrial: 'Dance Class Registration in Rishon LeZion',
       title: 'Pricing & Registration',
       intro: 'Pricing varies by track, class frequency, and age. We\u2019re happy to put together a plan tailored to you.',
-      contactForPricing: 'For pricing details and the registration process, contact us by phone, WhatsApp, or email.',
+      contactForPricing: 'For pricing details and the registration process, contact us by WhatsApp, phone or email.',
       registrationStepsTitle: 'How to register',
       registrationSteps: [
         'Get in touch and tell us a bit about yourself and your goals',
@@ -741,7 +745,7 @@ export const translations = {
       intro: 'We\u2019d love to hear from you and help you find the right track.',
       formTitle: 'Send us a message',
       formName: 'Full name',
-      formEmail: 'Email',
+      formEmail: 'Email (optional)',
       formPhone: 'Phone',
       formMessage: 'Message',
       formSubmit: 'Send',
@@ -793,7 +797,7 @@ export const translations = {
         },
         {
           q: "I'm a new immigrant (Oleh/Olah) — are there special terms for me?",
-          a: "Yes, new immigrants get special subscription terms. Contact us by phone, WhatsApp, or email and we'll explain the details.",
+          a: "Yes, new immigrants get special subscription terms. Contact us by WhatsApp, phone or email and we'll explain the details.",
         },
         {
           q: "I have zero dance experience — is this for me?",
@@ -805,7 +809,7 @@ export const translations = {
         },
         {
           q: 'How do I register or book a trial class?',
-          a: "Contact us by phone, WhatsApp, or email, and we'll set up the right class together.",
+          a: "Contact us by WhatsApp, phone or email, and we'll set up the right class together.",
         },
       ],
     },
@@ -1097,6 +1101,8 @@ export const translations = {
         'Школа танцев для детей и взрослых: групповые и индивидуальные занятия бальными и латиноамериканскими танцами — от первого шага до танцпола.',
       heroCtaPrimary: 'Бесплатное пробное занятие',
       heroCtaTrial: 'Записаться на пробное занятие',
+      heroMessageFree: 'Здравствуйте! Хочу записаться на бесплатное пробное занятие в «Этюд»',
+      heroMessageTrial: 'Здравствуйте! Хочу записаться на пробное занятие в «Этюд»',
       heroCtaSecondary: 'Смотреть расписание',
       introTitle: 'Студия танца с профессиональной и тёплой атмосферой',
       introBody:
@@ -1204,7 +1210,7 @@ export const translations = {
       metaTitleNoTrial: 'Запись на танцы в Ришон-ле-Ционе',
       title: 'Цены и запись',
       intro: 'Стоимость зависит от направления, частоты занятий и возраста. Будем рады подобрать для вас индивидуальное предложение.',
-      contactForPricing: 'Для уточнения цен и процесса записи свяжитесь с нами по телефону, WhatsApp или email.',
+      contactForPricing: 'Для уточнения цен и процесса записи свяжитесь с нами в WhatsApp, по телефону или по email.',
       registrationStepsTitle: 'Как записаться',
       registrationSteps: [
         'Свяжитесь с нами и расскажите немного о себе и своих целях',
@@ -1228,7 +1234,7 @@ export const translations = {
       intro: 'Будем рады услышать вас и помочь подобрать подходящее направление.',
       formTitle: 'Написать нам',
       formName: 'Полное имя',
-      formEmail: 'Email',
+      formEmail: 'Email (необязательно)',
       formPhone: 'Телефон',
       formMessage: 'Сообщение',
       formSubmit: 'Отправить',
@@ -1280,7 +1286,7 @@ export const translations = {
         },
         {
           q: 'Я новый репатриант — есть ли для меня особые условия?',
-          a: 'Да, для новых репатриантов есть особые условия на абонемент. Свяжитесь с нами по телефону, WhatsApp или email, и мы всё подробно расскажем.',
+          a: 'Да, для новых репатриантов есть особые условия на абонемент. Свяжитесь с нами в WhatsApp, по телефону или по email, и мы всё подробно расскажем.',
         },
         {
           q: 'У меня совсем нет опыта в танцах — подойдёт ли мне это?',
@@ -1292,7 +1298,7 @@ export const translations = {
         },
         {
           q: 'Как записаться или забронировать пробное занятие?',
-          a: 'Свяжитесь с нами по телефону, WhatsApp или email, и мы вместе подберём подходящее занятие.',
+          a: 'Свяжитесь с нами в WhatsApp, по телефону или по email, и мы вместе подберём подходящее занятие.',
         },
       ],
     },

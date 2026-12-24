@@ -21,7 +21,7 @@ const whatsappHref = `https://wa.me/${SITE.whatsapp}`;
 
   <section class="section">
     <div class="container contact-layout">
-      <div>
+      <div id="form">
         <h2>{copy.contact.formTitle}</h2>
         <ContactForm lang={lang} />
       </div>
@@ -56,6 +56,7 @@ const whatsappHref = `https://wa.me/${SITE.whatsapp}`;
   @media (max-width: 880px) {
     .contact-layout { grid-template-columns: 1fr; }
   }
+  #form { scroll-margin-top: 6rem; }
   .contact-side {
     display: flex;
     flex-direction: column;

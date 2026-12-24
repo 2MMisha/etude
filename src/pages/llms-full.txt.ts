@@ -46,7 +46,7 @@ export const GET: APIRoute = async () => {
   h(`Weekly schedule (${url('/schedule')})`);
   schedule.forEach((s) => {
     const day = DAYS[s.weekday];
-    L.push(`- ${day[0].toUpperCase()}${day.slice(1)} ${s.start}–${s.end}: ${s.group}${s.trainer ? ` (${s.trainer})` : ''}`);
+    L.push(`- ${day[0].toUpperCase()}${day.slice(1)} ${s.start}–${s.end}: ${s.group.en}${s.trainer.en ? ` (${s.trainer.en})` : ''}`);
   });
 
   h(`Instructors (${url('/instructors')})`);
