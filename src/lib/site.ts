@@ -75,6 +75,8 @@ export const SITE = {
     // day names to display) stays a developer-only list below.
     opens: settings.hours.opens,
     closes: settings.hours.closes,
+    // The halls are rented out until 21:00 even though classes end later (owner, 2026-12-26).
+    rentalCloses: '21:00',
     days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   },
 

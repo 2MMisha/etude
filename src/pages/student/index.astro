@@ -107,6 +107,7 @@ const data = {
     halls: Object.fromEntries(ALL_LANGS.map((l) => [l, tr(l).hallRental.halls.map((h) => h.title)])),
     opens: SITE.hours.opens,
     closes: SITE.hours.closes,
+    rentalCloses: SITE.hours.rentalCloses,
   },
   contact: {
     phone: SITE.phone,
@@ -416,7 +417,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
         invite: { active: boolean; text: Loc };
         notice: { id: string; mode: 'banner' | 'popup'; until: string; title: Loc; html: Loc } | null;
         payment: { active: boolean; day: number; before: number; after: number; body: Loc };
-        request: { endpoint: string; trainers: { id: string; name: Loc }[]; halls: Record<Lang, string[]>; opens: string; closes: string };
+        request: { endpoint: string; trainers: { id: string; name: Loc }[]; halls: Record<Lang, string[]>; opens: string; closes: string; rentalCloses: string };
         contact: { phone: string; phoneDisplay: string; whatsapp: string; instagram: string; google: string; waze: string; street: string; city: Loc };
       }
       const data: Data = JSON.parse(document.getElementById('sa-data')!.textContent || '{}');
@@ -766,7 +767,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
       let lastSent: [string, string][] = [];
       const pad = (n: number) => String(n).padStart(2, '0');
       /** Whole hours the halls can be booked, e.g. 08:00 … 21:00. */
-      const hours = () => { const out: string[] = []; for (let m = toMin(data.request.opens); m <= toMin(data.request.closes); m += 60) out.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`); return out; };
+      const hours = () => { const out: string[] = []; for (let m = toMin(data.request.opens); m <= toMin(data.request.rentalCloses); m += 60) out.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`); return out; };
       /** Lesson start times every 30 minutes, leaving room for a 45-minute lesson before closing. */
       const halfHours = () => { const out: string[] = []; for (let m = toMin(data.request.opens); m <= toMin(data.request.closes) - 45; m += 30) out.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`); return out; };
       const LENGTHS = ['45', '60', '90'];

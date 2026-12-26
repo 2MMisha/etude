@@ -208,7 +208,7 @@ export const translations = {
     schedule: {
       // Search-result title (<title>); the on-page H1 stays `title`.
       metaTitle: 'לוח זמנים של חוגי ריקוד בראשון לציון',
-      metaDescription: 'לוח הזמנים השבועי של חוגי הריקוד באטיוד, רוטשילד 49 ראשון לציון: ימים, שעות וקבוצות לפי גיל ורמה. הסטודיו פתוח כל יום 08:00–21:00.',
+      metaDescription: 'לוח הזמנים השבועי של חוגי הריקוד באטיוד, רוטשילד 49 ראשון לציון: ימים, שעות וקבוצות לפי גיל ורמה. הסטודיו פתוח כל יום 08:00–22:00.',
       title: 'לוח זמנים',
       intro: 'השיעורים מתקיימים במהלך כל השבוע. לוח הזמנים המלא מתעדכן מעת לעת — לאישור מקום מומלץ ליצור קשר מראש.',
       placeholderNotice: 'לוח הזמנים המלא ייטען בקרוב. בינתיים, הסטודיו פתוח בכל ימות השבוע, {hours}.',
@@ -250,7 +250,7 @@ export const translations = {
     contact: {
       // Search-result title (<title>); the on-page H1 stays `title`.
       metaTitle: 'צור קשר: רוטשילד 49, ראשון לציון',
-      metaDescription: 'צרו קשר עם אטיוד, רוטשילד 49 ראשון לציון: טלפון ווואטסאפ 054-779-8676, מייל או טופס באתר. פתוח כל יום 08:00–21:00.',
+      metaDescription: 'צרו קשר עם אטיוד, רוטשילד 49 ראשון לציון: טלפון ווואטסאפ 054-779-8676, מייל או טופס באתר. פתוח כל יום 08:00–22:00.',
       title: 'צור קשר',
       intro: 'נשמח לשמוע מכם ולעזור לכם למצוא את מסלול הריקוד המתאים — בטלפון, בוואטסאפ, במייל או דרך הטופס.',
       formTitle: 'השאירו הודעה',
@@ -724,7 +724,7 @@ export const translations = {
     schedule: {
       // Search-result title (<title>); the on-page H1 stays `title`.
       metaTitle: 'Dance Class Schedule in Rishon LeZion',
-      metaDescription: 'Weekly schedule of dance classes at ETUDE, Rothschild 49, Rishon LeZion: days, times and groups by age and level. The studio is open daily 08:00–21:00.',
+      metaDescription: 'Weekly schedule of dance classes at ETUDE, Rothschild 49, Rishon LeZion: days, times and groups by age and level. The studio is open daily 08:00–22:00.',
       title: 'Schedule',
       intro: 'Classes run throughout the week. The full timetable is updated periodically — contact us in advance to confirm a spot.',
       placeholderNotice: 'The full schedule will be added soon. In the meantime, the studio is open every day, {hours}.',
@@ -766,7 +766,7 @@ export const translations = {
     contact: {
       // Search-result title (<title>); the on-page H1 stays `title`.
       metaTitle: 'Contact: Rothschild 49, Rishon LeZion',
-      metaDescription: 'Contact ETUDE dance school, Rothschild 49, Rishon LeZion: phone and WhatsApp 054-779-8676, email or the form on this page. Open daily 08:00–21:00.',
+      metaDescription: 'Contact ETUDE dance school, Rothschild 49, Rishon LeZion: phone and WhatsApp 054-779-8676, email or the form on this page. Open daily 08:00–22:00.',
       title: 'Contact',
       intro: 'We\u2019d love to hear from you and help you find the right track.',
       formTitle: 'Send us a message',
@@ -1240,7 +1240,7 @@ export const translations = {
     schedule: {
       // Search-result title (<title>); the on-page H1 stays `title`.
       metaTitle: 'Расписание занятий танцами в Ришон-ле-Ционе',
-      metaDescription: 'Расписание занятий в школе танцев «Этюд», Ришон-ле-Цион: дни, время и группы по возрасту и уровню. Студия открыта ежедневно с 08:00 до 21:00.',
+      metaDescription: 'Расписание занятий в школе танцев «Этюд», Ришон-ле-Цион: дни, время и группы по возрасту и уровню. Студия открыта ежедневно с 08:00 до 22:00.',
       title: 'Расписание',
       intro: 'Занятия проходят в течение всей недели. Полное расписание периодически обновляется — для подтверждения места рекомендуем связаться заранее.',
       placeholderNotice: 'Полное расписание будет добавлено в ближайшее время. Пока что студия открыта каждый день, {hours}.',
@@ -1282,7 +1282,7 @@ export const translations = {
     contact: {
       // Search-result title (<title>); the on-page H1 stays `title`.
       metaTitle: 'Контакты: Ротшильд 49, Ришон-ле-Цион',
-      metaDescription: 'Контакты школы танцев «Этюд»: Ротшильд 49, Ришон-ле-Цион. Телефон и WhatsApp 054-779-8676, e-mail или форма на сайте. Ежедневно 08:00–21:00.',
+      metaDescription: 'Контакты школы танцев «Этюд»: Ротшильд 49, Ришон-ле-Цион. Телефон и WhatsApp 054-779-8676, e-mail или форма на сайте. Ежедневно 08:00–22:00.',
       title: 'Контакты',
       intro: 'Будем рады услышать вас и помочь подобрать подходящее направление.',
       formTitle: 'Написать нам',
