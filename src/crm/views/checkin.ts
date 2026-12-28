@@ -2,6 +2,7 @@
 // who signed up, who has arrived, who has paid, a search over everything we know about a person,
 // payment taken on the spot, and a form for someone who just walks in. Route: #/event/<event id>.
 import { getLang, t } from '../i18n';
+import { entryListButtons } from '../entryList';
 import { db, field, flash, get, h, keep, ltr, money, nameIn, ok, select, telLink, today, type Row } from '../ui';
 
 const METHODS = ['cash', 'bit', 'transfer', 'cheque'] as const;
@@ -184,7 +185,9 @@ export async function checkinView(id?: string) {
       s?.client_id && h('a', { className: 'ci-family', href: `#/client/${s.client_id}/pay`, textContent: t('ciOpenFamily') }));
   }
 
+  const exportBox = h('div', {});
   function paint() {
+    exportBox.replaceChildren(entryListButtons(eventTitle(event), entries, event.signup_fields ?? [], (e) => String(owing.get(e.id)?.paid ?? 0)));
     const q = search.value, chip = chipVal.value || 'all';
     chipBox.replaceChildren(...CHIPS.map(([k, label]) => h('button', { type: 'button', className: 'ci-chip', ariaPressed: String(chip === k), textContent: label, onclick: () => { chipVal.value = k; chipVal.dispatchEvent(new Event('change')); paint(); } })));
     drawTotals();
@@ -245,7 +248,7 @@ export async function checkinView(id?: string) {
         h('button', { type: 'button', className: 'ci-copy', textContent: t('copyLink'), onclick: () => navigator.clipboard.writeText(`${location.origin}/crm/#/event/${event.id}`).then(() => flash(t('copied'))) }),
         h('button', { type: 'button', textContent: `↻ ${t('reloadPage')}`, onclick: async () => { try { await load(); paint(); flash(t('saved')); } catch { location.reload(); } } }),
         h('button', { type: 'button', textContent: t('signOut'), onclick: () => db?.auth.signOut() }))),
-    totals, search, chipBox, listBox, doorBox);
+    totals, exportBox, search, chipBox, listBox, doorBox);
   search.addEventListener('input', paint);
   paint();
   door();

@@ -11,6 +11,7 @@ import { SITE } from '../../lib/site';
 import { hallNotice } from '../quickLesson';
 import { guestPay } from './payments';
 import { dragCards } from '../dragMove';
+import { entryListButtons } from '../entryList';
 import { openShare } from '../../lib/shareCard';
 
 const CHARGED = ['done', 'no_show', 'late_cancel'] as const;
@@ -206,6 +207,8 @@ export async function scheduleView(arg?: string, focus?: string) {
         const taken = list.filter((e) => !e.waiting), places = taken.reduce((n, e) => n + (Number(e.seats) || 1), 0);
         return places === taken.length ? `${t('entries')} (${taken.length})` : t('entriesPlaces').replace('{n}', String(places));
       })() }),
+      list.length > 0 && entryListButtons(what, list, events.find((x) => x.id === target.event_id)?.signup_fields ?? [],
+        (e) => (e.students ? t('onClientAccount') : String(paidFor('entry_id', e.id)))),
       ...list.filter((e) => !e.waiting).map((e) => entryRow(e)),
       waitingList.length > 0 && h('h3', { textContent: `${t('evWaitingList')} (${waitingList.length})` }),
       ...waitingList.map((e, i) => entryRow(e, i + 1)),

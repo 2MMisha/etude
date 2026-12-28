@@ -187,6 +187,43 @@ function tableRows(table: HTMLTableElement): string[][] {
   return rows.map((r) => r.filter((_, i) => keep[i]));
 }
 
+/** "Excel" and "Print" buttons for a list given as rows of text, the first row being the headings. */
+export function tableButtons(title: () => string, rows: () => string[][], hasHead = true) {
+  const excel = async () => {
+    const XLSX = await import('xlsx');
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(rows()), title().slice(0, 31).replace(/[\\/?*[\]:]/g, ' '));
+    XLSX.writeFile(book, `etude-${title().replace(/[^\p{L}\p{N}]+/gu, '-')}-${today()}.xlsx`);
+  };
+  const printIt = () => {
+    // A clean page with only this table, in the screen's direction.
+    const w = window.open('', '_blank');
+    if (!w) return flash(t('print'), true);
+    const d = w.document;
+    d.documentElement.dir = document.documentElement.dir;
+    d.title = title();
+    const style = d.createElement('style');
+    style.textContent = 'body{font-family:Heebo,Arial,sans-serif;margin:12mm;font-size:10pt}h1{font-size:14pt}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:3px 6px;text-align:start;vertical-align:top}th{background:#eee}';
+    const [head, ...body] = rows();
+    const out = d.createElement('table');
+    const row = (cells: string[], tag: 'th' | 'td') => {
+      const tr = out.insertRow();
+      for (const c of cells) tr.appendChild(Object.assign(d.createElement(tag), { textContent: c }));
+    };
+    if (hasHead) row(head, 'th');
+    else row(head, 'td');
+    body.forEach((r) => row(r, 'td'));
+    d.head.append(style);
+    d.body.append(Object.assign(d.createElement('h1'), { textContent: `${title()} — ${today()}` }), out);
+    w.focus();
+    w.print();
+  };
+  const tools = h('div', { className: 'row table-tools noprint' },
+    h('button', { type: 'button', title: t('exportExcel'), onclick: excel }, ico('download'), ' Excel'),
+    h('button', { type: 'button', title: t('print'), onclick: printIt }, ico('printer'), ` ${t('printShort')}`));
+  return tools;
+}
+
 /** "Excel" and "Print" above every table with data on a screen (owner, 2026-11-14). */
 /** Each cell gets its column's heading (data-label), so on a phone a row shows as a card: "Phone: 050…" (crm.css). */
 export function labelCells(root: ParentNode) {
@@ -221,38 +258,7 @@ export function addTableTools(root: HTMLElement) {
       }
       return document.title;
     };
-    const excel = async () => {
-      const XLSX = await import('xlsx');
-      const book = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(tableRows(table)), title().slice(0, 31).replace(/[\\/?*[\]:]/g, ' '));
-      XLSX.writeFile(book, `etude-${title().replace(/[^\p{L}\p{N}]+/gu, '-')}-${today()}.xlsx`);
-    };
-    const printIt = () => {
-      // A clean page with only this table, in the screen's direction.
-      const w = window.open('', '_blank');
-      if (!w) return flash(t('print'), true);
-      const d = w.document;
-      d.documentElement.dir = document.documentElement.dir;
-      d.title = title();
-      const style = d.createElement('style');
-      style.textContent = 'body{font-family:Heebo,Arial,sans-serif;margin:12mm;font-size:10pt}h1{font-size:14pt}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:3px 6px;text-align:start;vertical-align:top}th{background:#eee}';
-      const [head, ...body] = tableRows(table);
-      const out = d.createElement('table');
-      const row = (cells: string[], tag: 'th' | 'td') => {
-        const tr = out.insertRow();
-        for (const c of cells) tr.appendChild(Object.assign(d.createElement(tag), { textContent: c }));
-      };
-      if (table.tHead) row(head, 'th');
-      else row(head, 'td');
-      body.forEach((r) => row(r, 'td'));
-      d.head.append(style);
-      d.body.append(Object.assign(d.createElement('h1'), { textContent: `${title()} — ${today()}` }), out);
-      w.focus();
-      w.print();
-    };
-    const tools = h('div', { className: 'row table-tools noprint' },
-      h('button', { type: 'button', title: t('exportExcel'), onclick: excel }, ico('download'), ' Excel'),
-      h('button', { type: 'button', title: t('print'), onclick: printIt }, ico('printer'), ` ${t('printShort')}`));
+    const tools = tableButtons(title, () => tableRows(table), !!table.tHead);
     // The buttons go on the line of the table's own heading (one above it in the same block,
     // no other table between), so the heading stays close to its table; else just above it.
     let head: Element | null = box.previousElementSibling;
