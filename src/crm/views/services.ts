@@ -2,6 +2,7 @@
 // sold to one student or many. A sale becomes an ordinary charge on each student's account
 // (sell_service), so it is owed and paid with the other lines everywhere.
 // The ready list and its prices are the setting 'services', edited in Settings.
+import { alike } from '../../lib/nameMatch';
 import { getLang, t, type Lang } from '../i18n';
 import { db, h, get, ok, nav, flash, money, ltr, today, field, tick, sureButton, keep, nameIn, addTableTools, type Row } from '../ui';
 import { dateText } from './payments';
@@ -31,7 +32,7 @@ export function saleForm(items: Service[], chosen: () => { students: string[]; c
     h('option', { value: 'own', textContent: say('Другое — написать самому…', 'אחר — לכתוב בעצמי…', 'Other — type it…') }));
   const own = h('input', { type: 'text', placeholder: say('Название услуги', 'שם השירות', 'Service name') });
   const ownField = field(say('Название', 'שם', 'Name'), own);
-  const price = h('input', { type: 'number', min: 0, step: 'any', className: 'num', ariaLabel: t('amount') });
+  const price = h('input', { type: 'number', inputMode: 'decimal', min: 0, step: 'any', className: 'num', ariaLabel: t('amount') });
   const date = h('input', { type: 'date', value: today(), ariaLabel: t('date') });
   const comment = h('input', { type: 'text', placeholder: t('comment') });
   const push = h('input', { type: 'checkbox', checked: true });
@@ -150,7 +151,7 @@ export async function servicesView() {
       const gs = groupsOf(s.id);
       const a = age(s.birth_date);
       const text = [s.full_name, s.full_name_en, fam.full_name, fam.full_name_en, fam.phone, groupText(s.id)].join(' ').toLowerCase();
-      return (!q() || text.includes(q()))
+      return (!q() || text.includes(q()) || alike(q(), [s.full_name, s.full_name_en, fam.full_name, fam.full_name_en]))
         && (!groupSel.value || (groupSel.value === 'none' ? !gs.length : gs.includes(groupSel.value)))
         && (!programSel.value || gs.some((g) => groups.find((x) => x.id === g)?.program_id === programSel.value))
         && (!trainerSel.value || slots.some((sl) => sl.trainer_id === trainerSel.value && gs.includes(sl.group_id)))
@@ -185,9 +186,10 @@ export async function servicesView() {
       h('h1', { textContent: t('services') }),
       h('h2', { className: 'step', textContent: say('1. Выберите учеников', '1. בחירת תלמידים', '1. Choose students') }),
       h('div', { className: 'row' }, search, groupSel, programSel, trainerSel, ageSel, kindSel),
-      h('div', { className: 'row' }, count, clear),
+      // Not in the table head: phones hide it.
+      h('div', { className: 'row' }, tick(say('Выбрать всех показанных', 'לבחור את כל המוצגים', 'Choose everyone shown'), all), count, clear),
       h('div', { className: 'scroll' }, h('table', { className: 'no-tools' },
-        h('thead', {}, h('tr', {}, h('th', {}, all), h('th', {}, t('student')), h('th', {}, t('client')), h('th', {}, say('Группы', 'קבוצות', 'Groups')), h('th', {}, say('Возраст', 'גיל', 'Age')))),
+        h('thead', {}, h('tr', {}, h('th'), h('th', {}, t('student')), h('th', {}, t('client')), h('th', {}, say('Группы', 'קבוצות', 'Groups')), h('th', {}, say('Возраст', 'גיל', 'Age')))),
         body)),
       h('h2', { className: 'step', textContent: say('2. Что начислить', '2. מה לחייב', '2. What to charge') }),
       form),
@@ -217,7 +219,7 @@ export function servicesSettings(saved: unknown) {
       el.onchange = () => { x[k] = el.value.trim(); store(); };
       return h('td', {}, el);
     };
-    const price = h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: x.price ?? '', ariaLabel: t('amount') });
+    const price = h('input', { type: 'number', inputMode: 'decimal', min: 0, step: 'any', className: 'num', value: x.price ?? '', ariaLabel: t('amount') });
     price.onchange = () => { x.price = price.value === '' ? null : Number(price.value); store(); };
     return h('tr', {}, text('he'), text('ru'), text('en'), h('td', {}, price),
       h('td', { className: 'actions' }, sureButton(t('del'), async () => { list.splice(i, 1); if (await store()) draw(); })));

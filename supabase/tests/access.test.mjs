@@ -351,6 +351,24 @@ const mc = await ins('events', { title: 'Bachata master class', held_on: '2026-1
 const entry = (who, e) => one(who, 'select public.add_entry($1::jsonb) id', [JSON.stringify(e)]);
 // A client's student: the entry lands on their account, named after the event.
 const mine = (await entry('admin', { event_id: mc.id, student_id: a.id, amount: 120 })).id;
+// Charged only once marked as came; the mark waits for the day; unticking takes the charge back, unless something is paid on it.
+const chargesOf = async (id) => (await as('admin', 'select id from public.charges where entry_id = $1', [id])).rows;
+const cameMark = (id, came) => as('admin', 'update public.entries set came = $2 where id = $1', [id, came]);
+/** Everyone in who isn't waiting has come (today); the event's own date is put back afterwards. */
+const allCame = async (ev, came = true) => {
+  const d = (await one('admin', 'select held_on::text d from public.events where id = $1', [ev])).d;
+  await as('admin', `update public.events set held_on = (now() at time zone 'Asia/Jerusalem')::date where id = $1`, [ev]);
+  await as('admin', 'update public.entries set came = $2 where event_id = $1 and not waiting', [ev, came]);
+  await as('admin', 'update public.events set held_on = $2 where id = $1', [ev, d]);
+};
+assert.equal((await chargesOf(mine)).length, 0, 'signed up: nothing to pay yet');
+await as('admin', `update public.events set held_on = '2099-01-01' where id = $1`, [mc.id]);
+await denied(cameMark(mine, true), /only from the day/);
+await as('admin', `update public.events set held_on = '2026-12-05' where id = $1`, [mc.id]);
+await cameMark(mine, true);
+await cameMark(mine, false);
+assert.equal((await chargesOf(mine)).length, 0, 'unticked: the charge is gone');
+await cameMark(mine, true);
 assert.deepEqual(await one('admin', `select kind, description, day::text, amount::float from public.charges where entry_id = $1`, [mine]), { kind: 'entry', description: 'Bachata master class', day: '2026-12-05', amount: 120 });
 // A guest is only a name: nothing on anyone's account…
 const guest = (await entry('admin', { event_id: mc.id, guest_name: 'Dana (guest)', amount: 120 })).id;
@@ -364,6 +382,12 @@ const guestPay = (p) => one('admin', 'select public.record_payment($1::jsonb, $2
 const gp = (await guestPay({ payer_name: 'Dana (guest)', what: 'Bachata master class', entry_id: guest, amount: 120 })).id;
 assert.deepEqual(await one('admin', 'select client_id, payer_name, what, number::int from public.payments where id = $1', [gp]), { client_id: null, payer_name: 'Dana (guest)', what: 'Bachata master class', number: lastNumber + 1 });
 await denied(guestPay({ amount: 50 }), /payer_known/); // neither a client nor a name
+// (rolled back: a paid charge can't be removed by unticking)
+await db.exec('begin');
+await db.query(`with p as (insert into public.payments (client_id, amount, method) select client_id, 120, 'cash' from public.students where id = $1 returning id)
+  insert into public.payment_lines (payment_id, charge_id, amount) select p.id, $2, 120 from p`, [a.id, (await db.query('select id from public.charges where entry_id = $1', [mine])).rows[0].id]);
+await assert.rejects(db.query('update public.entries set came = false where id = $1', [mine]), /foreign key/);
+await db.exec('rollback');
 // A hall rental is paid the same way; neither touches a family's balance.
 const rent = (await one('admin', `select id from public.rentals where who = 'Wedding rehearsal'`)).id;
 await guestPay({ payer_name: 'Wedding rehearsal', what: 'Hall rental', rental_id: rent, amount: 250, method: 'bit' });
@@ -477,7 +501,7 @@ assert.equal(await signUp(open.id, { name_en: 'Dana Levi', phone: '054-111-2222'
 await as('admin', 'update public.events set public_signup = true where id = $1', [open.id]);
 // Switched on: its public details, and nothing about who is coming.
 const { fields: defaultFields, ...shown } = await pub('public_event', [open.id]);
-assert.deepEqual(shown, { title: 'Open class', titles: {}, held_on: '2027-03-01', start_time: '18:00:00', minutes: 60, hall: 'Big Hall', price: 90, client_price: 90, trainer: 'Roman', state: 'open', pairs: false, places_left: 2, capacity: 2, early_until: null, signup_until: null, description: {}, poster: null, place: '', colors: {} });
+assert.deepEqual(shown, { title: 'Open class', titles: {}, held_on: '2027-03-01', start_time: '18:00:00', minutes: 60, hall: 'Big Hall', price: 90, client_price: 90, trainer: 'Roman', state: 'open', pairs: false, places_left: 2, capacity: 2, in_app: false, early_until: null, signup_until: null, description: {}, poster: null, place: '', colors: {} });
 await as('admin', `update public.events set description = '{"en":"Hello"}', place = 'Hall 5' where id = $1`, [open.id]);
 assert.equal((await pub('public_event', [open.id])).description.en, 'Hello');
 await as('admin', `update public.events set titles = '{"ru":"Класс"}' where id = $1`, [open.id]);
@@ -716,8 +740,31 @@ assert.equal((await rpc('anon', 'public_docs')).rows[0].public_docs.doc_offer, '
 assert.ok(!('second_child_pct' in (await rpc('anon', 'public_docs')).rows[0].public_docs), 'but no other setting');
 const states = (await rpc('anon', 'student_by_token', [tok])).rows[0].student_by_token.forms;
 assert.ok(states.f2.at && !('answers' in states.f2) && !JSON.stringify(states).includes('limits'), 'the states say that a form is done, not what it says');
-// The newest answers come back too, to start a yearly renewal from them.
-assert.equal((await rpc('anon', 'student_by_token', [tok])).rows[0].student_by_token.last.f2.limits, 'no');
+// Without a login the link tells nothing private (owner, 2026-12-24): no answers, no ID, birth date, address or contacts.
+{
+  const open = async (who, k = tok) => (await rpc(who, 'student_by_token', [k])).rows[0].student_by_token;
+  await as('admin', `update public.students set id_number = '987654321', address = 'Secret street 7', phone = '0507777777', email = 'kid@secret.example' where id = $1`, [kid]);
+  await rpc('anon', 'submit_student_form', [tok, 'f2', JSON.stringify({ limits: 'no', allergy: 'peanuts', _ask: '1', _signed_by: 'Parent One' }), 'ru']);
+  for (const who of ['anon', 'nobody', 'trainer']) { // a visitor, another family, a trainer
+    const seen = await open(who);
+    assert.deepEqual(Object.keys(seen).sort(), ['adult', 'docs', 'forms', 'full', 'full_name', 'full_name_en', 'groups', 'holder', 'kind', 'last', 'needed'], `${who}: only these`);
+    assert.deepEqual([seen.full, seen.last, seen.holder, Object.keys(seen.forms.f2).sort()], [false, {}, {}, ['at', 'needs_update']]);
+    assert.ok(!/peanuts|limits|_ask|"ask"|987654321|Secret street|0507777777|secret\.example|2015-03-01|Parent One|1234567/.test(JSON.stringify(seen)), `${who}: nothing private`);
+  }
+  // Staff and the family: everything, to start a yearly renewal or a paper form from the newest answers.
+  for (const who of ['admin', 'client']) {
+    const seen = await open(who);
+    assert.deepEqual([seen.full, seen.last.f2.allergy, seen.id_number, seen.birth_date, seen.holder.full_name_en, seen.forms.f2.ask], [true, 'peanuts', '987654321', '2015-03-01', 'Parent One', '1'], who);
+  }
+  // Staff give the student a new link: the old one opens and sends nothing.
+  await as('client', 'update public.students set form_token = gen_random_uuid() where id = $1', [kid]).catch(() => {});
+  assert.ok(await open('anon'), 'a family cannot change it by itself');
+  await as('admin', `update public.students set form_token = '00000000-0000-4000-8000-00000000abcd' where id = $1`, [kid]);
+  assert.equal(await open('anon'), null, 'the old link is dead');
+  await denied(rpc('anon', 'submit_student_form', [tok, 'f2', JSON.stringify({ limits: 'no', _signed_by: 'Parent One' }), 'ru']), /not active/);
+  assert.equal((await open('anon', '00000000-0000-4000-8000-00000000abcd')).full_name_en, 'Kid', 'the new one works');
+  await as('admin', 'update public.students set form_token = $2 where id = $1', [kid, tok]);
+}
 await denied(as('anon', 'select * from public.student_forms'), /permission denied/);
 // A hobby student: no appendices, one HOBBY form (owner, 2026-12-08). No PDF upload of forms any more.
 {
@@ -780,6 +827,9 @@ await denied(as('anon', 'select * from public.student_forms'), /permission denie
   const me = (await asMem('select public.accept_invite($1) m', [inv])).rows[0].m;
   assert.equal(me.id, kid);
   assert.ok(!('balance' in me), 'no money');
+  const linkAs = async (k) => (await asMem('select public.student_by_token($1) p', [k])).rows[0].p;
+  assert.equal((await linkAs(tok)).last.f2.allergy, 'peanuts', 'their own earlier answers');
+  assert.deepEqual([(await linkAs(grownTok)).full, (await linkAs(grownTok)).last], [false, {}], "not another family member's");
   await denied(asMem('select public.accept_invite($1)', [inv]), /already belongs|not valid/);
   assert.equal((await asMem('select public.family_me() m')).rows[0].m, null, 'not the family account');
   assert.equal((await asMem('select public.family_money() m')).rows[0].m, null, 'no payments');
@@ -1031,31 +1081,61 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   await denied(rpc('client', 'staff_push_many', [[famClient], JSON.stringify({ he: ['a', 'b'] })]), /staff only/);
 }
 
-// Stage 6: the site's timetable from the CRM, public, with no student or renter names.
+// The timetable: names only for a signed-in owner, admin or trainer (owner, 2026-12-24).
 {
-  const rows = (await rpc('anon', 'site_timetable', ['2026-11-01', '2026-11-30'])).rows;
+  // The trainer's role was taken away above: no role, no names.
+  assert.ok((await rpc('trainer', 'site_timetable', ['2026-11-01', '2026-11-30'])).rows.every((r) => r.kind !== 'private' || r.title === 'Private lesson'), 'no role, no names');
+  await db.query(`update public.profiles set roles = '{trainer}' where id = $1`, [U.trainer]);
+  const rows = (await rpc('trainer', 'site_timetable', ['2026-11-01', '2026-11-30'])).rows;
   assert.ok(rows.some((r) => r.kind === 'class' && r.trainer), 'group classes with their trainer');
   const priv = rows.filter((r) => r.kind === 'private');
   // Private lessons by first names (owner, 2026-11-20), a couple joined by " - "; never a whole name with a surname.
-  assert.ok(priv.length > 0 && priv.every((r) => r.title && !r.title.includes('  ')), 'private lessons are named');
+  assert.ok(priv.length > 0 && priv.every((r) => r.title && !r.title.includes('  ')) && priv.some((r) => r.title !== 'Private lesson'), 'private lessons are named');
   const full = (await one('admin', `select string_agg(full_name, '|') n from public.students where full_name like '% %'`)).n?.split('|') ?? [];
-  assert.ok(!rows.some((r) => full.some((n) => r.title.includes(n))), 'no surname on the public timetable');
+  assert.ok(!rows.some((r) => full.some((n) => r.title.includes(n))), 'no surname on the timetable');
   const couple = (await one('admin', `select l.id from public.lessons l where l.held_on between '2026-11-01' and '2026-11-30' and l.start_time is not null
     and l.status in ('planned','done','no_show','late_cancel') and (select count(*) from public.lesson_students ls where ls.lesson_id = l.id) = 2 limit 1`));
   if (couple) assert.ok(priv.some((r) => / - /.test(r.title)), 'a couple as "A - B"');
   const pair = (await one('admin', 'select public.record_lesson($1, $2) id', [JSON.stringify({ trainer_id: roman.id, minutes: 45, held_on: '2026-11-03', start_time: '06:00', hall: 'Small Hall' }), [a.id, b.id]])).id;
-  const pairTitle = (await rpc('anon', 'site_timetable', ['2026-11-03', '2026-11-03'])).rows.find((r) => r.kind === 'private' && r.start_time.startsWith('06:00')).title;
-  assert.match(pairTitle, /^\S+ - \S+$/, 'two first names with a dash');
+  const pairTitle = async (who) => (await rpc(who, 'site_timetable', ['2026-11-03', '2026-11-03'])).rows.find((r) => r.kind === 'private' && r.start_time.startsWith('06:00')).title;
+  for (const who of ['owner', 'admin', 'trainer']) assert.match(await pairTitle(who), /^\S+ - \S+$/, `${who}: two first names with a dash`);
+  for (const who of ['anon', 'nobody', 'client']) {
+    assert.equal(await pairTitle(who), 'Private lesson', `${who} sees no names`);
+    const seen = (await rpc(who, 'site_timetable', ['2026-11-01', '2026-11-30'])).rows;
+    assert.equal(seen.length, rows.length + 1, `${who} sees the same lessons, only without names`);
+    assert.ok(seen.every((r) => r.kind !== 'private' || r.title === 'Private lesson'), `${who}: every private lesson without names`);
+  }
+  // A trainer whose login was switched off is a visitor.
+  await as('admin', 'update public.profiles set active = false where id = $1', [U.trainer]);
+  assert.equal(await pairTitle('trainer'), 'Private lesson', 'a switched-off trainer sees no names');
+  await as('admin', 'update public.profiles set active = true where id = $1', [U.trainer]);
   await as('admin', 'delete from public.lessons where id = $1', [pair]);
   console.log('  private lesson titles:', [...new Set(priv.map((r) => r.title))].join(' / '));
   await denied(rpc('anon', 'site_timetable', ['2026-01-01', '2026-12-31']), /ten weeks/);
-  // A rental shows its title, else the renter's name, never just "Rental" (owner, 2026-12-11).
+  // A rental shows its title; without one, the renter's name to staff and trainers, "Rental" to the rest.
   const rent = (await one('admin', `insert into public.rentals (held_on, start_time, minutes, hall, who) values ('2026-11-04', '05:00', 60, 'Small Hall', 'Dance Club') returning id`)).id;
-  const rentTitle = async () => (await rpc('anon', 'site_timetable', ['2026-11-04', '2026-11-04'])).rows.find((r) => r.kind === 'rental' && r.start_time.startsWith('05:00')).title;
-  assert.equal(await rentTitle(), 'Dance Club', 'no title: the renter');
+  const rentTitle = async (who) => (await rpc(who, 'site_timetable', ['2026-11-04', '2026-11-04'])).rows.find((r) => r.kind === 'rental' && r.start_time.startsWith('05:00'))?.title;
+  assert.equal(await rentTitle('trainer'), 'Dance Club', 'no title: the renter');
+  for (const who of ['anon', 'nobody', 'client']) assert.equal(await rentTitle(who), 'Rental', `${who} does not see the renter`);
   await as('admin', `update public.rentals set title = 'Wedding rehearsal' where id = $1`, [rent]);
-  assert.equal(await rentTitle(), 'Wedding rehearsal', 'the title when there is one');
+  for (const who of ['anon', 'admin']) assert.equal(await rentTitle(who), 'Wedding rehearsal', 'the title when there is one');
+  // "(?)" = not settled: hidden without a login, and no sign-up page.
+  await as('admin', `update public.rentals set title = '(?) Wedding' where id = $1`, [rent]);
+  assert.equal(await rentTitle('anon'), undefined);
+  assert.equal(await rentTitle('admin'), '(?) Wedding');
+  const maybe = (await one('admin', `insert into public.events (title, held_on, start_time, minutes, hall, price, public_signup, in_app) values ('(?) Camp', '2027-06-01', '10:00', 60, 'Big Hall', 1, true, true) returning id`)).id;
+  const shownTo = async (who) => (await rpc(who, 'site_timetable', ['2027-06-01', '2027-06-01'])).rows.some((r) => r.kind === 'event');
+  assert.deepEqual([await shownTo('anon'), await shownTo('client'), await shownTo('trainer'), await shownTo('admin')], [false, false, true, true]);
+  assert.equal(await pub('public_event', [maybe]), null, 'no sign-up page');
+  assert.equal(await signUp(maybe, { name_en: 'Dana Levi', phone: '054-111-2222' }), 'closed');
+  await as('admin', `update public.events set title = 'Camp', titles = '{"ru":"(?) Camp"}' where id = $1`, [maybe]);
+  assert.equal(await pub('public_event', [maybe]), null, 'any language counts');
+  await as('admin', `update public.events set titles = '{}' where id = $1`, [maybe]);
+  assert.equal(await shownTo('anon'), true, 'settled: shown');
+  assert.equal((await pub('public_event', [maybe])).state, 'open');
+  await as('admin', 'delete from public.events where id = $1', [maybe]);
   await as('admin', 'delete from public.rentals where id = $1', [rent]);
+  await db.query(`update public.profiles set roles = '{}' where id = $1`, [U.trainer]);
 }
 
 // Guests, the hall check, and the trainer setting a lesson.
@@ -1226,7 +1306,7 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   const someLesson = (await one('admin', 'select id from public.lessons limit 1'))?.id ?? z;
   const someClient = (await one('admin', 'select id from public.clients limit 1'))?.id ?? z;
   const someSlot = (await one('admin', 'select id from public.group_slots limit 1'))?.id ?? z;
-  const tables = ['clients', 'students', 'charges', 'payments', 'payment_lines', 'lessons', 'lesson_students', 'entries', 'class_sessions', 'push_log', 'profiles', 'settings', 'trainer_payouts'];
+  const tables = ['clients', 'students', 'charges', 'payments', 'payment_lines', 'lessons', 'lesson_students', 'entries', 'class_sessions', 'push_log', 'profiles', 'settings', 'trainer_payouts', 'student_nicknames'];
   const snapshot = async () => Object.fromEntries(await Promise.all(tables.map(async (t) => [t, (await one('admin', `select count(*)::int n, coalesce(md5(string_agg(x::text, '' order by x::text)), '') h from public.${t} x`))])));
   const before = await snapshot();
   const tries = [
@@ -1253,6 +1333,7 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
     ['event_reminders', `select public.event_reminders()`],
     ['event_thanks', `select public.event_thanks()`],
     ['event_announce', `select public.event_announce('${z}', '{"all": true}'::jsonb)`],
+    ['remember_name', `select public.remember_name('hack', (select id from public.students limit 1))`],
   ];
   for (const who of ['nobody', 'anon']) {
     for (const [name, sql] of tries) {
@@ -1318,6 +1399,8 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   assert.equal(await sign('client', [mine[0]], {}), 'invalid', 'a required field missing');
   assert.equal(await sign('client', [mine[0]], { [mine[0]]: { f1: '38', id_number: '123456782' } }, { name: 'Guest' }), 'invalid', 'no pairs here');
   assert.equal(await sign('client', [mine[0]], { [mine[0]]: { f1: '38', id_number: '123456782' } }), 'ok');
+  assert.equal((await as('admin', 'select 1 from public.charges c join public.entries x on x.id = c.entry_id where x.event_id = $1', [ev.id])).rows.length, 0, 'nothing charged at sign-up');
+  await allCame(ev.id);
   const row = await one('admin', 'select x.details, c.amount::float from public.entries x join public.charges c on c.entry_id = x.id where x.event_id = $1 and x.student_id = $2', [ev.id, mine[0]]);
   assert.equal(row.amount, 80);
   assert.equal(row.details.f1, '38');
@@ -1346,6 +1429,8 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   const ids = async (name) => (await one('admin', 'select id from public.entries where event_id = $1 and guest_name like $2', [ev.id, name + '%'])).id;
   // A place opens: the earliest waiting sign-up takes it, with its charge and a push; the pair (two places) stays.
   await as('admin', 'delete from public.entries where id = $1', [await ids('Ann')]);
+  assert.equal((await as('admin', 'select 1 from public.charges c join public.entries x on x.id = c.entry_id where x.event_id = $1', [ev.id])).rows.length, 0, 'a promotion charges nothing');
+  await allCame(ev.id);
   const sEntry = await one('admin', 'select x.waiting, c.amount::float a from public.entries x left join public.charges c on c.entry_id = x.id where x.event_id = $1 and x.student_id = $2', [ev.id, mine[0]]);
   assert.deepEqual(sEntry, { waiting: false, a: 80 });
   assert.equal((await as('admin', 'select count(*)::int n from public.entries where event_id = $1 and waiting', [ev.id])).rows[0].n, 2, 'the pair still waits');
@@ -1427,6 +1512,7 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   const mine = (await one('client', 'select array(select public.my_students()) a')).a;
   const fam = await ins('events', { title: 'Family tickets', held_on: '2027-05-03', start_time: '18:00', minutes: 60, price: 100, client_price: 80, in_app: true, capacity: 5, signup_fields: flds(true) });
   assert.equal((await one('client', 'select public.family_event_signup($1, $2, null, $3) r', [fam.id, [mine[0]], JSON.stringify({ [mine[0]]: { n: '1' } })])).r, 'ok');
+  await allCame(fam.id);
   assert.deepEqual(await one('admin', 'select x.seats, x.amount::float ea, c.amount::float ca from public.entries x join public.charges c on c.entry_id = x.id where x.event_id = $1', [fam.id]), { seats: 2, ea: 160, ca: 160 });
   assert.equal((await one('client', 'select public.family_events() e')).e.find((x) => x.id === fam.id).places_left, 3);
   await as('admin', 'delete from public.events where id = $1', [fam.id]);
@@ -1447,7 +1533,7 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   const mine = (await one('client', 'select array(select public.my_students()) a')).a;
   const sign = (sids, partner) => one('client', 'select public.family_event_signup($1, $2, $3, $4) r', [ev.id, sids, JSON.stringify(partner), '{}']).then((x) => x.r);
   const rows = async () => (await as('admin', 'select guest_name, student_id, amount::float a, seats, waiting from public.entries where event_id = $1 order by created_at, id', [ev.id])).rows;
-  const charges = async () => (await as('admin', 'select c.student_id, c.amount::float a, c.list_amount::float l, c.description d from public.charges c join public.entries x on x.id = c.entry_id where x.event_id = $1 order by c.amount, c.description', [ev.id])).rows;
+  const charges = async () => (await allCame(ev.id), await as('admin', 'select c.student_id, c.amount::float a, c.list_amount::float l, c.description d from public.charges c join public.entries x on x.id = c.entry_id where x.event_id = $1 order by c.amount, c.description', [ev.id])).rows;
   // Family student + partner from outside: charge = client price + guest price, partner entry 0, two places.
   assert.equal(await sign([mine[0]], { name: 'Outside Pat' }), 'ok');
   const r1 = await rows();
@@ -1474,6 +1560,7 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   assert.equal(await sign([mine[0]], { name: 'Waiting Pat' }), 'waitlist');
   assert.equal(await pub('public_signup', [ev.id, JSON.stringify({ name_en: 'Wait Visitor', phone: '050-300-0004', partner: 'Wait Mate' })]), 'waitlist');
   assert.deepEqual((await charges()), [], 'no charge while waiting');
+  await allCame(ev.id, false);
   await as('admin', 'delete from public.entries where event_id = $1 and guest_name = any ($2)', [ev.id, ['Fill One', 'Fill Two']]);
   const after = await rows();
   assert.deepEqual(after.map((x) => [x.guest_name || 'student', x.a, x.waiting]).sort((p, q) => String(p[0]).localeCompare(String(q[0]))), [['student', 180, false], ['Wait Mate', 0, true], ['Wait Visitor', 200, true], ['Waiting Pat', 0, false]], 'the first pair is in, the second still waits');
@@ -1564,6 +1651,7 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   const ev = await ins('events', { title: 'Steps', held_on: '2027-06-01', start_time: '19:00', minutes: 60, price: 100 });
   const sid = (await one('client', 'select array(select public.my_students()) a')).a[0];
   const st = await one('admin', 'select public.add_entry($1::jsonb) id', [JSON.stringify({ event_id: ev.id, student_id: sid, amount: 80 })]);
+  await allCame(ev.id);
   const row = () => one('admin', 'select x.seats, x.amount::float ea, c.amount::float ca, c.list_amount::float la, c.description d from public.entries x join public.charges c on c.entry_id = x.id where x.id = $1', [st.id]);
   const step = (who, id, n) => as(who, 'select public.entry_step_guests($1, $2)', [id, n]);
   await step('admin', st.id, 1);
@@ -1588,6 +1676,59 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   await as('admin', 'update public.events set capacity = 5 where id = $1', [ev.id]);
   await step('admin', st.id, -1);
   assert.equal((await one('admin', 'select waiting from public.entries where id = $1', [w.id])).waiting, false);
+  // A charge left from the old rule, holding only what was paid: no debt before "came", all of it after.
+  await db.exec('begin');
+  await db.query('update public.entries set came = false where id = $1', [st.id]);
+  await db.query(`insert into public.charges (student_id, kind, day, description, list_amount, amount, entry_id) values ($1, 'entry', '2027-06-01', 'Steps', 50, 50, $2)`, [sid, st.id]);
+  const old = async () => (await db.query('select x.amount::float ea, c.amount::float ca from public.entries x join public.charges c on c.entry_id = x.id where x.id = $1', [st.id])).rows;
+  await db.query('select public.entry_step_guests($1, 1)', [st.id]);
+  assert.deepEqual(await old(), [{ ea: 160, ca: 50 }]);
+  await db.query('update public.events set held_on = current_date - 1 where id = $1', [ev.id]);
+  await db.query('update public.entries set came = true where id = $1', [st.id]);
+  assert.deepEqual(await old(), [{ ea: 160, ca: 160 }]);
+  await db.exec('rollback');
+}
+
+// Student nicknames and hints: staff and linked trainers only; a trainer's "recent" is their own lessons.
+{
+  await setRoles('owner', 'trainer', '{trainer}');
+  await db.query('update public.trainers set user_id = null where user_id = $1', [U.trainer]);
+  const mineT = await ins('trainers', { full_name: 'Nick Trainer', user_id: U.trainer });
+  const otherT = await ins('trainers', { full_name: 'Other Trainer' });
+  const fam = await ins('clients', { full_name: 'Nick Family' });
+  const kid = async (n) => (await ins('students', { client_id: fam.id, full_name: n })).id;
+  const [s1, s2, gone] = [await kid('Nick One'), await kid('Nick Two'), await kid('Nick Gone')];
+  const lesson = async (trainer, sid, time = '06:00') => {
+    const l = (await db.query(`insert into public.lessons (trainer_id, held_on, start_time, minutes, price, trainer_pay, status) values ($1, current_date - 3, $2, 45, 0, 0, 'done') returning id`, [trainer, time])).rows[0];
+    await db.query('insert into public.lesson_students (lesson_id, student_id) values ($1, $2)', [l.id, sid]);
+  };
+  await lesson(mineT.id, s1);
+  await lesson(otherT.id, s2);
+  await lesson(mineT.id, gone, '08:00');
+  await as('admin', 'update public.students set archived = true where id = $1', [gone]);
+  const hints = async (who) => (await one(who, 'select public.student_hints() h')).h;
+  const remember = (who, typed, sid) => as(who, 'select public.remember_name($1, $2)', [typed, sid]);
+  await remember('trainer', '  Sa   SHA ', s1);
+  await remember('trainer', 'sa sha', s1);
+  await remember('admin', 'x', s1); // too short
+  await remember('admin', 'y'.repeat(41), s1);
+  await remember('admin', 'gone', gone);
+  await remember('admin', 'misha', s2);
+  for (const who of ['trainer', 'admin']) {
+    assert.deepEqual((await hints(who)).nicks, [{ nick: 'sa sha', student_id: s1 }, { nick: 'misha', student_id: s2 }], who);
+  }
+  assert.deepEqual((await hints('trainer')).recent, [s1], "a trainer's own lessons' students only, none archived");
+  const all = (await hints('admin')).recent;
+  assert.ok(all.includes(s1) && all.includes(s2) && !all.includes(gone), "staff see everybody's");
+  for (const who of ['client', 'nobody']) {
+    await denied(remember(who, 'hack', s1), /staff and trainers only/);
+    assert.deepEqual(await hints(who), { nicks: [], recent: [] }, who);
+  }
+  await denied(remember('anon', 'hack', s1), /permission denied/);
+  await denied(as('anon', 'select public.student_hints()'), /permission denied/);
+  await denied(as('anon', 'select * from public.student_nicknames'), /permission denied/);
+  for (const who of ['trainer', 'client', 'nobody']) assert.equal(await count(who, 'student_nicknames'), 0, who);
+  assert.equal(await count('admin', 'student_nicknames'), 2);
 }
 
 console.log('access rules: all checks passed');

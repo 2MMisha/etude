@@ -53,8 +53,8 @@ const byDay = DAY_ORDER.map((day, n) => ({
                 {group.slots.map((slot) => (
                   <li>
                     <span class="schedule-time" dir="ltr">{slot.start}–{slot.end}</span>
-                    <span class="schedule-name" dir="auto">{slot.group}</span>
-                    <span class="badge" dir="auto">{[slot.trainer, slot.hall && (HALLS[slot.hall]?.[lang] ?? slot.hall)].filter(Boolean).join(' · ')}</span>
+                    <span class="schedule-name" dir="auto">{slot.group[lang]}</span>
+                    <span class="badge" dir="auto">{[slot.trainer[lang], slot.hall && (HALLS[slot.hall]?.[lang] ?? slot.hall)].filter(Boolean).join(' · ')}</span>
                   </li>
                 ))}
               </ul>

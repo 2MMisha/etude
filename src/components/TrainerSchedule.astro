@@ -1,6 +1,6 @@
 ---
-// Weekly schedule for one trainer (or the whole studio), from the Google Sheet
-// timetable. Rendered in the browser so the language follows the device
+// Weekly schedule for one trainer (or the whole studio), from the CRM (names only
+// after signing in, src/crm/trainerApp.ts). Rendered in the browser so the language follows the device
 // (he/ru/en, switchable) — the data is embedded at build time and the site
 // rebuilds hourly. Not linked from the public site; noindex.
 // Installable like the student app (manifest-<slug>.webmanifest, sw.js): opens
@@ -45,7 +45,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
 <html lang="he" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#17224a" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -573,7 +573,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
       // "What changed": this page as this phone last saw it vs now. A copy older
       // than the saved one (offline) changes nothing; the first visit only saves.
       function showChanges() {
-        const seenKey = `etude-ts-seen-${data.slug}`;
+        const seenKey = `etude-ts-last-${data.slug}`;
         try {
           const seen = JSON.parse(localStorage.getItem(seenKey) || 'null');
           if (seen && !(data.updatedAt > seen.updatedAt)) return false;
@@ -587,6 +587,9 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
           return false;
         }
       }
+
+      // Copies saved before 2026-12-24 had students' names in them.
+      try { Object.keys(localStorage).filter((k) => k.startsWith('etude-ts-seen-')).forEach((k) => localStorage.removeItem(k)); } catch {}
 
       render();
       // The trainer's own part: fresh schedule, sign-in, adding and changing my lessons (src/crm/trainerApp.ts).
@@ -805,6 +808,7 @@ const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 12); // the commit bu
       .ts-sheet .picker-list { position: absolute; z-index: 15; inset-block-start: 100%; inset-inline: 0; margin: 4px 0 0; padding: 4px 0; list-style: none; max-block-size: 14rem; overflow-y: auto; background: #fff; border: 1px solid var(--color-line); border-radius: 12px; box-shadow: 0 10px 28px rgba(23, 34, 74, 0.18); }
       .ts-sheet .picker-list li { padding: 12px 14px; cursor: pointer; }
       .ts-sheet .picker-list li[aria-selected='true'], .ts-sheet .picker-list li:hover { background: var(--color-blue-100); }
+      .ts-sheet .picker-list li.picker-note { cursor: default; background: none; font-size: 0.85rem; color: var(--color-ink-soft); }
       .ts .warn { margin: 0; padding: 10px 12px; border-radius: 12px; background: #fff4d6; display: grid; gap: 4px; }
       .ts .stack:empty { display: none; }
       .ts-sheet form.sign { display: grid; gap: 12px; padding: 0; border: 0; box-shadow: none; background: none; margin: 8px 0 0; max-inline-size: none; }

@@ -5,7 +5,7 @@ import { pick, type L } from '../forms';
 import { WEEKDAY } from './schedule';
 import { tillButton } from './payments';
 import { servicesSettings } from './services';
-import { db, h, get, ok, nav, input, number, checkbox, select, field, tick, sureButton, flash, type Row, discountField, ico } from '../ui';
+import { db, h, get, ok, nav, input, number, checkbox, select, field, tick, sureButton, flash, type Row, discountField, ico, once, refreshWhenIdle } from '../ui';
 
 const PER_WEEK = [1, 2, 3];
 
@@ -24,23 +24,31 @@ export async function settingsView() {
     get<Row[]>(db!.from('profiles').select('id, email, roles')),
   ]);
   const set = (table: string, id: string, patch: Row) => ok(db!.from(table).update(patch).eq('id', id));
-  /** After a change that adds or removes a row: redraw. */
-  const then = (p: Promise<boolean>) => p.then((done) => { if (done) nav.refresh(); });
+  /** After a button that adds or removes a row: redraw. */
+  const then = (p: Promise<boolean>) => p.then((done) => (done ? nav.refresh() : undefined));
+  /** After a changed field: redraw once nothing is being typed. */
+  const changed = (p: Promise<boolean>) => p.then((done) => { if (done) refreshWhenIdle(); });
+  /** An add button or form: a second tap while it is saving does nothing. */
+  const add = (button: EventTarget | null, insert: () => Promise<boolean>) => once(button as HTMLButtonElement, () => then(insert()));
 
   /** A price cell: typing a number saves it, clearing it removes the row. */
   const priceCell = (existing: Row | undefined, values: Row, label: string) =>
-    number(existing?.amount, (v) =>
-      then(
-        v == null
-          ? existing ? ok(db!.from('prices').delete().eq('id', existing.id)) : Promise.resolve(false)
-          : existing ? set('prices', existing.id, { amount: v }) : ok(db!.from('prices').insert({ ...values, amount: v }))
-      ), { ariaLabel: label });
+    // `existing` is kept up to date here: the redraw may wait while the next cell is being typed in.
+    number(existing?.amount, async (v) => {
+      if (v == null) {
+        if (existing && (await ok(db!.from('prices').delete().eq('id', existing.id)))) { existing = undefined; refreshWhenIdle(); }
+      } else if (existing) changed(set('prices', existing.id, { amount: v }));
+      else {
+        const call = await db!.from('prices').insert({ ...values, amount: v }).select('id').single();
+        if (await ok(Promise.resolve(call))) { existing = call.data!; refreshWhenIdle(); }
+      }
+    }, { ariaLabel: label });
 
   const newProgram = h('input', { type: 'text', placeholder: t('name'), required: true });
   const programForm = h('form', { className: 'row' }, newProgram, h('button', { type: 'submit', textContent: t('addProgramme') }));
   programForm.onsubmit = (e) => {
     e.preventDefault();
-    then(ok(db!.from('programs').insert({ name: newProgram.value.trim(), sort: programs.length })));
+    add(e.submitter, () => ok(db!.from('programs').insert({ name: newProgram.value.trim(), sort: programs.length })));
   };
 
   const programmes = h('section', { className: 'card' },
@@ -50,9 +58,9 @@ export async function settingsView() {
       h('thead', {}, h('tr', {}, h('th', {}, t('name')), h('th', {}, t('minutes')), ...PER_WEEK.map((n) => h('th', {}, `${n}× ${t('perWeek')}`)), h('th', {}, t('archived')), h('th'))),
       h('tbody', {}, ...programs.map((p) => h('tr', { className: p.archived ? 'off' : '' },
         h('td', {}, input(p.name, (v, el) => (v ? set('programs', p.id, { name: v }) : (el.value = p.name)), { ariaLabel: t('name') })),
-        h('td', {}, number(p.minutes, (v, el) => (v ? set('programs', p.id, { minutes: v }) : (el.value = p.minutes)), { ariaLabel: t('minutes') })),
+        h('td', {}, number(p.minutes, (v, el) => (v ? set('programs', p.id, { minutes: v }) : (el.value = p.minutes)), { ariaLabel: t('minutes'), inputMode: 'numeric' })),
         ...PER_WEEK.map((n) => h('td', {}, priceCell(prices.find((x) => x.program_id === p.id && x.per_week === n), { kind: 'group', program_id: p.id, per_week: n }, `${p.name} ${n}×`))),
-        h('td', {}, checkbox(p.archived, (v) => then(set('programs', p.id, { archived: v })), { ariaLabel: t('archived') }))
+        h('td', {}, checkbox(p.archived, (v) => changed(set('programs', p.id, { archived: v })), { ariaLabel: t('archived') }))
         , h('td', { className: 'actions' }, sureButton('×', () => then(ok(db!.from('programs').delete().eq('id', p.id))), { title: t('del'), ariaLabel: t('del') }))
       )))
     )),
@@ -62,11 +70,11 @@ export async function settingsView() {
   /** Labelled price rows (private lessons, rentals): edit, remove, add. */
   const labelled = (kind: string, title: string) => {
     const label = h('input', { type: 'text', placeholder: t('label'), required: true });
-    const amount = h('input', { type: 'number', min: 0, step: 'any', className: 'num', placeholder: '₪', required: true });
+    const amount = h('input', { type: 'number', inputMode: 'decimal', min: 0, step: 'any', className: 'num', placeholder: '₪', required: true });
     const form = h('form', { className: 'row' }, label, amount, h('button', { type: 'submit', textContent: t('add') }));
     form.onsubmit = (e) => {
       e.preventDefault();
-      then(ok(db!.from('prices').insert({ kind, label: label.value.trim(), amount: Number(amount.value) })));
+      add(e.submitter, () => ok(db!.from('prices').insert({ kind, label: label.value.trim(), amount: Number(amount.value) })));
     };
     return h('div', {},
       h('h3', { textContent: title }),
@@ -94,7 +102,7 @@ export async function settingsView() {
   const groupForm = h('form', { className: 'row' }, groupName, groupProgram, h('button', { type: 'submit', textContent: t('add') }));
   groupForm.onsubmit = (e) => {
     e.preventDefault();
-    then(ok(db!.from('groups').insert({ name: groupName.value.trim(), program_id: groupProgram.value })));
+    add(e.submitter, () => ok(db!.from('groups').insert({ name: groupName.value.trim(), program_id: groupProgram.value })));
   };
   // Words for the groups table, in the three languages.
   const gsay = (ru: string, he: string, en: string) => pick({ ru, he, en }, getLang());
@@ -107,14 +115,14 @@ export async function settingsView() {
         h('td', {}, input(g.name, (v, el) => (v ? set('groups', g.id, { name: v }) : (el.value = g.name)), { ariaLabel: t('name') })),
         h('td', {}, select(programs.map((p): [string, string] => [p.id, p.name]), g.program_id, (v) => set('groups', g.id, { program_id: v }), { ariaLabel: t('programme') })),
         // How many classes a week a new student of this group counts as (the price comes from it).
-        h('td', {}, number(g.per_week_default, (v) => set('groups', g.id, { per_week_default: v ? Math.min(7, Math.round(v)) : null }), { max: 7, ariaLabel: gsay('Раз в неделю', 'פעמים בשבוע', 'Times a week') })),
+        h('td', {}, number(g.per_week_default, (v) => set('groups', g.id, { per_week_default: v ? Math.min(7, Math.round(v)) : null }), { max: 7, inputMode: 'numeric', ariaLabel: gsay('Раз в неделю', 'פעמים בשבוע', 'Times a week') })),
         // A combined group: its students also attend these groups' classes (Ballroom LA+ST = Latin + Standard).
         h('td', {}, h('div', { className: 'chips' }, ...groups.filter((x) => x.id !== g.id && !x.archived && x.program_id === g.program_id).map((x) => {
           const on = (g.includes ?? []).includes(x.id);
           return h('button', { type: 'button', textContent: x.name, ariaPressed: String(on), onclick: () =>
             then(set('groups', g.id, { includes: on ? g.includes.filter((y: string) => y !== x.id) : [...(g.includes ?? []), x.id] })) });
         }))),
-        h('td', {}, checkbox(g.archived, (v) => then(set('groups', g.id, { archived: v })), { ariaLabel: t('archived') }))
+        h('td', {}, checkbox(g.archived, (v) => changed(set('groups', g.id, { archived: v })), { ariaLabel: t('archived') }))
         , h('td', { className: 'actions' }, sureButton('×', () => then(ok(db!.from('groups').delete().eq('id', g.id))), { title: t('del'), ariaLabel: t('del') }))
       )))
     )),
@@ -135,11 +143,11 @@ export async function settingsView() {
 
   // Printed at the top of every payment confirmation.
   const biz: Row = settings.find((x) => x.id === 'business')?.value ?? {};
-  const bizField = (key: string, label: string) =>
-    field(label, input(biz[key], (v) => { biz[key] = v; ok(db!.from('settings').upsert({ id: 'business', value: biz })); }));
+  const bizField = (key: string, label: string, props: Record<string, unknown> = {}) =>
+    field(label, input(biz[key], (v) => { biz[key] = v; ok(db!.from('settings').upsert({ id: 'business', value: biz })); }, props));
   const business = h('section', { className: 'card' },
     h('h2', { textContent: t('business') }),
-    h('div', { className: 'grid' }, bizField('name', t('name')), bizField('address', t('address')), bizField('phone', t('phone')), bizField('number', t('bizNumber'))),
+    h('div', { className: 'grid' }, bizField('name', t('name')), bizField('address', t('address')), bizField('phone', t('phone'), { type: 'tel' }), bizField('number', t('bizNumber'), { inputMode: 'numeric' })),
     // A test receipt for the 58 mm printer: Hebrew, Russian and English lines, nothing real.
     tillButton(() => ({
       L: getLang() as 'he' | 'ru' | 'en', biz, title: `${t('rcTitle')} № 0`, voided: '',
@@ -153,16 +161,16 @@ export async function settingsView() {
   // Each trainer: the lesson lengths they give, what the client pays and what the trainer gets.
   const KINDS: [string, string][] = [['percent', t('percentKind')], ['fixed', t('fixedKind')]];
   const trainerBlock = (x: Row) => {
-    const minutes = h('input', { type: 'number', min: 1, className: 'num', placeholder: t('minutes'), ariaLabel: t('minutes') });
-    const price = h('input', { type: 'number', min: 0, step: 'any', className: 'num', placeholder: t('price'), ariaLabel: t('price') });
-    const pay = h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: 100, ariaLabel: t('trainerGets') });
-    const kind = select(KINDS, 'percent', () => {});
+    const minutes = h('input', { type: 'number', inputMode: 'numeric', min: 1, className: 'num', placeholder: t('minutes'), ariaLabel: t('minutes') });
+    const price = h('input', { type: 'number', inputMode: 'decimal', min: 0, step: 'any', className: 'num', placeholder: t('price'), ariaLabel: t('price') });
+    const pay = h('input', { type: 'number', inputMode: 'decimal', min: 0, step: 'any', className: 'num', value: 100, ariaLabel: t('trainerGets') });
+    const kind = select(KINDS, 'percent', () => {}, { ariaLabel: t('trainerGets') });
     return h('div', { className: `stack block${x.archived ? ' off' : ''}` },
       h('div', { className: 'row' },
         input(x.full_name, (v, el) => (v ? set('trainers', x.id, { full_name: v }) : (el.value = x.full_name)), { ariaLabel: t('name') }),
         // The login this trainer signs in with in the trainers' app (an account that has the Trainer role).
         select([['', `— ${t('login')} —`], ...profiles.filter((p) => p.roles.includes('trainer')).map((p): [string, string] => [p.id, p.email])], x.user_id ?? '', (v) => set('trainers', x.id, { user_id: v || null }), { ariaLabel: t('login') }),
-        h('label', { className: 'tick' }, checkbox(x.archived, (v) => then(set('trainers', x.id, { archived: v }))), t('archived')),
+        h('label', { className: 'tick' }, checkbox(x.archived, (v) => changed(set('trainers', x.id, { archived: v }))), t('archived')),
         sureButton('×', () => then(ok(db!.from('trainers').delete().eq('id', x.id))), { title: t('del'), ariaLabel: t('del') })
       ),
       h('div', { className: 'scroll' }, h('table', {},
@@ -175,13 +183,13 @@ export async function settingsView() {
             h('td', {}, String(r.minutes)),
             h('td', {}, number(r.price, (v, el) => (v == null ? (el.value = r.price) : set('trainer_rates', r.id, { price: v })), { ariaLabel: t('price') })),
             h('td', {}, number(r.pay_value, (v, el) => (v == null ? (el.value = r.pay_value) : set('trainer_rates', r.id, { pay_value: v })), { ariaLabel: t('trainerGets') })),
-            h('td', {}, select(KINDS, r.pay_kind, (v) => set('trainer_rates', r.id, { pay_kind: v }))),
+            h('td', {}, select(KINDS, r.pay_kind, (v) => set('trainer_rates', r.id, { pay_kind: v }), { ariaLabel: t('trainerGets') })),
             h('td', { className: 'actions' }, sureButton('×', () => then(ok(db!.from('trainer_rates').delete().eq('id', r.id))), { title: t('del'), ariaLabel: t('del') }))
           )),
           h('tr', {}, h('td', {}, minutes), h('td', {}, price), h('td', {}, pay), h('td', {}, kind),
-            h('td', { className: 'actions' }, h('button', { type: 'button', textContent: t('addRate'), onclick: () => {
+            h('td', { className: 'actions' }, h('button', { type: 'button', textContent: t('addRate'), onclick: (ev: Event) => {
               if (!(Number(minutes.value) > 0) || price.value === '') return;
-              then(ok(db!.from('trainer_rates').insert({ trainer_id: x.id, minutes: Number(minutes.value), price: Number(price.value), pay_kind: kind.value, pay_value: Number(pay.value) || 0 })));
+              add(ev.currentTarget, () => ok(db!.from('trainer_rates').insert({ trainer_id: x.id, minutes: Number(minutes.value), price: Number(price.value), pay_kind: kind.value, pay_value: Number(pay.value) || 0 })));
             } }))
           )
         )
@@ -192,7 +200,7 @@ export async function settingsView() {
   const trainerForm = h('form', { className: 'row' }, newTrainer, h('button', { type: 'submit', textContent: t('addTrainer') }));
   trainerForm.onsubmit = (e) => {
     e.preventDefault();
-    then(ok(db!.from('trainers').insert({ full_name: newTrainer.value.trim() })));
+    add(e.submitter, () => ok(db!.from('trainers').insert({ full_name: newTrainer.value.trim() })));
   };
   const trainersCard = h('section', { className: 'card' },
     h('h2', { textContent: t('ratesTitle') }),
@@ -210,12 +218,12 @@ export async function settingsView() {
   const slotGroup = select(liveGroups.map((g): [string, string] => [g.id, g.name]), '', (v) => {
     const g = groups.find((x) => x.id === v);
     slotMinutes.value = String(programs.find((p) => p.id === g?.program_id)?.minutes ?? 60);
-  });
-  const slotDay = select(dayOptions, '0', () => {});
+  }, { ariaLabel: t('groupsTitle') });
+  const slotDay = select(dayOptions, '0', () => {}, { ariaLabel: t('weekday') });
   const slotTime = h('input', { type: 'time', step: 300, required: true, ariaLabel: t('time') });
-  const slotMinutes = h('input', { type: 'number', min: 1, className: 'num', ariaLabel: t('minutes'), value: programs.find((p) => p.id === liveGroups[0]?.program_id)?.minutes ?? 60 });
-  const slotHall = select(hallOptions, halls[0] ?? '', () => {});
-  const slotTrainer = select(trainerOptions, '', () => {});
+  const slotMinutes = h('input', { type: 'number', inputMode: 'numeric', min: 1, className: 'num', ariaLabel: t('minutes'), value: programs.find((p) => p.id === liveGroups[0]?.program_id)?.minutes ?? 60 });
+  const slotHall = select(hallOptions, halls[0] ?? '', () => {}, { ariaLabel: t('hall') });
+  const slotTrainer = select(trainerOptions, '', () => {}, { ariaLabel: t('trainer') });
   const slotsCard = h('section', { className: 'card' },
     h('h2', { textContent: t('slotsTitle') }),
     h('div', { className: 'scroll' }, h('table', {},
@@ -223,17 +231,17 @@ export async function settingsView() {
       h('tbody', {},
         ...slots.map((x) => h('tr', { className: groups.find((g) => g.id === x.group_id)?.archived ? 'off' : '' },
           h('td', {}, groups.find((g) => g.id === x.group_id)?.name ?? '?'),
-          h('td', {}, select(dayOptions, String(x.weekday), (v) => then(set('group_slots', x.id, { weekday: Number(v) })), { ariaLabel: t('weekday') })),
-          h('td', {}, h('input', { type: 'time', step: 300, value: x.start_time.slice(0, 5), ariaLabel: t('time'), onchange: (e: Event) => { const v = (e.target as HTMLInputElement).value; if (v) then(set('group_slots', x.id, { start_time: v })); } })),
-          h('td', {}, number(x.minutes, (v, el) => (v ? set('group_slots', x.id, { minutes: v }) : (el.value = x.minutes)), { ariaLabel: t('minutes') })),
+          h('td', {}, select(dayOptions, String(x.weekday), (v) => changed(set('group_slots', x.id, { weekday: Number(v) })), { ariaLabel: t('weekday') })),
+          h('td', {}, h('input', { type: 'time', step: 300, value: x.start_time.slice(0, 5), ariaLabel: t('time'), onchange: (e: Event) => { const v = (e.target as HTMLInputElement).value; if (v) changed(set('group_slots', x.id, { start_time: v })); } })),
+          h('td', {}, number(x.minutes, (v, el) => (v ? set('group_slots', x.id, { minutes: v }) : (el.value = x.minutes)), { ariaLabel: t('minutes'), inputMode: 'numeric' })),
           h('td', {}, select(hallOptions, x.hall, (v) => set('group_slots', x.id, { hall: v }), { ariaLabel: t('hall') })),
           h('td', {}, select(trainerOptions, x.trainer_id ?? '', (v) => set('group_slots', x.id, { trainer_id: v || null }), { ariaLabel: t('trainer') })),
           h('td', { className: 'actions' }, sureButton('×', () => then(ok(db!.from('group_slots').delete().eq('id', x.id))), { title: t('del'), ariaLabel: t('del') }))
         )),
         liveGroups.length > 0 && h('tr', {}, h('td', {}, slotGroup), h('td', {}, slotDay), h('td', {}, slotTime), h('td', {}, slotMinutes), h('td', {}, slotHall), h('td', {}, slotTrainer),
-          h('td', { className: 'actions' }, h('button', { type: 'button', textContent: t('addSlot'), onclick: () => {
+          h('td', { className: 'actions' }, h('button', { type: 'button', textContent: t('addSlot'), onclick: (ev: Event) => {
             if (!slotTime.value || !(Number(slotMinutes.value) > 0)) return;
-            then(ok(db!.from('group_slots').insert({ group_id: slotGroup.value, weekday: Number(slotDay.value), start_time: slotTime.value, minutes: Number(slotMinutes.value), hall: slotHall.value, trainer_id: slotTrainer.value || null })));
+            add(ev.currentTarget, () => ok(db!.from('group_slots').insert({ group_id: slotGroup.value, weekday: Number(slotDay.value), start_time: slotTime.value, minutes: Number(slotMinutes.value), hall: slotHall.value, trainer_id: slotTrainer.value || null })));
           } }))
         )
       )
@@ -263,7 +271,7 @@ export async function settingsView() {
       const url = db!.storage.from('docs').getPublicUrl(path).data.publicUrl;
       if (await ok(db!.from('settings').upsert({ id, value: { url, name: f.name, path } }))) {
         if (file && (now as Row).path) await db!.storage.from('docs').remove([(now as Row).path]);
-        nav.refresh();
+        refreshWhenIdle();
       }
     };
     return h('div', { className: 'block stack' },
@@ -291,8 +299,8 @@ export async function settingsView() {
   const saveHc = () => ok(db!.from('settings').upsert({ id: 'hobby_contract', value: hc }));
   const hcPrice = (k: 'new' | 'continuing', p: 'full' | 'half' | 'single', label: string) =>
     field(label, number(hc[k]?.[p], (v) => { hc[k] = { ...hc[k], [p]: v }; saveHc(); }, { min: 0 }));
-  const hcText = (group: string | null, key: string, label: string, type = 'text') =>
-    field(label, input(group ? hc[group]?.[key] : hc[key], (v) => { if (group) hc[group] = { ...hc[group], [key]: v }; else hc[key] = v; saveHc(); }, { type }));
+  const hcText = (group: string | null, key: string, label: string, props: Record<string, unknown> = {}) =>
+    field(label, input(group ? hc[group]?.[key] : hc[key], (v) => { if (group) hc[group] = { ...hc[group], [key]: v }; else hc[key] = v; saveHc(); }, props));
   const PR: ['full' | 'half' | 'single', string][] = [['full', say('Полный месяц (8 занятий), ₪', 'חודש מלא (8 שיעורים), ₪', 'Full month (8 classes), ₪')], ['half', say('Полмесяца (4 занятия), ₪', 'חצי חודש (4 שיעורים), ₪', 'Half month (4 classes), ₪')], ['single', say('Разовое, ₪', 'שיעור בודד, ₪', 'Single class, ₪')]];
   const hobbyCard = h('section', { className: 'card' },
     h('h2', { textContent: say('Договор HOBBY', 'חוזה HOBBY', 'HOBBY contract') }),
@@ -305,21 +313,21 @@ export async function settingsView() {
         const next = { ...(hc.groups ?? {}) };
         if (v) next[g.name] = v; else delete next[g.name];
         hc.groups = next;
-        saveHc().then(() => nav.refresh());
+        saveHc().then(refreshWhenIdle);
       })),
       // Couples: the price is per person; the form's text says so.
       hc.groups?.[g.name] && tick(say('цена с человека', 'מחיר לאדם', 'price per person'), checkbox((hc.per_person ?? []).includes(g.name), (v) => {
         hc.per_person = [...(hc.per_person ?? []).filter((x: string) => x !== g.name), ...(v ? [g.name] : [])];
         saveHc();
       }))))),
-    h('div', { className: 'grid' }, hcText(null, 'from', say('Действует с', 'בתוקף מ-', 'Valid from'), 'date'), hcText(null, 'to', say('по', 'עד', 'to'), 'date')),
+    h('div', { className: 'grid' }, hcText(null, 'from', say('Действует с', 'בתוקף מ-', 'Valid from'), { type: 'date' }), hcText(null, 'to', say('по', 'עד', 'to'), { type: 'date' })),
     h('h3', { textContent: say('Новые участники', 'משתתפים חדשים', 'New participants') }),
     h('div', { className: 'grid' }, ...PR.map(([p, label]) => hcPrice('new', p, label))),
     h('h3', { textContent: say('Продолжающие с прошлого года', 'ממשיכים משנה קודמת', 'Continuing from last year') }),
     h('div', { className: 'grid' }, ...PR.map(([p, label]) => hcPrice('continuing', p, label))),
     h('h3', { textContent: say('Реквизиты для перевода', 'פרטי העברה בנקאית', 'Bank details') }),
-    h('div', { className: 'grid' }, hcText('bank', 'bank', say('Банк', 'בנק', 'Bank')), hcText('bank', 'branch', say('Отделение', 'סניף', 'Branch')),
-      hcText('bank', 'account', say('№ счёта', 'מס׳ חשבון', 'Account no.')), hcText('bank', 'owner', say('Владелец счёта', 'שם בעל החשבון', 'Account holder'))));
+    h('div', { className: 'grid' }, hcText('bank', 'bank', say('Банк', 'בנק', 'Bank')), hcText('bank', 'branch', say('Отделение', 'סניף', 'Branch'), { inputMode: 'numeric' }),
+      hcText('bank', 'account', say('№ счёта', 'מס׳ חשבון', 'Account no.'), { inputMode: 'numeric' }), hcText('bank', 'owner', say('Владелец счёта', 'שם בעל החשבון', 'Account holder'))));
 
   // The rare big cards fold away; which ones were opened is kept while the CRM stays open.
   const fold = (card: HTMLElement, id: string) => {

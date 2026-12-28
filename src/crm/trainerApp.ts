@@ -1,8 +1,9 @@
 // The trainer's own part of the trainers' schedule app (TrainerSchedule.astro):
 // one page instead of the schedule plus a separate /trainers/me/.
-//   - The schedule is refreshed from the database on opening (site_timetable,
-//     public), so a lesson set a minute ago is already there; the copy built
-//     into the page is what shows offline.
+//   - The schedule is refreshed from the database on opening and after signing in
+//     (site_timetable), so a lesson set a minute ago is already there, with names
+//     for a signed-in trainer, owner or admin. The copy built into the page has no
+//     names and is what shows offline; names are never kept on the phone.
 //   - The person button in the header opens "My account": sign in, lessons
 //     waiting for a word, earnings, sign out.
 //   - Signed in and linked to a trainer: "＋ Lesson" and a tap on an empty spot
@@ -12,10 +13,10 @@
 //     moves, cancels and deletes it directly (staff may change lessons anyway).
 // Every call goes through the trainer_* functions or, for staff, the tables
 // their access rules allow; this page decides nothing about rights.
-import { db, h, get, ok, flash, money, ltr, today, studentPicker, sureButton, type Row } from './ui';
+import { db, h, get, ok, flash, money, ltr, today, studentPicker, sureButton, once, type Row } from './ui';
 import { t, setLang, getLang, LOCALE, type Key, type Lang } from './i18n';
 import { signInView, newPasswordView } from './auth';
-import { hallNotice } from './quickLesson';
+import { guestAsk, hallNotice } from './quickLesson';
 import { landing } from './dragMove';
 import { daysFromCrm, type CrmTimetableRow, type TimetableItem } from '../lib/timetable';
 import { svg } from '../lib/uiIcons';
@@ -48,7 +49,12 @@ const endOf = (l: Row) => {
 /** Has the lesson ended (Israel time)? */
 const over = (l: Row) => l.held_on < today() || (l.held_on === today() && endOf(l) <= nowHm());
 const dayText = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(LOCALE[getLang()], { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'numeric' });
-const btn = (text: string, onclick: () => void, kind = '') => h('button', { type: 'button', className: `ts-btn${kind ? ` ts-btn--${kind}` : ''}`, textContent: text, onclick });
+/** A button whose action runs once at a time: a second tap while saving does nothing. */
+const btn = (text: string, action: () => unknown, kind = '') => {
+  const b = h('button', { type: 'button', className: `ts-btn${kind ? ` ts-btn--${kind}` : ''}`, textContent: text });
+  b.onclick = () => void once(b, action);
+  return b;
+};
 
 export interface TrainerAppHooks {
   /** New days from the database, in the Sheet's shape; the page filters and redraws. */
@@ -78,7 +84,12 @@ export function startTrainerApp(o: TrainerAppHooks) {
   const sheet = h('dialog', { className: 'ts-dlg ts-sheet' });
   const form = h('dialog', { className: 'ts-dlg ts-sheet' });
   document.body.append(sheet, form);
-  for (const d of [sheet, form]) d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  // The account sheet closes on a tap outside it (not on its padding); the new-lesson form only by its ×, so nothing typed is lost.
+  sheet.addEventListener('click', (e) => {
+    if (e.target !== sheet) return;
+    const r = sheet.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) sheet.close();
+  });
 
   const syncLang = () => { if (getLang() !== o.lang()) setLang(o.lang()); };
 
@@ -208,18 +219,25 @@ export function startTrainerApp(o: TrainerAppHooks) {
     let partnerId = '';
     const pickers: (HTMLDivElement & { value: string; text: string })[] = [];
     const addPicker = () => {
-      const p = studentPicker(m.students, '', (id) => {
-        if (p !== pickers[0]) return;
-        const s = m.students.find((x) => x.id === id);
-        const partner = s?.partner_id && m.students.find((x) => x.id === s.partner_id);
-        partnerId = partner ? partner.id : '';
-        partnerBox.hidden = !partner;
-        if (partner) partnerBox.replaceChildren(h('input', { type: 'checkbox', checked: true }), ` ${t('withPartner')} ${getLang() !== 'he' && partner.full_name_en ? partner.full_name_en : partner.full_name}`);
-      }, { free: true, empty: t('whoOrGuest'), ariaLabel: t('tsWho') });
+      const p = studentPicker(m.students, '', (id) => { if (p === pickers[0]) offerPartner(id); }, { free: true, empty: t('whoOrGuest'), ariaLabel: t('tsWho') });
       pickers.push(p);
       who.append(p);
       more.hidden = pickers.length >= 4;
     };
+    const offerPartner = (id: string) => {
+      const s = m.students.find((x) => x.id === id);
+      const partner = s?.partner_id && m.students.find((x) => x.id === s.partner_id);
+      partnerId = partner ? partner.id : '';
+      partnerBox.hidden = !partner;
+      if (partner) partnerBox.replaceChildren(h('input', { type: 'checkbox', checked: true }), ` ${t('withPartner')} ${getLang() !== 'he' && partner.full_name_en ? partner.full_name_en : partner.full_name}`);
+    };
+    // The student meant by a typed name: chosen in that field, the partner offered; the trainer then sends the form.
+    const ask = guestAsk((id, name) => {
+      const p = pickers.find((x) => !x.value && x.text === name);
+      if (!p) return;
+      p.value = id;
+      if (p === pickers[0]) offerPartner(id);
+    }, () => f.requestSubmit());
     const more = h('button', { type: 'button', className: 'ts-link', textContent: t('tsMoreStudent'), onclick: () => addPicker() });
     addPicker();
 
@@ -229,7 +247,7 @@ export function startTrainerApp(o: TrainerAppHooks) {
       h('div', { className: 'ts-two' }, h('label', {}, h('span', { textContent: t('date') }), date), h('label', {}, h('span', { textContent: t('time') }), time)),
       h('div', { className: 'ts-field' }, h('span', { textContent: t('tsLength') }), chips(m.rates.map((r) => r.minutes), () => minutes, (v) => (minutes = v), (v) => `${v}′`)),
       m.halls.length > 1 && h('div', { className: 'ts-field' }, h('span', { textContent: t('hall') }), chips(m.halls, () => hall, (v) => (hall = v), (v) => o.hallName(v))),
-      h('div', { className: 'ts-field' }, h('span', { textContent: t('tsWho') }), who, partnerBox, more),
+      h('div', { className: 'ts-field' }, h('span', { textContent: t('tsWho') }), who, ask.el, partnerBox, more),
       notice.el,
       submit
     );
@@ -240,6 +258,7 @@ export function startTrainerApp(o: TrainerAppHooks) {
       if (partnerOn) ids.splice(1, 0, partnerId);
       const unique = ids.filter((id, i) => ids.indexOf(id) === i).slice(0, 4);
       const guests = pickers.filter((p) => !p.value && p.text).map((p) => p.text);
+      if (ask.check(m.students, guests)) return;
       if (guests.length > 1) return flash(t('quickOneGuest'), true);
       if (!unique.length && !guests.length) return flash(t('needName'), true);
       if (unique.length + guests.length > 4) return flash(t('quickFour'), true);
@@ -261,7 +280,6 @@ export function startTrainerApp(o: TrainerAppHooks) {
     form.replaceChildren(f);
     form.showModal();
     recheck();
-    if (!at.time) time.focus();
   }
   addBtn.addEventListener('click', () => openForm({ date: undefined }));
 
@@ -323,7 +341,8 @@ export function startTrainerApp(o: TrainerAppHooks) {
       user = who;
       // outside the callback: Supabase holds a lock while it runs
       setTimeout(async () => {
-        if (first) await reload(); else { await loadMe(); relabel(); }
+        if (!first && !who) return location.reload(); // signed out: the names go off the screen
+        await reload(); // signed in: the schedule again, now with names
         if (sheet.open) drawSheet();
       });
     });

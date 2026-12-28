@@ -444,3 +444,14 @@ img { max-width: 100%; display: block; }
 .share-link[hidden] {
   display: none;
 }
+
+/* While the on-screen keyboard is open (html.kb and the sizes come from src/lib/keyboard.ts):
+   what sits at the bottom of the screen steps aside, and windows and messages fit above the keyboard. */
+html.kb :is(#nav, .fresh-bar, .whatsapp-float) { display: none !important; }
+html.kb :is(.status, .ts-status) { inset-block-end: calc(var(--kb, 0px) + 0.8rem); }
+html.kb dialog[open] { box-sizing: border-box; inset-block: var(--vvt, 0px) auto; margin-block: 0; max-block-size: var(--vvh, 100dvh); overflow-y: auto; }
+html.kb dialog.sched-panel[open] { block-size: var(--vvh, 100dvh); }
+html.kb body.sa { position: fixed; inset-block-start: var(--vvt, 0px); inline-size: 100%; block-size: var(--vvh, 100dvh); }
+.picker > input { scroll-margin-block-start: 5.5rem; }
+/* The status line above an open window (flash() in src/crm/ui.ts): only its place, not the browser's popover look. */
+:is(.status, .ts-status)[popover] { inset-block-start: auto; margin-block: 0; border: 0; overflow: visible; }

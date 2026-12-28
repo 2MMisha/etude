@@ -32,6 +32,11 @@ export const SITE = {
     en: 'Ballroom & Latin Dance School',
     ru: 'Школа бальных и латиноамериканских танцев',
   },
+  slogan: {
+    he: 'כולם יכולים לרקוד',
+    en: 'Dancing is for everyone',
+    ru: 'Танцевать может каждый',
+  },
 
   // Contact — editable via /admin/ "Site settings"
   phone: settings.phone,
@@ -42,6 +47,13 @@ export const SITE = {
   // Location — street is editable via /admin/; the rest rarely changes
   address: {
     street: settings.address.street,
+    // Only the street name is translated, so a new number typed in /admin/
+    // flows through, and a different street shows as typed.
+    streetLocalized: {
+      he: settings.address.street.replace('Rothschild', 'רוטשילד'),
+      en: settings.address.street,
+      ru: settings.address.street.replace('Rothschild', 'Ротшильд'),
+    },
     city: 'Rishon LeZion',
     cityLocalized: {
       he: 'ראשון לציון',
@@ -63,6 +75,8 @@ export const SITE = {
     // day names to display) stays a developer-only list below.
     opens: settings.hours.opens,
     closes: settings.hours.closes,
+    // The halls are rented out until 21:00 even though classes end later (owner, 2026-12-26).
+    rentalCloses: '21:00',
     days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   },
 
@@ -83,7 +97,9 @@ export const SITE = {
   // widget language follows the page (see AccessibilityWidget.astro).
   tabnavReq: 'qpW9foMfxTXWGKBm8tUELM3lhjYtKw',
 
-  // Google Analytics 4 ID; loads only after cookie consent (Analytics.astro).
+  // Google Analytics 4 ID. The tag always loads, in Consent Mode: no cookies, only
+  // cookieless pings, until the visitor accepts in the cookie bar (Analytics.astro).
+  // What the privacy policy says about it must match (translations.ts, privacy).
   // Empty string disables analytics.
   ga4MeasurementId: 'G-PYNX9TKS20',
   // Google Ads "יצירת קשר" conversion — fired on WhatsApp/phone clicks and

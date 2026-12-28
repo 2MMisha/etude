@@ -4,7 +4,7 @@
 // family asked the studio to contact them about, and staff comments. For a
 // family that registered online and is already in the CRM: join the two.
 import { getLang, t, tr } from '../i18n';
-import { db, h, get, ok, nav, select, field, checkbox, tick, sureButton, flash, ltr, studentPicker, type Row, nameIn, ico } from '../ui';
+import { db, h, get, ok, nav, select, field, checkbox, tick, sureButton, flash, ltr, studentPicker, type Row, nameIn, ico, once, refreshWhenIdle } from '../ui';
 import { FORMS, formsOf, formName, neededFor, W, visible, missing, flags, answered, stateOf, dmy, shownAnswer, STUDENT_REL, STATE_WORD, type Ctx, type Form, type L, type Q, type Sent, l } from '../forms';
 
 
@@ -28,6 +28,9 @@ const S = {
   noLogin: l('Семья ещё не зарегистрировалась онлайн. Отправьте ей ссылку на регистрацию:', 'המשפחה עוד לא נרשמה באינטרנט. שלחו לה את קישור ההרשמה:', 'This family has not registered online yet. Send them the registration link:'),
   hasLogin: l('Вход семьи', 'כניסת המשפחה', 'Family login'),
   link: l('Ссылка ученика', 'קישור התלמיד/ה', "Student's link"),
+  newLink: l('Новая ссылка', 'קישור חדש', 'New link'),
+  newLinkDone: l('Новая ссылка готова, старая больше не работает. Отправьте новую ученику.', 'הקישור החדש מוכן, הישן כבר לא פעיל. שלחו את החדש לתלמיד/ה.', 'The new link is ready and the old one no longer works. Send the new one to the student.'),
+  linkHint: l('Без входа по ссылке можно только заполнить и отправить анкеты: прошлые ответы и личные данные не видны. Если ссылка попала не тому, сделайте новую.', 'בלי כניסה לחשבון אפשר בקישור רק למלא ולשלוח טפסים: תשובות קודמות ופרטים אישיים לא מוצגים. אם הקישור הגיע לידיים הלא נכונות, צרו קישור חדש.', 'Without signing in, the link only lets someone fill in and send forms: earlier answers and personal details are not shown. If it reached the wrong person, make a new one.'),
   answers: l('Ответы', 'תשובות', 'Answers'),
   needsUpdate: l('Попросить обновить', 'לבקש עדכון', 'Ask to update'),
   clarified: l('Уточнено', 'הובהר', 'Clarified'),
@@ -49,6 +52,9 @@ const adult = (birth: string | null) => {
   return d <= new Date();
 };
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Jerusalem', dateStyle: 'short', timeStyle: 'short' });
+
+/** Which forms' answers are open ("<student id>:<form code>"), kept over redraws. */
+const openForms = new Set<string>();
 
 /** One answer as text, in the screen's language. */
 const shown = (q: Q, v: any) => shownAnswer(q, v, getLang());
@@ -84,7 +90,7 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
     client.online && h('div', { className: 'stack' },
       h('p', { className: 'warn', textContent: tr(S.online) }),
       h('div', { className: 'row' },
-        h('button', { type: 'button', className: 'primary', textContent: tr(S.approve), onclick: async () => { if (await ok(db!.rpc('approve_family', { cid: client.id }))) nav.refresh(); } }),
+        h('button', { type: 'button', className: 'primary', textContent: tr(S.approve), onclick: (e: Event) => once(e.currentTarget as HTMLButtonElement, async () => { if (await ok(db!.rpc('approve_family', { cid: client.id }))) await nav.refresh(); }) }),
         sureButton(tr(S.refuse), async () => { if (await ok(db!.rpc('refuse_family', { cid: client.id }))) location.hash = '#/clients'; })),
       h('h3', { textContent: tr(S.joinTitle) }),
       h('p', { className: 'muted', textContent: tr(S.joinHint) }),
@@ -93,7 +99,7 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
         const { error } = await db!.rpc('merge_client', { from_id: client.id, into_id: into });
         if (error) return flash(error.message, true);
         location.hash = `#/client/${into}/reg`;
-      })
+      }, { ariaLabel: tr(S.joinInto) })
     ),
     client.user_id
       ? h('p', { className: 'muted' }, `${tr(S.hasLogin)}: `, ltr(client.email))
@@ -117,7 +123,8 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
       const onPaper = !!row?.answers?._paper; // marked as handed in on paper: no answers here
       const holes = row && !onPaper ? missing(f, row.answers, c) : [];
       const asks = row ? flags(f, row.answers, c) : [];
-      return h('details', { className: 'block' },
+      const key = `${s.id}:${f.code}`;
+      return h('details', { className: 'block', open: openForms.has(key), ontoggle: (e: Event) => { openForms[(e.target as HTMLDetailsElement).open ? 'add' : 'delete'](key); } },
         h('summary', {},
           h('strong', { textContent: `${formName(f, getLang())} ` }),
           h('span', { className: `pill ${state}`, textContent: tr(STATE_WORD[state]) }),
@@ -133,8 +140,8 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
           ...asks.map((x) => h('p', { className: 'warn' }, ico('alert'), ` ${tr(x)}`)),
           holes.length > 0 && h('p', { className: 'warn', textContent: `${tr(S.missingAnswers)}: ${holes.map((q) => tr(q.label)).join('; ')}` }),
           h('div', { className: 'row' },
-            tick(tr(S.needsUpdate), checkbox(row.needs_update, async (v) => { if (await ok(db!.from('student_forms').update({ needs_update: v }).eq('id', row.id))) nav.refresh(); })),
-            asks.length > 0 && tick(tr(S.clarified), checkbox(row.clarified, async (v) => { if (await ok(db!.from('student_forms').update({ clarified: v }).eq('id', row.id))) nav.refresh(); }))
+            tick(tr(S.needsUpdate), checkbox(row.needs_update, async (v) => { if (await ok(db!.from('student_forms').update({ needs_update: v }).eq('id', row.id))) refreshWhenIdle(); })),
+            asks.length > 0 && tick(tr(S.clarified), checkbox(row.clarified, async (v) => { if (await ok(db!.from('student_forms').update({ clarified: v }).eq('id', row.id))) refreshWhenIdle(); }))
           ),
           !onPaper && answersOf(f, row.answers, c, row.submitted_at)
         )
@@ -143,16 +150,20 @@ export async function registrationCard(client: Row, students: Row[], everyone: R
 
     const noteBox = h('textarea', { rows: 2 });
     const noteForm = h('form', { className: 'row' }, noteBox, h('button', { type: 'submit', textContent: tr(S.addNote) }));
-    noteForm.onsubmit = async (e) => {
+    noteForm.onsubmit = (e) => {
       e.preventDefault();
-      if (noteBox.value.trim() && (await ok(db!.from('student_notes').insert({ student_id: s.id, body: noteBox.value.trim() })))) nav.refresh();
+      once(e.submitter as HTMLButtonElement, async () => {
+        if (noteBox.value.trim() && (await ok(db!.from('student_notes').insert({ student_id: s.id, body: noteBox.value.trim() })))) await nav.refresh();
+      });
     };
 
     return h('section', { className: 'card' },
       h('h2', {}, s.full_name, h('small', { textContent: ` ${s.full_name_en || ''} · ${s.birth_date ?? '?'} · ${tr(isAdult ? S.adult : S.minor)}${s.is_holder ? ` · ${tr(S.holder)}` : rel ? ` · ${tr(rel)}` : ''}` })),
       field(tr(S.link), h('div', { className: 'row' },
         h('input', { type: 'text', readOnly: true, value: link, dir: 'ltr' }),
-        h('button', { type: 'button', title: 'Copy', ariaLabel: 'Copy', onclick: async () => { await navigator.clipboard?.writeText(link); flash('✓'); } }, ico('copy')))),
+        h('button', { type: 'button', title: 'Copy', ariaLabel: 'Copy', onclick: async () => { await navigator.clipboard?.writeText(link); flash('✓'); } }, ico('copy')),
+        sureButton(tr(S.newLink), async () => { if (await ok(db!.from('students').update({ form_token: crypto.randomUUID() }).eq('id', s.id))) { await nav.refresh(); flash(tr(S.newLinkDone)); } }))),
+      h('p', { className: 'muted', textContent: tr(S.linkHint) }),
       client.online && studentPicker(everyone.filter((x) => x.id !== s.id && x.client_id !== client.id), '', async (into) => {
         if (!into) return;
         const { error } = await db!.rpc('merge_student', { from_id: s.id, into_id: into });

@@ -1,10 +1,11 @@
 // Money in: the payments card on a client's page (balance, record a payment,
 // void, refund), the printable confirmation, the Debts list and the monthly
 // report with its Excel export.
+import { alike } from '../../lib/nameMatch';
 import { getLang, t, tIn, LOCALE, type Key, type Lang } from '../i18n';
 import { tillCanvas, escposFromCanvas, sendToTill } from '../escpos';
 import { serviceList, clientServiceBox } from './services';
-import { db, h, get, ok, nav, input, select, field, sureButton, flash, money, ltr, telLink, today, type Row, nameIn, keep, addTableTools, discountText, ico } from '../ui';
+import { db, h, get, ok, nav, input, select, field, sureButton, flash, money, ltr, telLink, today, type Row, nameIn, keep, addTableTools, discountText, ico, once } from '../ui';
 
 const METHODS = ['cash', 'transfer', 'bit', 'cheque', 'standing_order'] as const;
 const monthName = (lang: Lang, iso: string) =>
@@ -42,17 +43,17 @@ export async function paymentsCard(client: Row, students: Row[], charges: Row[])
   const headline = h('p', { className: `quote${balance > 0 ? ' owes' : ''}` },
     balance > 0 ? `${t('owes')}: ` : balance < 0 ? `${t('paidAhead')}: ` : t('settled'),
     balance !== 0 && ltr(money(Math.abs(balance))),
-    Number(bal.credit) > 0 && open.length > 0 && h('button', { type: 'button', textContent: `${t('useCredit')} (${money(bal.credit)})`, onclick: async () => {
+    Number(bal.credit) > 0 && open.length > 0 && h('button', { type: 'button', textContent: `${t('useCredit')} (${money(bal.credit)})`, onclick: (ev: Event) => once(ev.currentTarget as HTMLButtonElement, async () => {
       await get(db!.rpc('use_credit', { client: client.id }));
       flash(t('saved'));
-      nav.refresh();
-    } })
+      await nav.refresh();
+    }) })
   );
 
   // Record a payment: tick what it covers; the amount follows the ticks until it is typed by hand.
   const date = h('input', { type: 'date', value: today(), required: true });
-  const amount = h('input', { type: 'number', step: 'any', min: 0, className: 'num', required: true });
-  const chequeNumber = h('input', { type: 'text', placeholder: t('chequeNumber') });
+  const amount = h('input', { type: 'number', inputMode: 'decimal', step: 'any', min: 0, className: 'num', required: true });
+  const chequeNumber = h('input', { type: 'text', inputMode: 'numeric', placeholder: t('chequeNumber') });
   const chequeBank = h('input', { type: 'text', placeholder: t('chequeBank') });
   const chequeDate = h('input', { type: 'date', title: t('chequeDate'), ariaLabel: t('chequeDate') });
   const cheque = h('div', { className: 'row', hidden: true }, chequeNumber, chequeBank, chequeDate);
@@ -63,7 +64,7 @@ export async function paymentsCard(client: Row, students: Row[], charges: Row[])
   amount.oninput = () => (typed = true);
   const picks = open.map((b) => {
     const box = h('input', { type: 'checkbox' });
-    const part = h('input', { type: 'number', step: 'any', min: 0, max: Number(b.owed), value: Number(b.owed), className: 'num', ariaLabel: t('amount') });
+    const part = h('input', { type: 'number', inputMode: 'decimal', step: 'any', min: 0, max: Number(b.owed), value: Number(b.owed), className: 'num', ariaLabel: t('amount') });
     const follow = () => {
       if (!typed) amount.value = String(picks.filter((p) => p.box.checked).reduce((s, p) => s + Number(p.part.value), 0) || '');
     };
@@ -77,17 +78,20 @@ export async function paymentsCard(client: Row, students: Row[], charges: Row[])
     field(t('comment'), comment),
     h('div', {}, h('button', { className: 'primary', type: 'submit', textContent: t('recordPayment') }))
   );
-  form.onsubmit = async (e) => {
+  form.onsubmit = (e) => {
     e.preventDefault();
-    const total = Number(amount.value);
-    if (!(total > 0)) return flash(t('needAmount'), true);
-    const lines = picks.filter((p) => p.box.checked && Number(p.part.value) > 0).map((p) => ({ charge_id: p.id, amount: Number(p.part.value) }));
-    if (sum(lines) > total + 0.001) return flash(t('tooManyLines'), true);
-    const id = await get<string>(db!.rpc('record_payment', {
-      p: { client_id: client.id, paid_on: date.value, method: method.value, amount: total, cheque_number: chequeNumber.value.trim(), cheque_bank: chequeBank.value.trim(), cheque_date: chequeDate.value, paper_doc: paperDoc.value.trim(), comment: comment.value.trim() },
-      lines,
-    }));
-    location.hash = `#/receipt/${id}`;
+    once(e.submitter as HTMLButtonElement, async () => {
+      const total = Number(amount.value);
+      if (!(total > 0)) return flash(t('needAmount'), true);
+      const lines = picks.filter((p) => p.box.checked && Number(p.part.value) > 0).map((p) => ({ charge_id: p.id, amount: Number(p.part.value) }));
+      if (sum(lines) > total + 0.001) return flash(t('tooManyLines'), true);
+      const id = await get<string>(db!.rpc('record_payment', {
+        p: { client_id: client.id, paid_on: date.value, method: method.value, amount: total, cheque_number: chequeNumber.value.trim(), cheque_bank: chequeBank.value.trim(), cheque_date: chequeDate.value, paper_doc: paperDoc.value.trim(), comment: comment.value.trim() },
+        lines,
+      }));
+      form.inert = true; // recorded: nothing more from this form while the confirmation loads
+      location.hash = `#/receipt/${id}`;
+    });
   };
 
   const payRow = (p: Row) => {
@@ -95,14 +99,14 @@ export async function paymentsCard(client: Row, students: Row[], charges: Row[])
     // The confirmation can be opened again at any time, to print or send it once more.
     actions.append(h('a', { className: 'btn', href: `#/receipt/${p.id}`, textContent: t('confirmation') }));
     /** Swap the buttons for a reason field (and an amount, for a refund) plus a confirm button. */
-    const ask = (label: Key, reasonLabel: Key, withAmount: boolean, run: (reason: string, amount: number) => void) => {
+    const ask = (label: Key, reasonLabel: Key, withAmount: boolean, run: (reason: string, amount: number) => Promise<void>) => {
       const reason = h('input', { type: 'text', placeholder: t(reasonLabel) });
-      const part = h('input', { type: 'number', step: 'any', min: 0, max: Number(p.amount), value: Number(p.amount), className: 'num', ariaLabel: t('amount') });
-      actions.replaceChildren(h('div', { className: 'row' }, withAmount && part, reason, h('button', { type: 'button', className: 'danger', textContent: t(label), onclick: () => {
+      const part = h('input', { type: 'number', inputMode: 'decimal', step: 'any', min: 0, max: Number(p.amount), value: Number(p.amount), className: 'num', ariaLabel: t('amount') });
+      actions.replaceChildren(h('div', { className: 'row' }, withAmount && part, reason, h('button', { type: 'button', className: 'danger', textContent: t(label), onclick: (ev: Event) => once(ev.currentTarget as HTMLButtonElement, async () => {
         if (!reason.value.trim()) return flash(t('commentRequired'), true);
         if (withAmount && !(Number(part.value) > 0 && Number(part.value) <= Number(p.amount))) return flash(t('needAmount'), true);
-        run(reason.value.trim(), Number(part.value));
-      } })));
+        await run(reason.value.trim(), Number(part.value));
+      }) })));
       reason.focus();
     };
     if (!p.voided) {
@@ -118,12 +122,13 @@ export async function paymentsCard(client: Row, students: Row[], charges: Row[])
             left -= take;
           }
           const id = await get<string>(db!.rpc('record_payment', { p: { client_id: client.id, paid_on: today(), method: p.method, amount: -back, comment: reason }, lines }));
+          actions.inert = true;
           location.hash = `#/receipt/${id}`;
         }) })
       );
       actions.append(
         h('button', { type: 'button', textContent: t('void'), onclick: () => ask('void', 'voidReason', false, async (reason) => {
-          if (await ok(db!.from('payments').update({ voided: true, void_reason: reason }).eq('id', p.id))) nav.refresh();
+          if (await ok(db!.from('payments').update({ voided: true, void_reason: reason }).eq('id', p.id))) await nav.refresh();
         }) })
       );
     }
@@ -439,13 +444,15 @@ async function receiptImage(d: ReceiptImage): Promise<Blob> {
 
 /** Money from someone who is not a client: a method, an amount, and straight to the confirmation. */
 export const guestPay = (payer: string, what: string, amount: number, ref: Row) => {
-  const method = select(METHODS.map((m): [string, string] => [m, t(m)]), 'cash', () => {});
-  const sum = h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: amount, ariaLabel: t('amount') });
-  return h('span', { className: 'row' }, method, sum, h('button', { type: 'button', className: 'primary', textContent: t('recordPayment'), onclick: async () => {
+  const method = select(METHODS.map((m): [string, string] => [m, t(m)]), 'cash', () => {}, { ariaLabel: t('method') });
+  const sum = h('input', { type: 'number', min: 0, step: 'any', inputMode: 'decimal', className: 'num', value: amount, ariaLabel: t('amount') });
+  return h('span', { className: 'row' }, method, sum, h('button', { type: 'button', className: 'primary', textContent: t('recordPayment'), onclick: (ev: Event) => once(ev.currentTarget as HTMLButtonElement, async () => {
+    const row = (ev.target as Element).closest('span')!;
     if (!(Number(sum.value) > 0)) return flash(t('needAmount'), true);
     const id = await get<string>(db!.rpc('record_payment', { p: { payer_name: payer, what, amount: Number(sum.value), method: method.value, ...ref }, lines: [] }));
+    row.inert = true;
     location.hash = `#/receipt/${id}`;
-  } }));
+  }) }));
 };
 
 // ── Debts: every family that owes, with a ready WhatsApp reminder ────────────
@@ -476,16 +483,16 @@ export async function debtsView() {
   const search = keep('debts.search', h('input', { type: 'search', placeholder: say('Поиск: имя, телефон, ученик, группа, за что', 'חיפוש: שם, טלפון, תלמיד/ה, קבוצה, על מה', 'Search: name, phone, student, group, what for') }));
   const groupSel = keep('debts.group', h('select', { ariaLabel: say('Группа', 'קבוצה', 'Group') }, h('option', { value: '', textContent: say('Все группы', 'כל הקבוצות', 'All groups') }),
     ...groups.filter((g) => !g.archived).map((g) => h('option', { value: g.id, textContent: g.name }))));
-  const minSum = keep('debts.min', h('input', { type: 'number', min: 0, step: 'any', className: 'num', placeholder: say('от ₪', 'מ-₪', 'from ₪'), ariaLabel: say('Сумма от', 'סכום מ-', 'Amount from') }));
+  const minSum = keep('debts.min', h('input', { type: 'number', inputMode: 'decimal', min: 0, step: 'any', className: 'num', placeholder: say('от ₪', 'מ-₪', 'from ₪'), ariaLabel: say('Сумма от', 'סכום מ-', 'Amount from') }));
   const whoSel = keep('debts.who', h('select', { ariaLabel: say('Кто', 'מי', 'Who') },
     ...([['', say('Клиенты и не клиенты', 'לקוחות ולא לקוחות', 'Clients and non-clients')], ['clients', say('Только клиенты', 'רק לקוחות', 'Clients only')], ['guests', say('Только не клиенты', 'רק לא לקוחות', 'Non-clients only')]] as [string, string][])
       .map(([v, l]) => h('option', { value: v, textContent: l }))));
   const digits = (x: unknown) => String(x ?? '').replace(/\D/g, '');
-  const found = (words: unknown[]) => {
+  const found = (words: unknown[], names: unknown[]) => {
     const q = search.value.trim().toLowerCase();
     if (!q) return true;
     const text = words.map((w) => String(w ?? '')).join(' ').toLowerCase();
-    return text.includes(q) || (digits(q).length >= 3 && words.map(digits).join(' ').includes(digits(q)));
+    return text.includes(q) || (digits(q).length >= 3 && words.map(digits).join(' ').includes(digits(q))) || alike(q, names);
   };
   const enough = (n: number) => !(Number(minSum.value) > 0) || n >= Number(minSum.value);
 
@@ -534,9 +541,10 @@ export async function debtsView() {
   const draw = () => {
     const g = groupSel.value;
     famTable.draw(families.filter((r) => (!g || r.gids.includes(g)) && enough(r.owed)
-      && found([r.full_name, r.full_name_en, r.phone, r.email, r.groupsText, ...r.kids.flatMap((x: Row) => [x.full_name, x.full_name_en, x.phone])])));
+      && found([r.full_name, r.full_name_en, r.phone, r.email, r.groupsText, ...r.kids.flatMap((x: Row) => [x.full_name, x.full_name_en, x.phone])],
+        [r.full_name, r.full_name_en, ...r.kids.flatMap((x: Row) => [x.full_name, x.full_name_en])])));
     // A group filter keeps only guests' entries to that group's classes.
-    guestTable.draw(guests.filter((x) => (!g || x.gid === g) && enough(x.owed) && found([x.payer, x.phone, x.what])));
+    guestTable.draw(guests.filter((x) => (!g || x.gid === g) && enough(x.owed) && found([x.payer, x.phone, x.what], [x.payer])));
     famBox.hidden = whoSel.value === 'guests';
     guestBox.hidden = whoSel.value === 'clients' || !guests.length;
     addTableTools(famBox);
@@ -557,7 +565,7 @@ export async function debtsView() {
 async function guestDebts(): Promise<Row[]> {
   const now = today();
   const [entries, rentals, lessons, paid] = await Promise.all([
-    get<Row[]>(db!.from('entries').select('id, held_on, group_id, guest_name, phone, amount, events(title), groups(name)').is('student_id', null).gt('amount', 0).lte('held_on', now)),
+    get<Row[]>(db!.from('entries').select('id, held_on, group_id, came, guest_name, phone, amount, events(title), groups(name)').is('student_id', null).gt('amount', 0).lte('held_on', now)),
     get<Row[]>(db!.from('rentals').select('id, held_on, start_time, hall, who, price').is('student_id', null).gt('price', 0).lte('held_on', now)),
     get<Row[]>(db!.from('lessons').select('id, held_on, minutes, price, guest_name, trainers(full_name), lesson_students(id)').neq('guest_name', '').in('status', ['done', 'no_show', 'late_cancel']).gt('price', 0)),
     get<Row[]>(db!.from('payments').select('amount, entry_id, rental_id, lesson_id').eq('voided', false).or('entry_id.not.is.null,rental_id.not.is.null,lesson_id.not.is.null')),
@@ -565,7 +573,8 @@ async function guestDebts(): Promise<Row[]> {
   const paidFor = (key: string, id: string) => sum(paid.filter((p) => p[key] === id));
   const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(LOCALE[getLang()], { timeZone: 'UTC', day: 'numeric', month: 'numeric', year: '2-digit' });
   const out: Row[] = [
-    ...entries.map((e) => ({ payer: e.guest_name, phone: e.phone, day: e.held_on, what: `${t('oneTimeEntry')}: ${e.events?.title ?? e.groups?.name ?? ''}, ${day(e.held_on)}`, owed: Number(e.amount) - paidFor('entry_id', e.id), gid: e.group_id, ref: { entry_id: e.id } })),
+    // A master class is owed only by those who came.
+    ...entries.filter((e) => e.group_id || e.came).map((e) => ({ payer: e.guest_name, phone: e.phone, day: e.held_on, what: `${t('oneTimeEntry')}: ${e.events?.title ?? e.groups?.name ?? ''}, ${day(e.held_on)}`, owed: Number(e.amount) - paidFor('entry_id', e.id), gid: e.group_id, ref: { entry_id: e.id } })),
     ...rentals.map((r) => ({ payer: r.who, phone: '', day: r.held_on, what: `${t('rentals')}${r.hall ? `, ${r.hall}` : ''}, ${day(r.held_on)} ${String(r.start_time).slice(0, 5)}`, owed: Number(r.price) - paidFor('rental_id', r.id), ref: { rental_id: r.id } })),
     ...lessons.map((l) => ({ payer: l.guest_name, phone: '', day: l.held_on, what: `${t('privateLesson')}, ${l.trainers?.full_name ?? ''} ${l.minutes}′, ${day(l.held_on)}`,
       owed: Math.round((Number(l.price) / (l.lesson_students.length + 1)) * 100) / 100 - paidFor('lesson_id', l.id), ref: { lesson_id: l.id } })),
@@ -598,13 +607,15 @@ export async function reportsView(arg?: string) {
 
   // An expense always says what it was for.
   const spentOn = h('input', { type: 'date', value: today().slice(0, 7) === ym ? today() : `${ym}-01`, required: true, ariaLabel: t('date') });
-  const spent = h('input', { type: 'number', step: 'any', min: 0, className: 'num', required: true, ariaLabel: t('amount') });
+  const spent = h('input', { type: 'number', inputMode: 'decimal', step: 'any', min: 0, className: 'num', required: true, ariaLabel: t('amount') });
   const whatFor = h('input', { type: 'text', required: true, ariaLabel: t('whatFor') });
   const expenseForm = h('form', { className: 'row' }, field(t('date'), spentOn), field(t('amount'), spent), field(t('whatFor'), whatFor), h('button', { type: 'submit', textContent: t('addExpense') }));
-  expenseForm.onsubmit = async (e) => {
+  expenseForm.onsubmit = (e) => {
     e.preventDefault();
-    if (!whatFor.value.trim()) return flash(t('commentRequired'), true);
-    if (await ok(db!.from('expenses').insert({ spent_on: spentOn.value, amount: Number(spent.value), comment: whatFor.value.trim() }))) nav.refresh();
+    once(e.submitter as HTMLButtonElement, async () => {
+      if (!whatFor.value.trim()) return flash(t('commentRequired'), true);
+      if (await ok(db!.from('expenses').insert({ spent_on: spentOn.value, amount: Number(spent.value), comment: whatFor.value.trim() }))) await nav.refresh();
+    });
   };
 
   const exportExcel = async () => {

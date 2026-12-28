@@ -3,6 +3,8 @@ import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY } from '../lib/crmConfig';
 import { t, getLang } from './i18n';
 import { ico, iconNodes } from '../lib/uiIcons';
+import '../lib/keyboard';
+import { normName, rankStudents, type Hints } from '../lib/nameMatch';
 export { ico, iconNodes };
 
 export type Row = Record<string, any>;
@@ -21,14 +23,26 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<s
 }
 
 let timer = 0;
-/** The status line at the bottom: green for a moment, red for longer. */
+/**
+ * The status line at the bottom: green for a moment, red for longer. An open window covers the
+ * whole page, whatever the z-index, so unless the line lives inside it, it goes above it (popover).
+ */
 export function flash(text: string, bad = false) {
   const el = document.getElementById('status')!;
   el.textContent = text;
   el.className = bad ? 'status bad' : 'status';
   el.hidden = false;
+  el.removeAttribute('popover'); // also takes it down, to be put above a window opened since
+  const modal = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].some((d) => d.matches(':modal') && !d.contains(el));
+  if (modal && el.showPopover) {
+    el.popover = 'manual';
+    el.showPopover();
+  }
   clearTimeout(timer);
-  timer = window.setTimeout(() => (el.hidden = true), bad ? 8000 : 1800);
+  timer = window.setTimeout(() => {
+    el.hidden = true;
+    el.removeAttribute('popover');
+  }, bad ? 8000 : 1800);
 }
 
 /** Filters remembered while the CRM is open, so coming back to a list finds them as they were. */
@@ -58,14 +72,39 @@ export async function get<T>(call: Result<unknown>): Promise<T> {
   return data as T;
 }
 /** Write: true and "Saved", or false and the database's refusal on screen. */
+let saving = 0; // saves on their way
 export async function ok(call: Result<unknown>): Promise<boolean> {
-  const { error } = await call;
+  saving++;
+  const { error } = await Promise.resolve(call).finally(() => { saving--; setTimeout(idle); });
   flash(error ? (error.code === FOREIGN_KEY ? t('inUse') : error.code === DUPLICATE ? t('duplicate') : error.message) : t('saved'), !!error);
   return !error;
 }
 
 /** Redraw the current screen (set by app.ts), keeping the scroll position. */
 export const nav: { refresh: () => Promise<void> } = { refresh: async () => {} };
+
+const TEXT_FIELD = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=color])';
+const typing = () => !!document.activeElement?.matches(TEXT_FIELD);
+let refreshWaiting = false; // a redraw waiting for the person to leave the text field they are typing in, and for its save
+const idle = () => { if (refreshWaiting && !saving && !typing()) flushRefresh(); };
+/** Redraw after a save, but never while a text field has the cursor: that would wipe what is being typed and drop the keyboard. */
+export function refreshWhenIdle() {
+  refreshWaiting = true;
+  idle();
+}
+/** Do the waiting redraw now, if there is one (a window closed). */
+export function flushRefresh() {
+  if (refreshWaiting) { refreshWaiting = false; void nav.refresh(); }
+}
+// Later than the field's own events; moving on to another text field keeps waiting.
+document.addEventListener('focusout', () => setTimeout(idle));
+
+/** Run a button's action once: a second tap while it is still working does nothing (no double payment, charge or entry). */
+export async function once<T>(button: HTMLButtonElement, action: () => T | Promise<T>): Promise<T | undefined> {
+  if (button.disabled) return;
+  button.disabled = true;
+  try { return await action(); } finally { button.disabled = false; }
+}
 
 // Controls. Each calls back with the new value when the user leaves the field.
 export function input(value: unknown, onchange: (v: string, el: HTMLInputElement) => void, props: Record<string, unknown> = {}) {
@@ -89,10 +128,10 @@ export const field = (label: string, control: Node, className = '') => h('label'
 export const tick = (label: string, control: Node) => h('label', { className: 'tick' }, control, label);
 
 /** A button that asks "Sure?" on the first click and acts on the second. */
-export function sureButton(label: string, action: () => void, props: Record<string, unknown> = {}) {
+export function sureButton(label: string, action: () => unknown, props: Record<string, unknown> = {}) {
   const b = h('button', { type: 'button', textContent: label, ...props });
   b.onclick = () => {
-    if (b.dataset.armed) return action();
+    if (b.dataset.armed) return void once(b, action);
     b.dataset.armed = '1';
     b.textContent = t('sure');
     b.classList.add('danger');
@@ -148,9 +187,11 @@ export const discountText = (discounts: Row | null | undefined) =>
 /**
  * A discount in percent or in shekels: a number and a % / ₪ switch. Saves (pct, ils) with the
  * unused one at 0; switching the unit keeps the number. onInput (optional) sees it while typing.
+ * Saves on leaving the pair, not between the number and the unit: 150 typed before choosing the
+ * shekel would otherwise be saved as 100%.
  */
 export function discountField(pct: number, ils: number, save: (pct: number, ils: number) => void, opts: { ariaLabel?: string; onInput?: (pct: number, ils: number) => void } = {}) {
-  const value = h('input', { type: 'number', min: 0, step: 'any', className: 'num', value: ils > 0 ? ils : pct || '', ariaLabel: opts.ariaLabel ?? '' });
+  const value = h('input', { type: 'number', min: 0, step: 'any', inputMode: 'decimal', className: 'num', value: ils > 0 ? ils : pct || '', ariaLabel: opts.ariaLabel ?? '' });
   const unit = h('select', { ariaLabel: opts.ariaLabel ?? '' }, h('option', { value: '%', textContent: '%', selected: !(ils > 0) }), h('option', { value: '₪', textContent: '₪', selected: ils > 0 }));
   const read = (): [number, number] => {
     let v = Math.max(0, Number(value.value) || 0);
@@ -158,8 +199,13 @@ export function discountField(pct: number, ils: number, save: (pct: number, ils:
     return unit.value === '%' ? [v, 0] : [0, v];
   };
   value.oninput = () => opts.onInput?.(...read());
-  value.onchange = unit.onchange = () => { opts.onInput?.(...read()); save(...read()); };
-  return h('span', { className: 'row discount' }, value, unit);
+  let dirty = false;
+  const store = () => { if (dirty) { dirty = false; save(...read()); } };
+  value.onchange = () => { dirty = true; if (document.activeElement === value) store(); }; // Enter: still in the field
+  unit.onchange = () => { opts.onInput?.(...read()); dirty = true; store(); };
+  const box = h('span', { className: 'row discount' }, value, unit);
+  box.addEventListener('focusout', () => setTimeout(() => { if (!box.contains(document.activeElement)) store(); }));
+  return box;
 }
 
 /** What a table cell shows: typed values and chosen options too, not only plain text. */
@@ -280,6 +326,41 @@ export const nameIn = (r: Row | null | undefined, lang: string = getLang()): str
   !r ? '' : lang !== 'he' && String(r.full_name_en ?? '').trim() ? String(r.full_name_en).trim() : r.full_name ?? '';
 export const studentLabel = (s: Row) => nameIn(s);
 
+// Nicknames and recent students for the pickers: asked once, again for another person.
+const noHints = (): Hints => ({ nicks: [], recent: [] });
+let hintData = noHints();
+let hintsAsked = false;
+let hintsUser: string | null | undefined;
+export const hints = () => hintData;
+export function forgetHints() {
+  hintData = noHints();
+  hintsAsked = false;
+}
+db?.auth.onAuthStateChange((_event, session) => {
+  const who = session?.user.id ?? null;
+  if (hintsUser !== undefined && who !== hintsUser) forgetHints();
+  hintsUser = who;
+});
+function loadHints() {
+  if (!db || hintsAsked) return;
+  hintsAsked = true;
+  const asked = hintsUser;
+  db.rpc('student_hints').then(({ data, error }) => {
+    if (error || !data) hintsAsked = false; // silent: the next picker tries again
+    else if (asked === hintsUser) hintData = data as Hints;
+  }, () => (hintsAsked = false));
+}
+/** Keep a typed name that didn't find the student who was then chosen. Silent. */
+export function rememberName(typed: string, id: string) {
+  const nick = normName(typed);
+  if (nick.length < 2 || nick.length > 40) return;
+  db?.rpc('remember_name', { typed: nick, sid: id }).then(({ error }) => {
+    if (!error && !hintData.nicks.some((n) => n.nick === nick && n.student_id === id)) hintData.nicks.push({ nick, student_id: id });
+  }, () => {});
+}
+/** Whether a typed name finds this student as it is (not merely by a guess at a typo). */
+export const knows = (s: Row, typed: string) => (rankStudents([s], typed, hintData)[0]?.rank ?? 3) < 3;
+
 /**
  * A student picker with search, instead of the system drop-down: type part of a
  * name in Hebrew or English, choose from the list under the field (tap, or arrows
@@ -287,17 +368,28 @@ export const studentLabel = (s: Row) => nameIn(s);
  * .value (the student id, '' for none) and calls onchange(id) on a choice.
  * `empty` names the "nobody" choice (e.g. "Guest"); `required` refuses the form without a choice.
  * `free`: a name that matches nobody may stay typed (a guest); it is .text, and .value is ''.
+ * Names in another language or spelling are suggested too (nameMatch.ts); choosing after a
+ * name that found nobody remembers it as that student's nickname.
  */
 export function studentPicker(students: Row[], value: string, onchange: (id: string) => void = () => {}, opts: { empty?: string; required?: boolean; ariaLabel?: string; free?: boolean; text?: string } = {}) {
   let current = value;
   const labelOf = (id: string) => { const s = students.find((x) => x.id === id); return s ? studentLabel(s) : ''; };
-  const field = h('input', { type: 'text', autocomplete: 'off', placeholder: opts.empty ?? '—', required: !!opts.required, ariaLabel: opts.ariaLabel ?? '', value: labelOf(current) || (opts.free ? opts.text ?? '' : '') });
+  const field = h('input', { type: 'text', autocomplete: 'off', placeholder: opts.empty ?? '—', required: !!opts.required, ariaLabel: opts.ariaLabel ?? '', value: labelOf(current) || (opts.free ? opts.text ?? '' : ''), spellcheck: false, autocapitalize: 'words', enterKeyHint: 'done' });
+  field.setAttribute('autocorrect', 'off'); // an iPhone would "correct" a guest's name
   const list = h('ul', { className: 'picker-list', role: 'listbox', hidden: true });
   const clear = h('button', { type: 'button', className: 'x', textContent: '×', title: opts.empty ?? '—', ariaLabel: opts.empty ?? '—', hidden: !current });
   const box = h('div', { className: 'picker' }, field, clear, list) as HTMLDivElement & { value: string; text: string };
   let shown: Row[] = [];
-  let active = 0;
+  let active = -1;
+  let moved = false; // the arrows were used: keep their row
+  let missed = ''; // the last typed name that found nobody
+  loadHints();
   const choose = (id: string) => {
+    const s = students.find((x) => x.id === id);
+    const typed = normName(field.value);
+    // Not remembered if it was only the start of a name that then found them.
+    if (s && missed && !knows(s, missed) && !(typed.startsWith(missed) && knows(s, typed))) rememberName(missed, id);
+    missed = '';
     current = id;
     field.value = labelOf(id);
     clear.hidden = !id;
@@ -305,38 +397,58 @@ export function studentPicker(students: Row[], value: string, onchange: (id: str
     onchange(id);
   };
   const draw = () => {
-    const q = field.value.trim().toLowerCase();
-    shown = students.filter((s) => !q || `${s.full_name} ${s.full_name_en ?? ''}`.toLowerCase().includes(q)).slice(0, 50);
-    active = Math.min(active, Math.max(shown.length - 1, 0));
+    const q = field.value.trim();
+    const ranked = rankStudents(students, q, hintData).slice(0, 50);
+    const lost = !!q && !ranked.length;
+    shown = lost
+      ? hintData.recent.map((id) => students.find((s) => s.id === id)).filter((s): s is Row => !!s).slice(0, 8)
+      : ranked.map((r) => r.student);
+    // Enter takes the first row only when it is surely meant; a guest's name must not become a student.
+    if (!moved) active = lost || (opts.free && ranked[0]?.rank > 1) || !shown.length ? -1 : 0;
+    active = Math.min(active, shown.length - 1);
     list.replaceChildren(...shown.map((s, i) => {
       const li = h('li', { role: 'option', textContent: studentLabel(s), ariaSelected: String(i === active) });
       li.onmousedown = (e) => { e.preventDefault(); choose(s.id); }; // before the field loses focus
       return li;
     }));
+    // A guest's name: say so in the list, or it would only cover what is under it.
+    if (opts.free && q && !current && shown.length && !(ranked[0]?.rank < 2)) {
+      list[lost ? 'prepend' : 'append'](h('li', { role: 'option', textContent: `${t('guest')}: ${q}`, onmousedown: (e: Event) => { e.preventDefault(); list.hidden = true; } }));
+    }
+    if (lost && shown.length) list.prepend(h('li', { role: 'presentation', className: 'picker-note', textContent: t('notFoundPick'), onmousedown: (e: Event) => e.preventDefault() }));
     list.hidden = !shown.length;
   };
-  field.onfocus = () => { field.select(); draw(); };
+  field.onfocus = () => { field.select(); moved = false; draw(); };
   field.oninput = () => {
     if (opts.free && current) { current = ''; clear.hidden = true; onchange(''); } // typing again: a guest until a student is chosen
-    active = 0;
+    const q = normName(field.value);
+    // The longest try counts: deleting letters doesn't shorten it.
+    if (q.length >= 2 && !missed.startsWith(q) && (rankStudents(students, q, hintData)[0]?.rank ?? 3) === 3) missed = q;
+    moved = false;
     draw();
   };
   field.onkeydown = (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % Math.max(shown.length, 1);
+      const n = Math.max(shown.length, 1);
+      active = active < 0 ? (e.key === 'ArrowDown' ? 0 : n - 1) : (active + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+      moved = true;
       draw();
-    } else if (e.key === 'Enter' && !list.hidden && shown[active]) {
+    } else if (e.key === 'Enter' && !list.hidden) {
       e.preventDefault();
-      choose(shown[active].id);
-    } else if (e.key === 'Escape') list.hidden = true;
+      if (shown[active]) choose(shown[active].id);
+      else list.hidden = true;
+    } else if (e.key === 'Escape' && !list.hidden) {
+      e.preventDefault(); // closes the list, not the window it is in
+      list.hidden = true;
+    }
   };
   // Leaving the field without a choice puts back what was chosen (or nothing).
   field.onblur = () => { list.hidden = true; if (!opts.free || current) field.value = labelOf(current); };
   clear.onclick = () => choose('');
   Object.defineProperty(box, 'value', {
     get: () => current,
-    set: (id: string) => { current = id ?? ''; field.value = labelOf(current); clear.hidden = !current; },
+    set: (id: string) => { missed = ''; current = id ?? ''; field.value = labelOf(current); clear.hidden = !current; },
   });
   Object.defineProperty(box, 'text', { get: () => (current ? labelOf(current) : field.value.trim()) });
   return box;
