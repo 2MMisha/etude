@@ -1,6 +1,16 @@
 {
   "date": "2026-12-13",
-  "image": "",
+  "image": "/images/news/covers/google-review.webp",
+  "imageAlt": {
+    "he": "תלמידים עם המורה וזר פרחים אחרי מופע סוף השנה של אטיוד",
+    "en": "Students with their teacher and a bouquet after the ETUDE year-end recital",
+    "ru": "Ученики с педагогом и букетом цветов после отчётного концерта «Этюда»"
+  },
+  "imageCredit": {
+    "he": "מיכאל מוקרושוב (2M Photo)",
+    "en": "Michael Mokrushov (2M Photo)",
+    "ru": "Михаил Мокрушов (2M Photo)"
+  },
   "title": {
     "he": "אוהבים את אטיוד? ספרו על זה",
     "en": "Enjoying ETUDE? Tell others about it",
