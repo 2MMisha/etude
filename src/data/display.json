@@ -31,20 +31,6 @@
       "seconds": 15
     },
     {
-      "id": "review",
-      "type": "review",
-      "on": true,
-      "turn": true,
-      "seconds": 15
-    },
-    {
-      "id": "instagram",
-      "type": "instagram",
-      "on": true,
-      "turn": true,
-      "seconds": 15
-    },
-    {
       "id": "custom-my7hjisv",
       "type": "custom",
       "on": true,
@@ -59,7 +45,22 @@
         "ru": "Lorem Ipsum Sit Odolor Amet",
         "en": "Lorem Ipsum Sit Odolor Amet"
       },
-      "link": "https://google.com"
+      "link": "https://google.com",
+      "turn": true
+    },
+    {
+      "id": "review",
+      "type": "review",
+      "on": true,
+      "turn": true,
+      "seconds": 15
+    },
+    {
+      "id": "instagram",
+      "type": "instagram",
+      "on": true,
+      "turn": true,
+      "seconds": 15
     }
   ]
 }
