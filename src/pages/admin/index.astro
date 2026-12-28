@@ -14,7 +14,7 @@ const REPO_OWNER = SITE.githubOrg;
 const REPO_NAME = SITE.repoName;
 // The students' app link and its QR code (for printing in the studio).
 const APP_URL = `${SITE.siteUrl}/student/`;
-const ICONS = { printer: svg('printer'), key: svg('key'), link: svg('link'), image: svg('image') };
+const ICONS = { printer: svg('printer'), key: svg('key'), link: svg('link'), image: svg('image'), grip: svg('grip'), up: svg('up'), down: svg('down') };
 const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: { dark: '#17224a', light: '#ffffff' } });
 ---
 
@@ -116,6 +116,37 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         padding: 0.7rem var(--space-md); box-shadow: 0 -6px 18px rgba(23, 34, 74, 0.08);
       }
 
+      .tv-hint li { margin-block-end: 0.25em; }
+      #tvList { margin-block: var(--space-sm); }
+      .tv-card { min-width: 0; padding: 0.6rem; }
+      .tv-card.turn { border-inline-start: 4px solid var(--color-blue-600); }
+      .tv-card.off .tv-thumb, .tv-card.off .tv-name { opacity: 0.45; }
+      .tv-card.off { background: var(--color-silver-100); }
+      .tv-card.drop-before { box-shadow: 0 -5px 0 var(--color-blue-600); }
+      .tv-card.drop-after { box-shadow: 0 5px 0 var(--color-blue-600); }
+      .tv-grouplabel { font-size: 0.8rem; font-weight: 700; color: var(--color-blue-600); margin-block-end: -0.4rem; }
+      .tv-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+      .tv-grip { cursor: grab; padding: 0.4em 0.1em; color: var(--color-ink-soft); }
+      .tv-thumb { width: 72px; aspect-ratio: 16 / 9; display: grid; place-items: center; background: var(--color-silver-100); border-radius: 4px; overflow: hidden; color: var(--color-ink-soft); }
+      .tv-thumb video, .tv-thumb img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+      .tv-name { flex: 1 1 140px; min-width: 0; display: grid; overflow-wrap: anywhere; font-size: 0.9rem; }
+      .tv-name strong { text-align: start; }
+      .tv-name small { color: var(--color-ink-soft); }
+      .tv-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-inline-start: auto; }
+      .tv-btns .btn-mini { min-height: 2.4rem; min-width: 2.4rem; }
+      .tv-btns .btn-mini:disabled { opacity: 0.35; cursor: default; }
+      .row-card .tv-on, .row-card .tv-checks label { display: inline-flex; align-items: center; margin: 0; }
+      .tv-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; font-size: 0.85rem; }
+      .tv-body { display: grid; gap: 0.6rem; border-block-start: 1px solid var(--color-line); padding-block-start: 0.6rem; }
+      .tv-body > * { min-width: 0; }
+      .tv-body small { display: block; color: var(--color-ink-soft); margin-block: 0.25em; }
+      .tv-body > video, .tv-picture { max-width: 100%; max-height: 260px; border-radius: var(--radius-sm); }
+      .tv-body > video { width: 100%; background: #000; }
+      .tv-picture { display: block; margin-block-end: 0.4em; }
+      .tv-add { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-block-end: var(--space-md); }
+      .tv-add select { flex: 1 1 200px; max-width: 320px; padding: 0.4em; font: inherit; border: 1px solid var(--color-line); border-radius: var(--radius-sm); }
+      .tv-unsaved { font-size: 0.88rem; font-weight: 700; color: #8a5a00; }
+
       [hidden] { display: none !important; }
     </style>
   </head>
@@ -166,6 +197,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
           <button class="tab-btn" id="tabInstructorsBtn">Instructors</button>
           <button class="tab-btn" id="tabSettingsBtn">Site settings</button>
           <button class="tab-btn" id="tabTimetableBtn">Timetable</button>
+          <button class="tab-btn" id="tabTvBtn">TV screen</button>
         </div>
 
         <section id="newsSection">
@@ -574,6 +606,33 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
             <div id="ttDays"></div>
           </div>
         </section>
+
+        <section id="tvSection" hidden>
+          <div class="panel">
+            <h2 style="font-size:1.05rem">TV screen</h2>
+            <ul class="hint tv-hint">
+              <li>The TV plays this list from top to bottom in Hebrew, then again in Russian, then in English, and starts over. A slide shows only in the languages ticked on it.</li>
+              <li><strong>Takes turns</strong>: neighbouring slides with this mark form a group, and each time round only the next one of the group is shown.</li>
+              <li>Changes reach the TV a few minutes after you save.</li>
+              <li>Which news posts the TV shows is chosen for each post in <strong>News posts</strong>.</li>
+            </ul>
+            <a class="btn-mini" href="/display/" target="_blank" rel="noopener">Open the TV screen ↗</a>
+            <p class="status-msg" id="tvStatus"></p>
+          </div>
+          <div id="tvList" class="rows"></div>
+          <div class="tv-add">
+            <label for="tvAddType">Add a slide</label>
+            <select id="tvAddType"></select>
+            <button type="button" class="btn-mini" id="tvAddBtn" disabled>Add to the end</button>
+            <input type="file" id="tvAddFile" accept=".mp4,.webm,video/mp4,video/webm" hidden />
+            <span class="hint">Video: MP4 (H.264), horizontal 1920x1080, no sound needed, up to 40 MB.</span>
+          </div>
+          <div class="save-bar">
+            <button class="btn-mini primary" id="saveTvBtn" disabled>Save TV screen</button>
+            <span class="tv-unsaved" id="tvDirty" hidden>Unsaved changes</span>
+            <span class="status-msg" id="tvSaveStatus" role="status"></span>
+          </div>
+        </section>
       </div>
     </div>
 
@@ -727,6 +786,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
             loadInstructors();
             loadSettings();
             loadStudent();
+            loadDisplay();
           } else {
             throw await ghError(res);
           }
@@ -747,7 +807,10 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       $('tabSettingsBtn').addEventListener('click', () => switchTab('settings'));
       $('tabTimetableBtn').addEventListener('click', () => switchTab('timetable'));
       $('tabStudentBtn').addEventListener('click', () => switchTab('student'));
+      $('tabTvBtn').addEventListener('click', () => switchTab('tv'));
       function switchTab(which) {
+        $('tabTvBtn').classList.toggle('active', which === 'tv');
+        $('tvSection').hidden = which !== 'tv';
         $('tabStudentBtn').classList.toggle('active', which === 'student');
         $('studentSection').hidden = which !== 'student';
         $('tabTimetableBtn').classList.toggle('active', which === 'timetable');
@@ -1642,6 +1705,468 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       }
       document.querySelectorAll('textarea[data-rich]').forEach(richify);
 
+      // ---------- TV screen (src/data/display.json, see src/lib/displaySlides.ts) ----------
+      const TV_PATH = 'src/data/display.json';
+      const TV_DIR = '/display/ads/';
+      const TV_LANGS = ['he', 'ru', 'en'];
+      const TV_NAMES = {
+        today: "Today's classes", week: 'The week', holiday: 'Holiday (only on a holiday)',
+        birthday: "Birthday (only on a student's birthday)", news: 'News (the next post each time)',
+        instagram: 'Instagram QR', review: 'Google review QR',
+      };
+      const TV_SECONDS = { today: 60, week: 60, holiday: 20, birthday: 20, news: 15, instagram: 15, review: 15, custom: 15 };
+      let tvSlides = [];
+      let tvLoaded = false;
+      let tvSha = null; // of display.json as loaded: a different one on the branch means someone else saved
+      let tvSaved = []; // the slides as they are in the repository
+      let tvDragged = null;
+      const tvFiles = new Map(); // "/display/ads/x" → chosen this session: { blob, url, sha, saved }
+      const tvCards = new WeakMap(); // cards are kept and only moved, so typed text and players survive a redraw
+      const tvOpen = new WeakSet();
+
+      /** The slide as it goes into the file: trimmed, nothing empty. */
+      function tvClean(s) {
+        const o = { ...s };
+        for (const k of ['title', 'text']) {
+          const t = Object.fromEntries(Object.entries(o[k] || {}).map(([l, v]) => [l, v.trim()]).filter(([, v]) => v));
+          if (Object.keys(t).length) o[k] = t;
+          else delete o[k];
+        }
+        if (o.link !== undefined) o.link = o.link.trim();
+        if (!o.link) delete o.link;
+        if (!o.turn) delete o.turn;
+        if (o.langs?.length === 3) delete o.langs;
+        return o;
+      }
+      const tvRefs = (slides) => [...new Set(slides.flatMap((s) => [s.src, s.image]).filter((p) => p?.startsWith(TV_DIR)))];
+      const tvUrl = (p) => tvFiles.get(p)?.url || p;
+      const tvName = (s) =>
+        s.type === 'video' ? s.src.split('/').pop() : s.type === 'custom' ? s.title?.he || s.title?.ru || s.title?.en || 'Picture' : TV_NAMES[s.type] || s.type;
+      const tvDirty = () => tvLoaded && JSON.stringify(tvSlides.map(tvClean)) !== JSON.stringify(tvSaved);
+
+      function tvSay(msg, cls = '', id = 'tvSaveStatus') {
+        $(id).textContent = msg;
+        $(id).className = 'status-msg ' + cls;
+      }
+      function tvTouched() {
+        const dirty = tvDirty();
+        $('tvDirty').hidden = !dirty;
+        if (dirty && $('tvSaveStatus').classList.contains('ok')) tvSay('');
+      }
+      window.addEventListener('beforeunload', (e) => {
+        if (tvDirty()) e.preventDefault();
+      });
+
+      async function loadDisplay() {
+        await null; // initAdmin can run before the rest of this script has
+        if (tvDirty()) return; // saving a token again must not throw edits away
+        tvSay('Loading…', 'pending', 'tvStatus');
+        try {
+          const file = await ghGetFile(TV_PATH);
+          if (!file) throw new Error(`${TV_PATH} is not in the repository.`);
+          tvSlides = JSON.parse(file.content).slides;
+          tvSha = file.sha;
+          tvSaved = tvSlides.map(tvClean);
+          tvLoaded = true;
+          $('saveTvBtn').disabled = $('tvAddBtn').disabled = false;
+          tvDraw();
+          tvSay('', '', 'tvStatus');
+        } catch (err) {
+          tvSay('Could not load: ' + err.message, 'bad', 'tvStatus');
+        }
+      }
+
+      function tvDraw() {
+        const out = [];
+        tvSlides.forEach((s, i) => {
+          if (!tvCards.has(s)) tvCards.set(s, tvCard(s));
+          const card = tvCards.get(s);
+          if (s.turn && !tvSlides[i - 1]?.turn) {
+            const label = document.createElement('div');
+            label.className = 'tv-grouplabel';
+            label.textContent = 'Take turns: one of these each time';
+            out.push(label);
+          }
+          card.classList.toggle('turn', !!s.turn);
+          card.querySelector('[data-up]').disabled = i === 0;
+          card.querySelector('[data-down]').disabled = i === tvSlides.length - 1;
+          tvHead(card, s);
+          out.push(card);
+        });
+        $('tvList').replaceChildren(...out);
+        const have = new Set(tvSlides.map((s) => s.type));
+        $('tvAddType').replaceChildren(
+          new Option('Video', 'video'),
+          new Option('Own slide (text / picture)', 'custom'),
+          ...Object.entries(TV_NAMES).filter(([t]) => !have.has(t)).map(([t, name]) => new Option(name, t))
+        );
+        tvTouched();
+      }
+
+      /** What the collapsed line says; also run while typing, so it leaves the fields alone. */
+      function tvHead(card, s) {
+        card.classList.toggle('off', !s.on);
+        card.querySelector('.tv-name strong').textContent = tvName(s);
+        card.querySelector('.tv-name small').textContent = [
+          (s.langs || TV_LANGS).join(' · ') || 'no language',
+          s.type === 'video' ? 'to the end' : s.seconds ? `${s.seconds} s` : '',
+        ].filter(Boolean).join(' · ');
+        card.querySelectorAll('[aria-label]').forEach((el) => el.setAttribute('aria-label', `${el.dataset.label}: ${tvName(s)}`));
+      }
+
+      function tvCard(s) {
+        const card = document.createElement('div');
+        card.className = 'row-card tv-card';
+        const video = s.type === 'video';
+        const custom = s.type === 'custom';
+        const thumb = video
+          ? `<video muted playsinline preload="metadata" src="${escAttr(tvUrl(s.src))}#t=1"></video>`
+          : s.image ? `<img src="${escAttr(tvUrl(s.image))}" alt="" />` : ICONS.image;
+        const btn = (attr, label, html, cls = '') =>
+          `<button type="button" class="btn-mini ${cls}" ${attr} data-label="${label}" aria-label="${label}">${html}</button>`;
+        const langBox = (l) =>
+          `<label><input type="checkbox" class="inline-check" data-lang="${l}" ${(s.langs || TV_LANGS).includes(l) ? 'checked' : ''} />${l}</label>`;
+        const inputs = (k, tag) => TV_LANGS.map((l) => {
+          const attrs = `data-t="${k}.${l}" aria-label="${k} ${l}" data-label="${k} ${l}" placeholder="${{ he: 'עברית', ru: 'Русский', en: 'English' }[l]}" ${l === 'he' ? 'dir="rtl"' : ''}`;
+          const v = escAttr(s[k]?.[l]);
+          return tag === 'textarea' ? `<textarea rows="4" ${attrs}>${v}</textarea>` : `<input ${attrs} value="${v}" />`;
+        }).join('');
+        card.innerHTML = `
+          <div class="tv-line">
+            <span class="tv-grip" draggable="true" title="Drag to reorder" aria-hidden="true">${ICONS.grip}</span>
+            <span class="tv-thumb">${thumb}</span>
+            <span class="tv-name"><strong dir="auto"></strong><small></small></span>
+            <span class="tv-btns">
+              <label class="tv-on"><input type="checkbox" class="inline-check" data-on ${s.on ? 'checked' : ''} />On</label>
+              ${btn('data-up', 'Move up', ICONS.up)}
+              ${btn('data-down', 'Move down', ICONS.down)}
+              ${btn(`data-edit aria-expanded="${tvOpen.has(s)}"`, 'Edit', 'Edit')}
+              ${btn('data-del', 'Remove', 'Remove', 'danger')}
+            </span>
+          </div>
+          <div class="tv-body" ${tvOpen.has(s) ? '' : 'hidden'}>
+            <p class="field-error" data-error></p>
+            <div class="tv-checks"><span>Languages:</span> ${TV_LANGS.map(langBox).join('')}</div>
+            <div class="tv-checks"><label><input type="checkbox" class="inline-check" data-turn ${s.turn ? 'checked' : ''} />Takes turns with its neighbours</label></div>
+            ${video ? `
+              <video controls playsinline preload="metadata" src="${escAttr(tvUrl(s.src))}"></video>
+              <div><label>Replace the file</label><input type="file" data-file="src" accept=".mp4,.webm,video/mp4,video/webm" />
+                <small>MP4 (H.264), horizontal 1920x1080, no sound needed, up to 40 MB.</small></div>` : `
+              <div><label>Seconds on screen (5-600)</label><input type="number" data-seconds min="5" max="600" value="${escAttr(s.seconds)}" /></div>`}
+            ${custom ? `
+              <div><label>Title</label><div class="lang-grid">${inputs('title', 'input')}</div></div>
+              <div><label>Text</label><div class="lang-grid">${inputs('text', 'textarea')}</div></div>
+              <div><label>Picture</label>${s.image ? `<img class="tv-picture" src="${escAttr(tvUrl(s.image))}" alt="" />` : ''}
+                <input type="file" data-file="image" accept="image/*" />
+                <small>A picture alone fills the screen, best 1920x1080.</small>
+                ${s.image ? '<button type="button" class="btn-mini danger" data-nopicture>Remove the picture</button>' : ''}</div>
+              <div><label>Link (optional, https://…; the TV shows it as a QR code)</label><input type="url" data-link placeholder="https://" value="${escAttr(s.link)}" /></div>` : ''}
+          </div>`;
+        card.addEventListener('input', (e) => tvInput(card, s, e.target));
+        card.addEventListener('change', (e) => tvChange(card, s, e.target));
+        card.addEventListener('click', (e) => tvClick(card, s, e.target.closest('button')));
+        card.querySelector('.tv-grip').addEventListener('dragstart', (e) => {
+          tvDragged = s;
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', s.id);
+          e.dataTransfer.setDragImage(card, 20, 20);
+        });
+        card.querySelector('.tv-grip').addEventListener('dragend', () => {
+          tvDragged = null;
+          tvDropMark();
+        });
+        card.addEventListener('dragover', (e) => {
+          if (!tvDragged) return;
+          e.preventDefault();
+          const box = card.getBoundingClientRect();
+          tvDropMark(card, e.clientY > box.top + box.height / 2 ? 'after' : 'before');
+        });
+        card.addEventListener('drop', (e) => {
+          if (!tvDragged) return;
+          e.preventDefault();
+          const after = card.classList.contains('drop-after');
+          if (tvDragged !== s) {
+            tvSlides.splice(tvSlides.indexOf(tvDragged), 1);
+            tvSlides.splice(tvSlides.indexOf(s) + (after ? 1 : 0), 0, tvDragged);
+          }
+          tvDropMark();
+          tvDraw();
+        });
+        return card;
+      }
+
+      function tvDropMark(card, side) {
+        document.querySelectorAll('.tv-card').forEach((c) => {
+          c.classList.toggle('drop-before', c === card && side === 'before');
+          c.classList.toggle('drop-after', c === card && side === 'after');
+        });
+      }
+
+      function tvInput(card, s, el) {
+        if (el.dataset.t) {
+          const [k, l] = el.dataset.t.split('.');
+          (s[k] ??= {})[l] = el.value;
+        } else if ('link' in el.dataset) s.link = el.value;
+        else if ('seconds' in el.dataset) {
+          if (el.value === '') delete s.seconds;
+          else s.seconds = Number(el.value);
+        } else return;
+        tvHead(card, s);
+        tvTouched();
+      }
+
+      function tvChange(card, s, el) {
+        if (el.dataset.file) return tvPick(s, el);
+        if ('on' in el.dataset) s.on = el.checked;
+        else if ('turn' in el.dataset) s.turn = el.checked;
+        else if (el.dataset.lang) {
+          const ticked = [...card.querySelectorAll('[data-lang]:checked')].map((c) => c.dataset.lang);
+          if (ticked.length === 3) delete s.langs;
+          else s.langs = ticked;
+        } else return;
+        tvDraw();
+        el.focus();
+      }
+
+      function tvClick(card, s, b) {
+        if (!b) return;
+        const i = tvSlides.indexOf(s);
+        if ('edit' in b.dataset) {
+          const open = card.querySelector('.tv-body').hidden;
+          card.querySelector('.tv-body').hidden = !open;
+          b.setAttribute('aria-expanded', open);
+          if (open) tvOpen.add(s);
+          else tvOpen.delete(s);
+        } else if ('up' in b.dataset || 'down' in b.dataset) {
+          const to = 'up' in b.dataset ? i - 1 : i + 1;
+          [tvSlides[i], tvSlides[to]] = [tvSlides[to], tvSlides[i]];
+          tvDraw();
+          (b.disabled ? card.querySelector('up' in b.dataset ? '[data-down]' : '[data-up]') : b).focus();
+        } else if ('del' in b.dataset) {
+          const others = tvRefs(tvSlides.filter((x) => x !== s));
+          const gone = tvRefs([s]).some((p) => !others.includes(p));
+          const note = gone ? `\nThe ${s.type === 'video' ? 'video' : 'picture'} file is deleted from the site when you save.` : '';
+          if (!confirm(`Remove "${tvName(s)}" from the TV?${note}`)) return;
+          tvSlides.splice(i, 1);
+          tvRefs([s]).forEach(tvForget);
+          tvDraw();
+        } else if ('nopicture' in b.dataset) {
+          const old = s.image;
+          delete s.image;
+          tvForget(old);
+          tvRebuild(s);
+        }
+      }
+
+      function tvRebuild(s) {
+        tvCards.delete(s);
+        tvDraw();
+      }
+      /** Drops a chosen file that no slide uses any more. */
+      function tvForget(path) {
+        const f = tvFiles.get(path);
+        if (!f || f.saved || tvRefs(tvSlides).includes(path)) return;
+        URL.revokeObjectURL(f.url);
+        tvFiles.delete(path);
+      }
+
+      /** Keeps a chosen file for the save; a new name every time, because the TV and the CDN cache files. */
+      function tvKeep(name, blob, ext, fallback) {
+        const slug = name.replace(/\.[^.]*$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || fallback;
+        const path = `${TV_DIR}${slug}-${Date.now().toString(36)}.${ext}`;
+        tvFiles.set(path, { blob, url: URL.createObjectURL(blob), sha: null, saved: false });
+        return path;
+      }
+
+      async function tvVideo(file) {
+        const ext = file.name.match(/\.(mp4|webm)$/i)?.[1].toLowerCase();
+        const bad = 'This video does not play in a browser. Save it as MP4 (H.264) and choose it again.';
+        if (!ext) throw new Error('Only .mp4 or .webm videos. Save it as MP4 (H.264).');
+        if (file.size > 40 * 1024 * 1024) throw new Error(`The video is ${Math.ceil(file.size / 1024 / 1024)} MB; the limit is 40 MB.`);
+        const url = URL.createObjectURL(file);
+        const v = document.createElement('video');
+        try {
+          await new Promise((ok, no) => {
+            v.onloadedmetadata = () => (v.videoWidth ? ok() : no(new Error(bad)));
+            v.onerror = () => no(new Error(bad));
+            v.src = url;
+          });
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+        return tvKeep(file.name, file, ext, 'video');
+      }
+
+      async function tvPicture(file) {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.src = url;
+        try {
+          await img.decode();
+        } catch {
+          throw new Error('The browser cannot open this picture. Use a JPG, PNG or WebP file.');
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+        const k = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.naturalWidth * k);
+        canvas.height = Math.round(img.naturalHeight * k);
+        const g = canvas.getContext('2d');
+        const draw = (type) => new Promise((ok) => {
+          g.drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(ok, type, 0.86);
+        });
+        let blob = await draw('image/webp');
+        if (blob?.type !== 'image/webp') {
+          g.fillStyle = '#fff'; // jpeg has no transparency
+          g.fillRect(0, 0, canvas.width, canvas.height);
+          blob = await draw('image/jpeg');
+        }
+        if (!blob) throw new Error('The browser cannot open this picture. Use a JPG, PNG or WebP file.');
+        return tvKeep(file.name, blob, blob.type === 'image/webp' ? 'webp' : 'jpg', 'picture');
+      }
+
+      async function tvPick(s, input) {
+        const file = input.files[0];
+        if (!file) return;
+        const key = input.dataset.file;
+        try {
+          const path = await (key === 'src' ? tvVideo(file) : tvPicture(file));
+          const old = s[key];
+          s[key] = path;
+          tvForget(old);
+          tvSay('');
+          tvRebuild(s);
+        } catch (err) {
+          input.value = '';
+          alert(err.message);
+        }
+      }
+
+      function tvAdd(s) {
+        let id = s.id;
+        for (let n = 2; tvSlides.some((x) => x.id === id); n++) id = `${s.id}-${n}`;
+        s.id = id;
+        tvSlides.push(s);
+        tvOpen.add(s);
+        tvDraw();
+        tvCards.get(s).scrollIntoView({ block: 'center' });
+        tvCards.get(s).querySelector('[data-edit]').focus({ preventScroll: true });
+      }
+      $('tvAddBtn').addEventListener('click', () => {
+        const type = $('tvAddType').value;
+        if (type === 'video') return $('tvAddFile').click();
+        const s = { id: type === 'custom' ? `custom-${Date.now().toString(36)}` : type, type, on: true };
+        if (type === 'instagram' || type === 'review') s.turn = true;
+        s.seconds = TV_SECONDS[type];
+        tvAdd(s);
+      });
+      $('tvAddFile').addEventListener('change', async () => {
+        const file = $('tvAddFile').files[0];
+        $('tvAddFile').value = '';
+        if (!file) return;
+        try {
+          const src = await tvVideo(file);
+          const slug = src.slice(TV_DIR.length).replace(/-[a-z0-9]+\.\w+$/, '');
+          const lang = slug.match(/(?:^|-)(he|ru|en)(?=-|$)/)?.[1];
+          tvSay('');
+          tvAdd({ id: slug, type: 'video', on: true, turn: true, ...(lang && { langs: [lang] }), src });
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+
+      function tvProblem(s) {
+        if (s.langs && !s.langs.length) return 'Tick at least one language (or switch the slide off).';
+        if (s.type !== 'video' && s.seconds !== undefined && !(s.seconds >= 5 && s.seconds <= 600)) return 'Seconds must be from 5 to 600.';
+        if (s.type === 'custom') {
+          const c = tvClean(s);
+          if (!c.title && !c.text && !c.image) return 'Add a title, a text or a picture.';
+          if (c.link && !/^https:\/\/[^\s/]+\.\S+$/i.test(c.link)) return 'The link must be a full address starting with https://';
+        }
+        return '';
+      }
+
+      const tvBase64 = (blob) =>
+        new Promise((ok, no) => {
+          const r = new FileReader();
+          r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1));
+          r.onerror = () => no(r.error);
+          r.readAsDataURL(blob);
+        });
+      const tvPost = (path, body, method = 'POST') => ghApi(path, { method, body: JSON.stringify(body) });
+      /** contents/ at one commit; null when it is not there. */
+      async function tvAt(path, commit) {
+        const res = await ghRequest(`${path}?ref=${commit}`);
+        if (res.status === 404) return null;
+        if (!res.ok) throw await ghError(res);
+        return res.json();
+      }
+
+      /** One commit with the list, the new files and the deletions, so the list never names a missing file. */
+      async function saveDisplay() {
+        document.querySelectorAll('#tvList [data-error]').forEach((p) => (p.textContent = ''));
+        const bad = tvSlides.find(tvProblem);
+        if (bad) {
+          const card = tvCards.get(bad);
+          tvOpen.add(bad);
+          card.querySelector('.tv-body').hidden = false;
+          card.querySelector('[data-edit]').setAttribute('aria-expanded', 'true');
+          card.querySelector('[data-error]').textContent = tvProblem(bad);
+          card.scrollIntoView({ block: 'center' });
+          return tvSay(`Not saved. ${tvName(bad)}: ${tvProblem(bad)}`, 'bad');
+        }
+        if (!tvSlides.some((s) => s.on)) return tvSay('Not saved: at least one slide must be on.', 'bad');
+        const slides = tvSlides.map(tvClean); // a snapshot: edits made while saving stay unsaved
+        $('saveTvBtn').disabled = true;
+        try {
+          const added = tvRefs(slides).filter((p) => tvFiles.has(p) && !tvFiles.get(p).saved);
+          for (const [i, p] of added.entries()) {
+            const f = tvFiles.get(p);
+            tvSay(`Uploading ${i + 1} of ${added.length}…`, 'pending');
+            f.sha ??= (await tvPost('git/blobs', { content: await tvBase64(f.blob), encoding: 'base64' })).sha;
+          }
+          tvSay('Saving…', 'pending');
+          const json = JSON.stringify({ slides }, null, 2) + '\n';
+          const jsonSha = (await tvPost('git/blobs', { content: b64Encode(json), encoding: 'base64' })).sha;
+          const removed = tvRefs(tvSaved).filter((p) => !tvRefs(slides).includes(p));
+          for (let attempt = 0; ; attempt++) {
+            const head = (await ghApi(`git/ref/heads/${ADMIN_BRANCH}`)).object.sha;
+            const current = (await tvAt(TV_PATH, head))?.sha;
+            if (current === jsonSha) break; // an earlier try did get through
+            if (current !== tvSha) throw new Error('The TV list was changed somewhere else since this page loaded it. Your edits are still here: note them, then reload the page.');
+            const inRepo = removed.length ? ((await tvAt('public' + TV_DIR.slice(0, -1), head)) || []).map((f) => TV_DIR + f.name) : [];
+            const entry = (path, sha) => ({ path, mode: '100644', type: 'blob', sha });
+            const tree = await tvPost('git/trees', {
+              base_tree: (await ghApi(`git/commits/${head}`)).tree.sha,
+              tree: [
+                entry(TV_PATH, jsonSha),
+                ...added.map((p) => entry('public' + p, tvFiles.get(p).sha)),
+                ...removed.filter((p) => inRepo.includes(p)).map((p) => entry('public' + p, null)),
+              ],
+            });
+            const commit = await tvPost('git/commits', { message: 'chore(display): update TV slides via admin panel', tree: tree.sha, parents: [head] });
+            try {
+              await tvPost(`git/refs/heads/${ADMIN_BRANCH}`, { sha: commit.sha }, 'PATCH');
+              break;
+            } catch (err) {
+              if (attempt >= 3 || !/^(409|422)/.test(err.message)) throw err; // another commit landed first
+            }
+          }
+          tvSha = jsonSha;
+          tvSaved = slides;
+          added.forEach((p) => (tvFiles.get(p).saved = true));
+          tvSay('Saved. The TV shows it in about 5 minutes.', 'ok');
+          $('tvDirty').hidden = !tvDirty();
+        } catch (err) {
+          tvSay('Save failed: ' + err.message, 'bad');
+        } finally {
+          $('saveTvBtn').disabled = false;
+        }
+      }
+      $('saveTvBtn').addEventListener('click', saveDisplay);
+
       // ---------- Init ----------
       function initAdmin() {
         refreshTokenUi();
@@ -1650,6 +2175,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
           loadInstructors();
           loadSettings();
           loadStudent();
+          loadDisplay();
         }
         loadTimetable();
       }

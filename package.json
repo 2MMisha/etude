@@ -12,6 +12,7 @@
     "astro": "astro",
     "test:db": "node supabase/tests/access.test.mjs",
     "test:names": "node src/lib/nameMatch.test.mjs",
+    "test:display": "node src/lib/displaySlides.test.mjs",
     "receipt:test": "node scripts/receipt-test.mjs"
   },
   "dependencies": {

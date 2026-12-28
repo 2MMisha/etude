@@ -5,13 +5,14 @@
 // CRM (site_timetable) every couple of minutes, so a change shows on the TV
 // within minutes, no reload; /data/timetable.json is the fallback.
 //
-// A playlist with one full block per language, he → ru → en, each:
-// today's classes (1 min) → the week (1 min) → that language's next ad video
-// from public/display/ads/ (muted, played to the end; "-he-"/"-ru-"/"-en-" in
-// the file name, untagged = every language) → the next of the latest 3 news
-// posts not marked "hide on display" (15 s, QR to the post) → Instagram or Google-review QR (15 s). See
-// buildPlaylist(). While a hall rental is on and no class is running anywhere,
-// the screen instead welcomes the guests (he/en/ru, a minute each) with the
+// The playlist is the list of slides in src/data/display.json (edited in /admin/ →
+// TV screen): one block, played in he → ru → en. Today, the week, holidays,
+// birthdays, news, Instagram / Google-review QR, videos (muted, to the end) and own
+// "custom" slides; each with its languages, seconds and "takes turns" mark
+// (src/lib/displaySlides.ts). What the slides show is built by src/lib/displayPromo.ts,
+// inlined here and served at /data/display.json, which the open page asks every two
+// minutes. See buildPlaylist(). While a hall rental is on and no class is running
+// anywhere, the screen instead welcomes the guests (he/en/ru, a minute each) with the
 // rental's times and countdown on the side, and the promo slides are skipped.
 //
 // URL options: ?lang=he|en|ru pins one language · ?view=today|week pins a view ·
@@ -19,42 +20,13 @@
 // ?promo=0 schedule only · ?rent=0 hides rental columns ·
 // ?date=2026-10-05&time=18:20 freezes the clock (for checking a layout).
 // ?bday=דנה לוי|Dana Levi pretends it is that student's birthday today (Hebrew|English name; for checking the slide and the confetti).
-// New videos/news reach the TV with the next deploy + its 6-hourly reload.
+// A new list, videos or news reach the TV after the deploy, with no reload.
 // Not linked anywhere, noindex, excluded from the sitemap and robots.txt.
-import { readdirSync } from 'node:fs';
-import QRCode from 'qrcode';
 import '../styles/global.css';
 import '../styles/week-grid.css';
-import { getPublishedNews } from '../lib/news';
-import { excerpt } from '../lib/richText';
-import { SITE } from '../lib/site';
+import { displayPromo } from '../lib/displayPromo';
 
-const GOOGLE_REVIEW_URL = 'https://g.page/r/CeBxKXmKBI4FEAE/review';
-const qr = (url: string) => QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
-const langs = ['he', 'en', 'ru'] as const;
-
-const videos = readdirSync('public/display/ads')
-  .filter((f) => /\.(mp4|webm|mov|m4v)$/i.test(f))
-  .sort()
-  .map((f) => `/display/ads/${encodeURIComponent(f)}`);
-const news = await Promise.all(
-  (await getPublishedNews())
-    .filter((post) => !post.data.hideOnDisplay)
-    .sort((a, b) => b.data.date.localeCompare(a.data.date))
-    .map(async (post) => ({
-      image: post.data.image || '',
-      date: post.data.date,
-      title: post.data.title,
-      text: Object.fromEntries(langs.map((l) => [l, excerpt(post.data.body[l], 220)])),
-      qr: Object.fromEntries(await Promise.all(langs.map(async (l) => [l, await qr(`${SITE.siteUrl}/${l}/news/${post.id}/`)]))),
-    }))
-);
-const promo = {
-  videos,
-  news,
-  instagram: { qr: await qr(SITE.social.instagram), handle: SITE.social.instagram.replace(/^https?:\/\/(www\.)?instagram\.com\/|\/$/g, '') },
-  review: { qr: await qr(GOOGLE_REVIEW_URL) },
-};
+const promo = await displayPromo();
 ---
 
 <!doctype html>
@@ -113,6 +85,8 @@ const promo = {
       import { createClient } from '@supabase/supabase-js';
       import { SUPABASE_URL, SUPABASE_KEY } from '../lib/crmConfig';
       import { iconSvg } from '../lib/holidayIcons';
+      import { blockFor, type SlideConfig } from '../lib/displaySlides';
+      import type { Promo } from '../lib/displayPromo';
 
       type Lang = 'he' | 'en' | 'ru';
       const L = {
@@ -169,32 +143,36 @@ const promo = {
       const fakeBday = params.get('bday');
 
       // ---- Playlist: one full block per language, he → ru → en ----
-      // Each block: today (1 min) → week (1 min) → that language's next video
-      // (played to the end) → next news post (15 s) → Instagram or Google QR
-      // (15 s). Videos are matched by "-he-" / "-ru-" / "-en-" in the file
-      // name; an untagged file plays in every block. While only a hall rental
-      // is on, the screen shows the welcome view instead (he · en · ru by the
-      // minute) and the promo slides are skipped.
-      type Promo = {
-        videos: string[];
-        news: { image: string; date: string; title: Record<Lang, string>; text: Record<Lang, string>; qr: Record<Lang, string> }[];
-        instagram: { qr: string; handle: string };
-        review: { qr: string };
-      };
-      type Slide = { lang: Lang } & ({ kind: 'today' | 'week' | 'instagram' | 'review' } | { kind: 'video'; src: string } | { kind: 'news'; n: number } | { kind: 'holiday'; n: number } | { kind: 'birthday' });
-      const PROMO = JSON.parse(document.getElementById('promoData')!.textContent || '{}') as Promo;
+      // Each block is the list of src/data/display.json as it applies to that
+      // language (blockFor: switched-off slides out, one of each "takes turns"
+      // group). While only a hall rental is on, the screen shows the welcome view
+      // instead (he · en · ru by the minute) and the promo slides are skipped.
+      type Custom = Promo['slides'][number];
+      type Slide = { lang: Lang; seconds?: number } & ({ kind: 'today' | 'week' | 'instagram' | 'review' } | { kind: 'video'; src: string } | { kind: 'news'; n: number } | { kind: 'holiday'; n: number } | { kind: 'birthday' } | { kind: 'custom'; c: Custom });
+      let PROMO = JSON.parse(document.getElementById('promoData')!.textContent || '{}') as Promo;
       const BLOCK_ORDER: Lang[] = ['he', 'ru', 'en'];
-      const PER_BLOCK = { videos: 1, news: 1, qr: 1 };
-      const MS = { today: 60 * 1000, week: 60 * 1000, news: 15 * 1000, instagram: 15 * 1000, review: 15 * 1000, holiday: 20 * 1000, birthday: 20 * 1000, video: 10 * 60 * 1000 }; // video: safety net only
-      const videoLang = (src: string) => BLOCK_ORDER.find((l) => new RegExp(`[-_.]${l}[-_.]`, 'i').test(src));
+      const MS = { today: 60 * 1000, week: 60 * 1000, news: 15 * 1000, instagram: 15 * 1000, review: 15 * 1000, custom: 15 * 1000, holiday: 20 * 1000, birthday: 20 * 1000, video: 10 * 60 * 1000 }; // video: safety net only
+      // A video plays to its end, whatever its seconds say.
+      const msOf = (sl: Slide) => (sl.kind !== 'video' && sl.seconds! > 0 ? sl.seconds! * 1000 : MS[sl.kind]);
+      // An own slide's words: the block's language, else he → ru → en.
+      const pick = (v: SlideConfig['title'], l: Lang) => [v?.[l], v?.he, v?.ru, v?.en].find((x) => x?.trim()) ?? '';
+      const pictureOnly = (c: Custom) => !!c.image && !pick(c.title, 'he') && !pick(c.text, 'he') && !c.qr;
+
+      // A list saved in /admin/ arrives here, asked every two minutes; a changed one starts
+      // a new playlist after the current slide (slides hold indexes into PROMO).
+      let fresh: Promo | null = null;
+      function fetchPromo() {
+        fetch('/data/display.json', { cache: 'no-cache' })
+          .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+          .then((p: Promo) => { if (Array.isArray(p.slides) && JSON.stringify(p) !== JSON.stringify(PROMO)) fresh = p; })
+          .catch(() => {}); // keep the current one
+      }
 
       let slides: Slide[] = [];
       let slideAt = -1;
       let slideTimer = 0;
       let slideStarted = Date.now(); // the week's scroll starts with its slide
       let round = 0; // full playlists played, so each round takes the next video/news/QR
-      const take = <T,>(list: T[], n: number) =>
-        list.length ? Array.from({ length: Math.min(n, list.length) }, (_, i) => list[(round * n + i) % list.length]) : [];
       const isPromo = (slide?: Slide) => !!slide && slide.kind !== 'today' && slide.kind !== 'week';
 
       // The holidays now (src/lib/holidays.ts; Jewish ones from sunset), looked up again with every playlist.
@@ -226,7 +204,15 @@ const promo = {
       const clips = new Map<string, string>(); // src → blob: URL
       const fetching = new Set<string>();
       function preloadVideos() {
-        for (const src of PROMO.videos) {
+        const wanted = new Set(PROMO.slides.filter((s) => s.on && s.type === 'video' && s.src).map((s) => s.src!));
+        // A clip taken off the list is let go (not the one still on screen).
+        const onScreen = document.querySelector<HTMLVideoElement>('video.promo__video')?.getAttribute('src');
+        for (const [src, url] of clips) {
+          if (wanted.has(src) || url === onScreen) continue;
+          URL.revokeObjectURL(url);
+          clips.delete(src);
+        }
+        for (const src of wanted) {
           if (clips.has(src) || fetching.has(src)) continue;
           fetching.add(src);
           fetch(src)
@@ -238,6 +224,8 @@ const promo = {
       }
 
       function buildPlaylist(): Slide[] {
+        if (fresh) PROMO = fresh;
+        fresh = null;
         preloadVideos();
         const langs = pinnedLang ? [pinnedLang] : BLOCK_ORDER;
         hols = holidaysAt(now());
@@ -247,37 +235,59 @@ const promo = {
         bdayNow = bdayKey(now());
         return langs.flatMap((lang): Slide[] => {
           if (pinnedView === 'today' || pinnedView === 'week') return [{ kind: pinnedView, lang }];
-          const videos = PROMO.videos.filter((src) => (videoLang(src) ?? lang) === lang).map((src): Slide => ({ kind: 'video', src, lang }));
-          const news = PROMO.news.map((_, n): Slide => ({ kind: 'news', n, lang }));
-          const qr: Slide[] = [{ kind: 'instagram', lang }, { kind: 'review', lang }];
-          const holiday: Slide[] = [...hols.map((_, n): Slide => ({ kind: 'holiday', n, lang })), ...(bdayNow && !memorial ? [{ kind: 'birthday', lang } as Slide] : [])];
-          // ?view=promo: every promo slide, for checking layouts.
-          if (pinnedView === 'promo') return [...holiday, ...videos, ...news, ...qr];
-          const schedule: Slide[] = [{ kind: 'today', lang }, { kind: 'week', lang }];
-          // A memorial day: only its slide (logo, date and clock stay), no schedule (owner, 2026-12-04); ?view=today|week still pins those.
-          if (memorial) return holiday.filter((sl) => sl.kind === 'holiday' && hols[sl.n].holiday.mood === 'memorial');
-          if (promoOff) return [...schedule, ...holiday];
-          return [...schedule, ...holiday, ...take(videos, PER_BLOCK.videos), ...take(news, PER_BLOCK.news), ...take(qr, PER_BLOCK.qr)];
+          // A memorial day: only its slide (logo, date and clock stay), whatever the list says (owner, 2026-12-04); ?view=today|week still pins those.
+          if (memorial) return hols.flatMap((h, n): Slide[] => (h.holiday.mood === 'memorial' ? [{ kind: 'holiday', n, lang }] : []));
+          // ?view=promo: every switched-on promo slide and every news post, for checking layouts.
+          const all = pinnedView === 'promo';
+          let block = blockFor(all ? PROMO.slides.map((s) => ({ ...s, turn: false })) : PROMO.slides, lang, round);
+          if (all) block = block.filter((c) => c.type !== 'today' && c.type !== 'week');
+          else if (promoOff) block = block.filter((c) => ['today', 'week', 'holiday', 'birthday'].includes(c.type));
+          return block.flatMap((c): Slide[] => {
+            const base = { lang, seconds: c.seconds };
+            switch (c.type) {
+              case 'holiday': return hols.map((_, n) => ({ ...base, kind: 'holiday', n }));
+              case 'birthday': return bdayNow ? [{ ...base, kind: 'birthday' }] : [];
+              case 'news': {
+                const posts = PROMO.news.map((_, n): Slide => ({ ...base, kind: 'news', n }));
+                return all || !posts.length ? posts : [posts[round % posts.length]];
+              }
+              case 'video': return c.src ? [{ ...base, kind: 'video', src: c.src }] : [];
+              case 'custom': return c.image || c.qr || pick(c.title, lang) || pick(c.text, lang) ? [{ ...base, kind: 'custom', c }] : [];
+              default: return [{ ...base, kind: c.type }];
+            }
+          });
         });
       }
+
+      // Not now: a promo slide during a rental-only stretch, a video not downloaded yet.
+      const skipped = (s: Slide) =>
+        (isPromo(s) && s.kind !== 'holiday' && s.kind !== 'birthday' && pinnedView !== 'promo' && rentalsNow(now()).length > 0) ||
+        (s.kind === 'video' && !clips.has(s.src));
 
       function nextSlide() {
         clearTimeout(slideTimer);
         slideAt++;
-        // A holiday starting or ending (at sunset) starts a new playlist at once.
-        if (slides.length && (holKey(holidaysAt(now())) !== holKey(hols) || bdayKey(now()) !== bdayNow)) slideAt = slides.length;
-        if (slideAt >= slides.length) {
-          if (slides.length) round++;
-          slides = buildPlaylist();
-          slideAt = !round && pinnedView === 'promo' ? Math.min(Number(params.get('slide')) || 0, slides.length - 1) : 0;
+        // A new list, or a holiday starting or ending (at sunset), starts a new playlist at once.
+        if (slides.length && (fresh || holKey(holidaysAt(now())) !== holKey(hols) || bdayKey(now()) !== bdayNow)) slideAt = slides.length;
+        for (let built = false; ; slideAt++) {
+          if (slideAt >= slides.length) {
+            // A whole new list with nothing to show (empty, all off, no video yet):
+            // today's classes (or the rental welcome) for a minute, then try again.
+            if (built) {
+              slides = [{ kind: 'today', lang: pinnedLang ?? 'he' }];
+              slideAt = 0;
+              break;
+            }
+            built = true;
+            if (slides.length) round++;
+            slides = buildPlaylist();
+            slideAt = !round && pinnedView === 'promo' ? Math.max(0, Math.min(Number(params.get('slide')) || 0, slides.length - 1)) : 0;
+          }
+          if (slides[slideAt] && !skipped(slides[slideAt])) break;
         }
-        // During a rental-only stretch, skip the promo slides.
-        if (isPromo(slides[slideAt]) && !['holiday', 'birthday'].includes(slides[slideAt].kind) && pinnedView !== 'promo' && rentalsNow(now()).length) return nextSlide();
-        const s = slides[slideAt];
-        if (s.kind === 'video' && !clips.has(s.src)) return nextSlide();
         slideStarted = Date.now();
         // A video moves on when it ends; its timer is only a safety net.
-        slideTimer = window.setTimeout(nextSlide, MS[slides[slideAt].kind]);
+        slideTimer = window.setTimeout(nextSlide, msOf(slides[slideAt]));
         render();
       }
 
@@ -456,8 +466,8 @@ const promo = {
       // The week's hours are at least HOUR_REM tall. When they don't fit, the
       // hours scroll slowly under the day heads, which stay put: each day's
       // column (and the time axis) keeps the visible height and its content
-      // moves inside it, one animation timed from the start of the slide (a
-      // minute: top, glide down, end), so a redraw never makes it jump.
+      // moves inside it, one animation timed from the start of the slide (the
+      // slide's seconds: top, glide down, end), so a redraw never makes it jump.
       const HOUR_REM = 4;
       function scrollWeek(avail: number, rem: number) {
         const view = $('weekView');
@@ -467,12 +477,15 @@ const promo = {
         const overflow = Math.ceil(full - avail);
         view.classList.toggle('is-scrolling', overflow > 2);
         if (overflow <= 2) return;
-        const seconds = ((Date.now() - slideStarted) / 1000) % 60;
+        const sl = slides[slideAt];
+        const pass = (sl?.kind === 'week' ? msOf(sl) : MS.week) / 1000;
+        const seconds = ((Date.now() - slideStarted) / 1000) % pass;
         for (const part of parts) {
           const move = document.createElement('div');
           move.className = 'wg-move autoscroll';
           move.style.height = `${full}px`;
           move.style.setProperty('--scroll', `${-(overflow + 2.5 * rem)}px`); // past the bottom fade
+          move.style.animationDuration = `${pass}s`;
           move.style.animationDelay = `${-seconds}s`;
           move.append(...part.childNodes);
           part.style.height = `${avail}px`;
@@ -587,7 +600,8 @@ const promo = {
         $('rentView').hidden = view !== 'rent';
         $('promoView').hidden = view !== 'promo';
         $('screen').classList.toggle('is-rent', view === 'rent');
-        $('screen').classList.toggle('is-video', view === 'promo' && slides[slideAt]?.kind === 'video');
+        const cur = slides[slideAt];
+        $('screen').classList.toggle('is-video', view === 'promo' && (cur?.kind === 'video' || (cur?.kind === 'custom' && pictureOnly(cur.c))));
         // The holiday's icons float up across the whole background (not on a memorial day);
         // on someone's birthday, confetti instead (owner, 2026-12-08).
         const memorialNow = hols.some((h) => h.holiday.mood === 'memorial');
@@ -809,6 +823,23 @@ const promo = {
           return;
         }
         const qrBox = (svg: string, caption: string) => `<figure class="qr"><div class="qr__code">${svg}</div><figcaption>${caption}</figcaption></figure>`;
+        if (slide.kind === 'custom') {
+          const c = slide.c;
+          document.querySelector<HTMLElement>('.top__label')!.textContent = SITE.tagline[lang];
+          // Only a picture: the whole screen, like a video.
+          if (pictureOnly(c)) return setHTML($('promoView'), `<img class="promo__video" src="${esc(c.image!)}" alt="" />`);
+          const title = pick(c.title, slide.lang), text = pick(c.text, slide.lang);
+          const words = (title ? `<h2 class="promo__title" dir="auto">${esc(title)}</h2>` : '') + (text ? `<p class="promo__body" dir="auto">${esc(text)}</p>` : '');
+          const code = c.qr ? qrBox(c.qr, t.scan) : '';
+          setHTML(
+            $('promoView'),
+            c.image
+              ? `<div class="promo promo--news promo--custom"><div class="promo__media"><img src="${esc(c.image)}" alt="" /></div><div class="promo__text">${words}${code}</div></div>`
+              : `<div class="promo ${code ? 'promo--qr' : 'promo--text'} promo--custom"><div class="promo__text">${words}</div>${code}</div>`
+          );
+          fitText($('promoView').querySelector('.promo__text'));
+          return;
+        }
         if (slide.kind === 'news') {
           const post = PROMO.news[slide.n];
           document.querySelector<HTMLElement>('.top__label')!.textContent = t.news;
@@ -890,6 +921,8 @@ const promo = {
         // Re-fit once the web fonts arrive (they change text widths/heights).
         document.fonts?.ready.then(() => render());
         setInterval(load, 2 * 60 * 1000);
+        fetchPromo();
+        setInterval(fetchPromo, 2 * 60 * 1000);
         setInterval(render, 5 * 1000);
         // Reload a few times a day so the TV also picks up changes to this page itself.
         setTimeout(() => location.reload(), 6 * 60 * 60 * 1000);
@@ -991,6 +1024,8 @@ const promo = {
          rest of the screen: right in Hebrew, left in English/Russian. */
       html[dir='rtl'] :is(.card__title, .row__title) { text-align: right; }
       html[dir='ltr'] :is(.card__title, .row__title) { text-align: left; }
+      html[dir='rtl'] .promo--custom:not(.promo--text) :is(h2, p) { text-align: right; }
+      html[dir='ltr'] .promo--custom:not(.promo--text) :is(h2, p) { text-align: left; }
       .display p, .display h2, .display h3 { margin: 0; color: inherit; }
       /* .body / .weekview set display:grid, which would override the hidden attribute. */
       .display [hidden] { display: none !important; }
@@ -1196,6 +1231,10 @@ const promo = {
       .promo__text { font-size: calc(1rem * var(--k, 1)); display: flex; flex-direction: column; justify-content: safe center; gap: 1.4em; min-width: 0; max-block-size: 100%; overflow: hidden; }
       .display .promo__title { margin: 0; font-family: inherit; letter-spacing: normal; font-size: 3.4em; font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; hyphens: auto; }
       .promo__body { margin: 0; font-size: 1.7em; line-height: 1.45; opacity: 0.85; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+      /* An own slide: its line breaks kept, never cut at five lines (fitText shrinks it instead). */
+      .promo--custom .promo__body { display: block; white-space: pre-line; overflow: visible; overflow-wrap: anywhere; }
+      .promo--text { grid-template-columns: minmax(0, 1fr); }
+      .promo--text .promo__text { align-items: center; text-align: center; }
       .promo__icon { margin: 0; font-size: 4em; line-height: 1; }
       .promo__icon .icon { inline-size: 1em; block-size: 1em; }
       .stars { color: #fbbc05; letter-spacing: 0.1em; }
