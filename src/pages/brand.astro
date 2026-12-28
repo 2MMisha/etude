@@ -87,6 +87,28 @@ const CHARACTERS = [
     faces: [['smile', 'Smile'], ['joy', 'Laughter'], ['unsure', 'Doubt'], ['wow', 'Surprise']],
     colors: [['Shirt', '#FFFFFF'], ['Trousers', '#17224A'], ['Glasses, braces', '#2F4B9B'], ['Hair', '#1C1B26'], ['Hair light', '#343347'], ['Skin', '#D9A27B']],
   },
+  {
+    id: 'lia', name: 'Lia', he: 'ליה', ru: 'Лия', age: 5,
+    who: 'Dan’s little sister. Goes to the 4–5 group and dances wherever there is a floor.',
+    character: 'Loud, fearless, curious. Never sits still.',
+    moves: 'Jumps before the music starts. Her buns bounce with her.',
+    marks: 'Two buns with blue bows, freckles, a full blue skirt, one missing tooth.',
+    line: { en: 'Again!', he: 'עוד פעם!', ru: 'Ещё раз!' },
+    poses: [['lia-hello', 'Says hello'], ['lia-jump', 'Jumps'], ['lia-tiptoe', 'On tiptoe']],
+    faces: [['smile', 'Smile'], ['joy', 'Laughter'], ['wow', 'Surprise'], ['proud', 'Pride']],
+    colors: [['T-shirt', '#5570B8'], ['Skirt', '#2F4B9B'], ['Leggings', '#17224A'], ['Hair', '#A96F3C'], ['Hair light', '#C89257'], ['Skin', '#F6D0B2']],
+  },
+  {
+    id: 'dan', name: 'Dan', he: 'דן', ru: 'Дан', age: 11,
+    who: 'Lia’s big brother. Came to pick her up and stayed in the 10–15 group.',
+    character: 'Pretends not to care. Likes to be the best and practices when nobody is looking.',
+    moves: 'First he stands with his hands in his pockets. Then he is the fastest in the hall.',
+    marks: 'Messy fringe, freckles, blue hoodie, white headphones round his neck.',
+    line: { en: 'Fine, one dance', he: 'טוב, ריקוד אחד', ru: 'Ну ладно, один танец' },
+    poses: [['dan-phone', 'Before class'], ['dan-hears-music', 'Hears the music'], ['dan-kick', 'Dances']],
+    faces: [['bored', 'Boredom'], ['smirk', 'Smirk'], ['joy', 'Laughter'], ['wow', 'Surprise']],
+    colors: [['Hoodie', '#2F4B9B'], ['Joggers', '#17224A'], ['Headphones', '#FFFFFF'], ['Hair', '#A96F3C'], ['Hair light', '#C89257'], ['Skin', '#F2C7A6']],
+  },
 ];
 const characterFiles = readdirSync('public/brand/characters').filter((f) => f.endsWith('.svg')).map((f) => f.slice(0, -4)).sort();
 
@@ -479,18 +501,18 @@ const ROLL = 'M4 26 C 90 8, 170 34, 250 22 S 420 6, 500 20 S 575 30, 596 14';
     <section id="characters" class="page page-body">
       <header class="sec-head"><span class="sec-num">07</span><h2>Characters</h2></header>
       <p class="lead">
-        Maya and Adam are the permanent heroes of ETUDE's illustrations and animated videos. She invites, he doubts, and by the end he dances.
-        Drawn pieces use only these characters.
+        Maya, Adam, Lia and Dan are the permanent heroes of ETUDE's illustrations and animated videos. Maya and Adam speak to adults: she invites,
+        he doubts, and by the end he dances. Lia and Dan, sister and brother, speak to parents, children and teens. Drawn pieces use only these characters.
       </p>
       <div class="ch-intro">
-        <div class="ch-stage"><img src={`${CH}maya-adam-turn.svg`} alt="Adam turns Maya under his hand" /></div>
+        <div class="ch-stage"><img src={`${CH}everyone.svg`} alt="Maya, Adam, Lia and Dan dance together" /></div>
         <ul class="ticks">
           <li>Use the supplied files. New poses keep the same face, proportions, hair and clothes.</li>
           <li>Clothes and colors never change: everything they wear is from the ETUDE blue family, plus white.</li>
-          <li>Place them on white, Ground or Mist. On navy, put them in a light circle, like a stage light; otherwise Adam's navy trousers disappear.</li>
-          <li>Flat shapes with one shadow tone. No gradients or drop shadows, only a soft ellipse on the floor. No outlines, except the thin Silver 300 edge of Adam's white shirt.</li>
+          <li>Place them on white, Ground or Mist. On navy, put them in a light circle, like a stage light; otherwise their navy clothes disappear.</li>
+          <li>Flat shapes with one shadow tone. No gradients or drop shadows, only a soft ellipse on the floor. No outlines, except the thin Silver 300 edge of white things.</li>
           <li>The Soft Blue brush line moves with them: it traces a step, a jump, or crosses out an excuse.</li>
-          <li>Names: Maya and Adam · <span lang="he" dir="rtl">מאיה ואדם</span> · <span lang="ru">Майя и Адам</span>.</li>
+          <li>Keep their heights: next to the adults, Lia reaches the waist and Dan the shoulder.</li>
         </ul>
       </div>
     </section>
@@ -503,7 +525,7 @@ const ROLL = 'M4 26 C 90 8, 170 34, 250 22 S 420 6, 500 20 S 575 30, 596 14';
             <dl>
               <dt>Who</dt><dd>{c.who}</dd>
               <dt>Character</dt><dd>{c.character}</dd>
-              <dt>How {c.id === 'maya' ? 'she' : 'he'} moves</dt><dd>{c.moves}</dd>
+              <dt>How {c.id === 'maya' || c.id === 'lia' ? 'she' : 'he'} moves</dt><dd>{c.moves}</dd>
               <dt>Recognized by</dt><dd>{c.marks}</dd>
               <dt>Line</dt><dd>"{c.line.en}"<br /><span lang="he" dir="rtl">״{c.line.he}״</span><br /><span lang="ru">«{c.line.ru}»</span></dd>
             </dl>
@@ -803,9 +825,9 @@ const ROLL = 'M4 26 C 90 8, 170 34, 250 22 S 420 6, 500 20 S 575 30, 596 14';
   .gx--mono img { position: absolute; width: 70%; right: -14%; bottom: -30%; opacity: 0.1; }
 
   /* Characters */
-  .ch-intro { display: grid; grid-template-columns: 1fr 1.1fr; gap: var(--space-md); align-items: center; margin-top: var(--space-md); }
-  .ch-stage { background: radial-gradient(circle closest-side at 50% 50%, var(--color-blue-100) 0 98%, var(--color-navy-900) 99%); border-radius: var(--radius-md); aspect-ratio: 1; position: relative; overflow: hidden; }
-  .ch-stage img { position: absolute; inset: 12%; width: 76%; height: 76%; object-fit: contain; }
+  .ch-intro { display: grid; grid-template-columns: 1.25fr 1fr; gap: var(--space-md); align-items: center; margin-top: var(--space-md); }
+  .ch-stage { background: radial-gradient(ellipse closest-side at 50% 50%, var(--color-blue-100) 0 97%, var(--color-navy-900) 97.6%); border-radius: var(--radius-md); aspect-ratio: 1.2; position: relative; overflow: hidden; }
+  .ch-stage img { position: absolute; inset: 11%; width: 78%; height: 78%; object-fit: contain; }
   .ch-name { font-size: 1.5rem; margin-top: 0; }
   .ch { display: grid; grid-template-columns: 1fr 2fr; gap: var(--space-md); }
   .ch__text dl { margin: 0; }
