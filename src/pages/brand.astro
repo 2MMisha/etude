@@ -8,7 +8,7 @@ import { readdirSync } from 'node:fs';
 import '../styles/global.css';
 import { PHOTOS } from '../data/photos';
 
-const VERSION = 'Version 1.0 · October 2026';
+const VERSION = 'Version 1.1 · December 2026';
 const L = '/brand/logos/';
 
 // Every logo variant on disk, grouped by base name (logo-full, logo-full-white, …)
@@ -62,6 +62,34 @@ const CONTRAST = [
   ['#2F4B9B', '#17224A', '1.9 : 1', 'Never for text or logo'],
 ];
 
+// Illustrated characters (approved by the owner, 2026-12-28). Files: public/brand/characters
+const CH = '/brand/characters/';
+const CHARACTERS = [
+  {
+    id: 'maya', name: 'Maya', he: 'מאיה', ru: 'Майя', age: 29,
+    who: 'Has danced for a few years and still remembers her first class.',
+    character: 'Light, brave, quick to laugh. She invites people in but never rushes them.',
+    moves: 'She spins; her ponytail and skirt catch up half a beat later.',
+    marks: 'High ponytail with a blue ribbon, blue dress, dance sandals.',
+    line: { en: 'Come on, I’ll show you', he: 'בואו, אני אראה לכם', ru: 'Пойдём, покажу' },
+    poses: [['maya-hello', 'Says hello'], ['maya-spin', 'Spins'], ['maya-invite', 'Invites']],
+    faces: [['smile', 'Smile'], ['joy', 'Laughter'], ['wow', 'Surprise'], ['calm', 'In the music']],
+    colors: [['Dress', '#2F4B9B'], ['Folds', '#283A78'], ['Trim', '#5570B8'], ['Hair', '#5A3325'], ['Hair light', '#7A4833'], ['Skin', '#F2C6A5']],
+  },
+  {
+    id: 'adam', name: 'Adam', he: 'אדם', ru: 'Адам', age: 32,
+    who: 'A beginner. He has come for the first time and has every doubt the viewer has.',
+    character: 'Careful, persistent, laughs at himself. Gets it wrong and tries again.',
+    moves: 'First he counts and looks at his feet. By the end he dances and forgets to count.',
+    marks: 'Black curls, round blue glasses, blue braces, rolled-up sleeves.',
+    line: { en: 'So where does the left foot go?', he: 'אז לאן שמים את רגל שמאל?', ru: 'А куда ставить левую?' },
+    poses: [['adam-hello', 'Says hello'], ['adam-first-step', 'First step'], ['adam-dance', 'End of the class']],
+    faces: [['smile', 'Smile'], ['joy', 'Laughter'], ['unsure', 'Doubt'], ['wow', 'Surprise']],
+    colors: [['Shirt', '#FFFFFF'], ['Trousers', '#17224A'], ['Glasses, braces', '#2F4B9B'], ['Hair', '#1C1B26'], ['Hair light', '#343347'], ['Skin', '#D9A27B']],
+  },
+];
+const characterFiles = readdirSync('public/brand/characters').filter((f) => f.endsWith('.svg')).map((f) => f.slice(0, -4)).sort();
+
 const photoList = [PHOTOS.standardCouple, PHOTOS.latinCouple, PHOTOS.teacherWithStudent, PHOTOS.girlGold, PHOTOS.kidsGroup, PHOTOS.redDress];
 
 const TEE = 'M60 20 L35 30 L5 60 L25 85 L45 72 L45 190 L155 190 L155 72 L175 85 L195 60 L165 30 L140 20 Q100 45 60 20 Z';
@@ -105,6 +133,7 @@ const ROLL = 'M4 26 C 90 8, 170 34, 250 22 S 420 6, 500 20 S 575 30, 596 14';
         <li><a href="#voice">Voice &amp; taglines</a></li>
         <li><a href="#photo">Photography</a></li>
         <li><a href="#graphics">Graphic elements</a></li>
+        <li><a href="#characters">Characters</a></li>
         <li><a href="#print">Print</a></li>
         <li><a href="#files">Files &amp; contacts</a></li>
       </ol>
@@ -446,9 +475,57 @@ const ROLL = 'M4 26 C 90 8, 170 34, 250 22 S 420 6, 500 20 S 575 30, 596 14';
       </figure>
     </section>
 
-    <!-- 7. Print -->
+    <!-- 7. Characters -->
+    <section id="characters" class="page page-body">
+      <header class="sec-head"><span class="sec-num">07</span><h2>Characters</h2></header>
+      <p class="lead">
+        Maya and Adam are the permanent heroes of ETUDE's illustrations and animated videos. She invites, he doubts, and by the end he dances.
+        Drawn pieces use only these characters.
+      </p>
+      <div class="ch-intro">
+        <div class="ch-stage"><img src={`${CH}maya-adam-turn.svg`} alt="Adam turns Maya under his hand" /></div>
+        <ul class="ticks">
+          <li>Use the supplied files. New poses keep the same face, proportions, hair and clothes.</li>
+          <li>Clothes and colors never change: everything they wear is from the ETUDE blue family, plus white.</li>
+          <li>Place them on white, Ground or Mist. On navy, put them in a light circle, like a stage light; otherwise Adam's navy trousers disappear.</li>
+          <li>Flat shapes with one shadow tone. No gradients or drop shadows, only a soft ellipse on the floor. No outlines, except the thin Silver 300 edge of Adam's white shirt.</li>
+          <li>The Soft Blue brush line moves with them: it traces a step, a jump, or crosses out an excuse.</li>
+          <li>Names: Maya and Adam · <span lang="he" dir="rtl">מאיה ואדם</span> · <span lang="ru">Майя и Адам</span>.</li>
+        </ul>
+      </div>
+    </section>
+
+    {CHARACTERS.map((c) => (
+      <section class="page page-body">
+        <h3 class="sub ch-name">{c.name}, {c.age} · <span lang="he" dir="rtl">{c.he}</span> · <span lang="ru">{c.ru}</span></h3>
+        <div class="ch">
+          <div class="ch__text">
+            <dl>
+              <dt>Who</dt><dd>{c.who}</dd>
+              <dt>Character</dt><dd>{c.character}</dd>
+              <dt>How {c.id === 'maya' ? 'she' : 'he'} moves</dt><dd>{c.moves}</dd>
+              <dt>Recognized by</dt><dd>{c.marks}</dd>
+              <dt>Line</dt><dd>"{c.line.en}"<br /><span lang="he" dir="rtl">״{c.line.he}״</span><br /><span lang="ru">«{c.line.ru}»</span></dd>
+            </dl>
+            <ul class="ch__colors">
+              {c.colors.map(([n, hex]) => <li><i style={`background:${hex}`}></i><span>{n}<br /><code>{hex}</code></span></li>)}
+            </ul>
+          </div>
+          <div class="ch__art">
+            <div class="ch__poses">
+              {c.poses.map(([f, label]) => <figure><img src={`${CH}${f}.svg`} alt={`${c.name}: ${label}`} /><figcaption>{label}</figcaption></figure>)}
+            </div>
+            <div class="ch__faces">
+              {c.faces.map(([f, label]) => <figure><img src={`${CH}${c.id}-face-${f}.svg`} alt={`${c.name}: ${label}`} /><figcaption>{label}</figcaption></figure>)}
+            </div>
+          </div>
+        </div>
+      </section>
+    ))}
+
+    <!-- 8. Print -->
     <section id="print" class="page page-body">
-      <header class="sec-head"><span class="sec-num">07</span><h2>Print</h2></header>
+      <header class="sec-head"><span class="sec-num">08</span><h2>Print</h2></header>
       <h3 class="sub">Every print job</h3>
       <table class="specs">
         <tbody>
@@ -567,9 +644,9 @@ const ROLL = 'M4 26 C 90 8, 170 34, 250 22 S 420 6, 500 20 S 575 30, 596 14';
       </div>
     </section>
 
-    <!-- 8. Files -->
+    <!-- 9. Files -->
     <section id="files" class="page page-body">
-      <header class="sec-head"><span class="sec-num">08</span><h2>Files &amp; contacts</h2></header>
+      <header class="sec-head"><span class="sec-num">09</span><h2>Files &amp; contacts</h2></header>
       <p class="lead">
         Every logo comes as <strong>SVG</strong> (vector, for web and designers), <strong>PDF</strong> (vector, for printers) and{' '}
         <strong>PNG</strong> (2000 px, transparent, for Word, Canva and social). <a href="/brand/etude-logo-pack.zip">Download everything as one ZIP</a>.
@@ -580,6 +657,16 @@ const ROLL = 'M4 26 C 90 8, 170 34, 250 22 S 420 6, 500 20 S 575 30, 596 14';
             <span class:list={['file-thumb', { 'file-thumb--dark': v.endsWith('-white') }]}><img src={`${L}${v}.svg`} alt="" loading="lazy" /></span>
             <code>{v}</code>
             <span class="file-links">{formats(v).map((ext) => <a href={`${L}${v}.${ext}`} download>{ext.toUpperCase()}</a>)}</span>
+          </div>
+        ))}
+      </div>
+      <h3 class="sub">Characters</h3>
+      <div class="files">
+        {characterFiles.map((v) => (
+          <div class="file-row">
+            <span class="file-thumb"><img src={`${CH}${v}.svg`} alt="" loading="lazy" /></span>
+            <code>{v}</code>
+            <span class="file-links">{['svg', 'png'].map((ext) => <a href={`${CH}${v}.${ext}`} download>{ext.toUpperCase()}</a>)}</span>
           </div>
         ))}
       </div>
@@ -715,6 +802,25 @@ const ROLL = 'M4 26 C 90 8, 170 34, 250 22 S 420 6, 500 20 S 575 30, 596 14';
   .gx--mono { aspect-ratio: 16 / 9; background: var(--color-navy-900); }
   .gx--mono img { position: absolute; width: 70%; right: -14%; bottom: -30%; opacity: 0.1; }
 
+  /* Characters */
+  .ch-intro { display: grid; grid-template-columns: 1fr 1.1fr; gap: var(--space-md); align-items: center; margin-top: var(--space-md); }
+  .ch-stage { background: radial-gradient(circle closest-side at 50% 50%, var(--color-blue-100) 0 98%, var(--color-navy-900) 99%); border-radius: var(--radius-md); aspect-ratio: 1; position: relative; overflow: hidden; }
+  .ch-stage img { position: absolute; inset: 12%; width: 76%; height: 76%; object-fit: contain; }
+  .ch-name { font-size: 1.5rem; margin-top: 0; }
+  .ch { display: grid; grid-template-columns: 1fr 2fr; gap: var(--space-md); }
+  .ch__text dl { margin: 0; }
+  .ch__text dt { font-weight: 700; font-size: 0.85rem; color: var(--color-blue-600); }
+  .ch__text dd { margin: 0 0 0.7rem; font-size: 0.95rem; color: var(--color-ink); }
+  .ch__colors { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; font-size: 0.8rem; }
+  .ch__colors li { display: flex; gap: 0.5rem; align-items: center; }
+  .ch__colors i { flex: none; width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--color-line); }
+  .ch__art { background: var(--color-blue-100); border-radius: var(--radius-md); padding: var(--space-sm); }
+  .ch__poses { display: flex; justify-content: space-around; gap: var(--space-xs); }
+  .ch__poses img { height: 370px; width: auto; max-width: 100%; object-fit: contain; }
+  .ch__faces { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-xs); background: #fff; border-radius: var(--radius-md); padding: var(--space-xs); margin-top: var(--space-sm); }
+  .ch__faces img { height: 110px; margin-inline: auto; }
+  .ch figcaption { text-align: center; font-size: 0.82rem; color: var(--color-ink); }
+
   /* Mockups */
   .mock-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: var(--space-md); align-items: start; }
   .mock > div { background: var(--color-silver-100); border-radius: var(--radius-md); padding: var(--space-md); display: grid; place-items: center; min-height: 300px; }
@@ -775,7 +881,7 @@ const ROLL = 'M4 26 C 90 8, 170 34, 250 22 S 420 6, 500 20 S 575 30, 596 14';
   .file-links { display: flex; gap: 0.5rem; font-weight: 600; font-size: 0.78rem; }
 
   @media screen and (max-width: 880px) {
-    .primary, .two, .grid3, .type-grid, .gx-wide, .two-col { grid-template-columns: 1fr; }
+    .primary, .two, .grid3, .type-grid, .gx-wide, .two-col, .ch-intro, .ch { grid-template-columns: 1fr; }
     .grid4, .dials { grid-template-columns: 1fr 1fr; }
     .donts, .swatches, .photos { grid-template-columns: repeat(3, 1fr); }
     .hier > div { grid-template-columns: 1fr; }
@@ -785,6 +891,8 @@ const ROLL = 'M4 26 C 90 8, 170 34, 250 22 S 420 6, 500 20 S 575 30, 596 14';
     .langs { font-size: 0.8rem; display: block; overflow-x: auto; }
     .spec__sample, .gx--stroke p { white-space: normal; }
     .m-card { width: 100%; }
+    .ch__poses { flex-direction: column; align-items: center; }
+    .ch__faces { grid-template-columns: 1fr 1fr; }
     .m-cards, .m-tees, .m-medals { grid-template-columns: 1fr; }
   }
 
