@@ -25,89 +25,16 @@
       "seconds": 20
     },
     {
-      "id": "classes-he-horizontal",
-      "type": "video",
-      "on": true,
-      "turn": true,
-      "langs": [
-        "he"
-      ],
-      "src": "/display/ads/classes-he-horizontal.mp4"
-    },
-    {
-      "id": "classes-ru-horizontal",
-      "type": "video",
-      "on": true,
-      "turn": true,
-      "langs": [
-        "ru"
-      ],
-      "src": "/display/ads/classes-ru-horizontal.mp4"
-    },
-    {
-      "id": "party-he-horizontal",
-      "type": "video",
-      "on": true,
-      "turn": true,
-      "langs": [
-        "he"
-      ],
-      "src": "/display/ads/party-he-horizontal.mp4"
-    },
-    {
-      "id": "party-ru-horizontal",
-      "type": "video",
-      "on": true,
-      "turn": true,
-      "langs": [
-        "ru"
-      ],
-      "src": "/display/ads/party-ru-horizontal.mp4"
-    },
-    {
-      "id": "rental-he-horizontal",
-      "type": "video",
-      "on": true,
-      "turn": true,
-      "langs": [
-        "he"
-      ],
-      "src": "/display/ads/rental-he-horizontal.mp4"
-    },
-    {
-      "id": "rental-ru-horizontal",
-      "type": "video",
-      "on": true,
-      "turn": true,
-      "langs": [
-        "ru"
-      ],
-      "src": "/display/ads/rental-ru-horizontal.mp4"
-    },
-    {
-      "id": "teaser-he-landscape",
-      "type": "video",
-      "on": true,
-      "turn": true,
-      "langs": [
-        "he"
-      ],
-      "src": "/display/ads/teaser-he-landscape.mp4"
-    },
-    {
-      "id": "teaser-ru-landscape",
-      "type": "video",
-      "on": true,
-      "turn": true,
-      "langs": [
-        "ru"
-      ],
-      "src": "/display/ads/teaser-ru-landscape.mp4"
-    },
-    {
       "id": "news",
       "type": "news",
       "on": true,
+      "seconds": 15
+    },
+    {
+      "id": "review",
+      "type": "review",
+      "on": true,
+      "turn": true,
       "seconds": 15
     },
     {
@@ -118,11 +45,21 @@
       "seconds": 15
     },
     {
-      "id": "review",
-      "type": "review",
+      "id": "custom-my7hjisv",
+      "type": "custom",
       "on": true,
-      "turn": true,
-      "seconds": 15
+      "seconds": 15,
+      "title": {
+        "he": "!TEST!",
+        "ru": "!TEST!",
+        "en": "!TEST!"
+      },
+      "text": {
+        "he": "Lorem Ipsum Sit Odolor Amet",
+        "ru": "Lorem Ipsum Sit Odolor Amet",
+        "en": "Lorem Ipsum Sit Odolor Amet"
+      },
+      "link": "https://google.com"
     }
   ]
 }
