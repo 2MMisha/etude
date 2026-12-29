@@ -29,6 +29,15 @@ export interface SlideConfig {
   link?: string;
 }
 
+/** "Show only this": one slide instead of the whole list, until a moment (ISO) or until it is taken off. */
+export interface OnlySlide { id: string; until?: string }
+/** The slide shown alone now, if any: also one that is off the TV or past its last day. */
+export function onlyNow<T extends SlideConfig>(slides: T[], only: OnlySlide | undefined, now: Date): T | undefined {
+  if (!only || (only.until && new Date(only.until) <= now)) return undefined;
+  const s = slides.find((x) => x.id === only.id);
+  return s && { ...s, on: true, turn: undefined, until: undefined };
+}
+
 /** The file a video plays in this language's block. */
 export const videoFile = (s: SlideConfig, lang: Lang) => (s.files ? s.files[lang] : s.src);
 

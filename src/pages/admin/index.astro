@@ -159,6 +159,15 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       .tv-tile.joins:not(.joined)::after { content: 'in turn'; position: absolute; left: 0; bottom: calc(100% + 0.55rem); font-size: 0.7rem; line-height: 1; color: var(--color-blue-600); font-weight: 700; }
       .tv-tile.ins-before { box-shadow: -6px 0 0 var(--color-blue-600); }
       .tv-tile.ins-after { box-shadow: 6px 0 0 var(--color-blue-600); }
+      /* "Show only this": the one that is on, the rest waiting. */
+      .tv-only { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; margin-block-start: 0.8rem; padding: 0.5rem 0.6rem 0.5rem 1rem; border-radius: var(--radius-sm); background: var(--color-navy-900); color: #fff; font-size: 0.9rem; }
+      #tvSection .tv-only button { background: #fff; color: var(--color-navy-900); font-weight: 600; }
+      .alone .tv-tile:not(.only) :is(.tv-shot, .tv-cap) { opacity: 0.35; }
+      .alone .tv-tile.only :is(.tv-shot, .tv-cap) { opacity: 1; }
+      .alone .tv-tile.only .tv-shot { outline: 3px solid var(--color-blue-600); outline-offset: 2px; }
+      #tvSection .tv-alone { gap: 0.5rem; }
+      #tvSection .tv-alone button { font-weight: 600; color: var(--color-blue-600); }
+      .tv-alone select { min-height: 40px; padding: 0 0.5rem; border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface); font: inherit; font-size: 0.9rem; }
       .tv-empty { grid-column: 1 / -1; margin: 0; font-size: 0.9rem; color: var(--color-ink-soft); }
       .tv-add { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-inline-start: auto; }
       #tvSection .tv-add button { display: flex; align-items: center; gap: 0.3rem; color: var(--color-blue-600); font-weight: 600; }
@@ -711,6 +720,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
           <p class="tv-sub">Drag to reorder, click to edit, tick the corner to change several at once. Plays in Hebrew, then Russian, then English.</p>
           <p class="status-msg" id="tvStatus"></p>
           <div id="tvMain" hidden>
+            <div class="tv-only" id="tvOnly" hidden><strong id="tvOnlyText"></strong><button type="button" class="btn-mini" id="tvOnlyOff">Show everything again</button></div>
             <div id="tvBoard" class="tv-grid"></div>
             <div id="tvShelf" class="tv-shelf">
               <h3>Not on the TV</h3>
@@ -1846,6 +1856,8 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       let tvSlides = []; // those on the TV first, then the shelf
       let tvFile = null; // the slides as they are in the repository (null until loaded)
       let tvSaved = ''; // what tvOut() gives when nothing is changed
+      let tvOnly = null; // { id, until? }: the one slide shown instead of all, see onlyNow() in displaySlides.ts
+      let tvFileOnly = null; // as it is in the repository
       let tvSha = null; // of display.json as loaded: a different one on the branch means someone else saved
       let tvPromo = null; // the built /data/display.json: the news picture and the QR codes for the shots
       let tvDragged = null;
@@ -1923,7 +1935,9 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
           return o;
         });
       }
-      const tvDirty = () => !!tvFile && JSON.stringify(tvOut()) !== tvSaved;
+      const tvDirty = () => !!tvFile && (JSON.stringify(tvOut()) !== tvSaved || JSON.stringify(tvAlone()) !== JSON.stringify(tvFileOnly));
+      /** The "show only this" in force now; an ended one, or of a deleted slide, is none. */
+      const tvAlone = () => (tvOnly && (!tvOnly.until || new Date(tvOnly.until) > new Date()) && tvSlides.some((s) => s.id === tvOnly.id) ? tvOnly : null);
       window.addEventListener('beforeunload', (e) => {
         if (tvDirty()) e.preventDefault();
       });
@@ -1968,9 +1982,12 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         try {
           const file = await ghGetFile(TV_PATH);
           if (!file) throw new Error(`${TV_PATH} is not in the repository.`);
-          tvFile = JSON.parse(file.content).slides;
+          const { slides, only } = JSON.parse(file.content);
+          tvFile = slides;
+          tvOnly = only || null;
           tvSha = file.sha;
           tvFromFile(tvFile);
+          tvFileOnly = tvAlone();
           $('tvStatus').textContent = '';
           $('tvStatus').className = 'status-msg';
           $('tvMain').hidden = $('tvAdd').hidden = false;
@@ -2044,7 +2061,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         tvSetHtml(tile.querySelector('.tv-cap'), `<span dir="auto">${escAttr(tvName(s))}</span><small>${seconds}</small>`);
         const joins = !!list[i + 1]?.joined;
         const selected = tvSelected.has(s);
-        tile.className = `tv-tile${s.joined ? ' joined' : ''}${joins ? ' joins' : ''}${selected ? ' selected' : ''}${ended ? ' ended' : ''}`;
+        tile.className = `tv-tile${s.joined ? ' joined' : ''}${joins ? ' joins' : ''}${selected ? ' selected' : ''}${ended ? ' ended' : ''}${tvAlone()?.id === s.id ? ' only' : ''}`;
         const [open, tick] = tile.children;
         open.setAttribute('aria-label', [
           tvName(s),
@@ -2080,9 +2097,39 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         $('tvOff').replaceChildren(...tvOff().map(tvTile));
         $('tvShelf').classList.toggle('empty', !tvOff().length);
         $('tvMain').classList.toggle('selecting', tvSelected.size > 0);
+        const only = tvAlone();
+        const alone = tvSlides.find((s) => s.id === only?.id);
+        $('tvMain').classList.toggle('alone', !!alone);
+        $('tvOnly').hidden = !alone;
+        if (alone) $('tvOnlyText').textContent = `Only "${tvName(alone)}" is on the TV${only.until ? ` until ${tvWhen(only.until)}` : ''}.`;
         focused?.focus({ preventScroll: true });
         tvBar();
       }
+
+      /** 18:30, with the day when it is not today. */
+      function tvWhen(iso) {
+        const d = new Date(iso);
+        const day = d.toDateString() === new Date().toDateString() ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) + ', ';
+        return day + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      }
+      /** Shows one slide alone (null: all again) and publishes it at once, with no Save. */
+      function tvShowOnly(only, s) {
+        if (tvBusy) return alert('Wait until the current save is finished.');
+        const others = (slides) => JSON.stringify(slides.filter((x) => x.id !== s?.id));
+        if (others(tvOut()) !== others(JSON.parse(tvSaved)) && !confirm('Your other unsaved changes will be saved too. Go on?')) return;
+        tvOnly = only;
+        tvSelected.clear();
+        if ($('tvDlg').open) $('tvDlg').close();
+        tvChanged();
+        saveDisplay();
+      }
+      $('tvOnlyOff').addEventListener('click', () => tvShowOnly(null));
+      setInterval(() => {
+        if (tvFileOnly?.until && new Date(tvFileOnly.until) <= new Date()) {
+          tvFileOnly = null; // ended by itself, on the TV too: nothing to save
+          tvDraw();
+        }
+      }, 30000);
 
       // The floating bar: what to do with the selection, or whether there is something to save.
       function tvBar() {
@@ -2115,6 +2162,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       }
       $('tvDiscard').addEventListener('click', () => {
         if (!confirm('Discard the changes made since the last save?')) return;
+        tvOnly = tvFileOnly;
         tvFromFile(tvFile);
         [...tvFiles.keys()].forEach(tvForget);
         tvMsg = ['', ''];
@@ -2468,6 +2516,10 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
             <div class="tv-row">${button('picture', s.image ? 'Replace picture' : 'Add picture')}${s.image ? button('nopicture', 'Remove', 'danger', 'aria-label="Remove the picture"') : ''}</div>
             <label class="tv-field">Link, shown as a QR code<input type="url" data-k="link" placeholder="https://" value="${escAttr(s.link)}" /></label>
             ${error('link')}${until}` : ''}`;
+        // Something that can be shown at any moment, not a holiday or a birthday.
+        const only = s.type === 'holiday' || s.type === 'birthday' ? '' : tvAlone()?.id === s.id
+          ? `<div class="tv-row tv-alone"><strong>Only this is on the TV${tvOnly.until ? ` until ${tvWhen(tvOnly.until)}` : ''}</strong>${button('all', 'Show everything again')}</div>`
+          : `<div class="tv-row tv-alone">${button('only', 'Show only this')}<select data-k="howlong" aria-label="For how long"><option value="">until I turn it off</option><option value="1">for 1 hour</option><option value="3">for 3 hours</option><option value="day">until the end of today</option></select></div>`;
         const foot =
           button('left', '‹', '', `aria-label="Move one place earlier" ${i === 0 ? 'disabled' : ''}`) +
           button('right', '›', '', `aria-label="Move one place later" ${i === list.length - 1 ? 'disabled' : ''}`) +
@@ -2476,7 +2528,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
           button('close', 'Done', 'primary');
         tvSetHtml($('tvDlgTabs'), video ? tabs : '');
         tvDlgShot();
-        tvSetHtml($('tvDlgForm'), form);
+        tvSetHtml($('tvDlgForm'), only + form);
         tvSetHtml($('tvDlgFoot'), foot);
         if (focused) ($('tvDlg').querySelector(`[data-k="${focused}"]:not(:disabled)`) || $('tvDlgFoot').querySelector('button:not(:disabled)')).focus();
       }
@@ -2520,6 +2572,13 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         } else if (act === 'left' || act === 'right') {
           const i = (s.on ? tvOn() : tvOff()).indexOf(s);
           tvPlace(s, s.on, act === 'left' ? i - 1 : i + 1);
+        } else if (act === 'all') return tvShowOnly(null, s);
+        else if (act === 'only') {
+          const c = tvClean(s);
+          if (s.type === 'custom' && !c.title && !c.text && !c.image && !c.link) return alert('This slide is empty. Add a title, a text or a picture first.');
+          const long = $('tvDlg').querySelector('[data-k=howlong]').value;
+          const end = long === 'day' ? new Date().setHours(23, 59, 59, 0) : Date.now() + long * 3600000;
+          return tvShowOnly({ id: s.id, ...(long && { until: new Date(end).toISOString() }) }, s);
         } else if (act === 'off') tvPlace(s, false, tvOff().length);
         else if (act === 'on') tvPlace(s, true, tvOn().length);
         else if (act === 'nopicture' || act === 'novideo') {
@@ -2586,6 +2645,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
           return tvEdit(bad, tvProblem(bad));
         }
         const slides = tvOut(); // a snapshot: edits made while saving stay unsaved
+        const only = tvAlone();
         tvBusy = true;
         try {
           const added = tvRefs(slides).filter((p) => tvFiles.has(p) && !tvFiles.get(p).saved);
@@ -2602,7 +2662,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
             }
           }
           tvSay('Saving…', 'pending');
-          const json = JSON.stringify({ slides }, null, 2) + '\n';
+          const json = JSON.stringify({ ...(only && { only }), slides }, null, 2) + '\n';
           const jsonSha = (await tvPost('git/blobs', { content: b64Encode(json), encoding: 'base64' })).sha;
           const removed = tvRefs(tvFile).filter((p) => !tvRefs(slides).includes(p));
           for (let attempt = 0; ; attempt++) {
@@ -2630,6 +2690,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
           }
           tvSha = jsonSha;
           tvFile = slides;
+          tvFileOnly = only;
           tvSaved = JSON.stringify(slides);
           added.forEach((p) => (tvFiles.get(p).saved = true));
           const done = 'Saved. The TV shows it in about 5 minutes.';

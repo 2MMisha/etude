@@ -85,7 +85,7 @@ const promo = await displayPromo();
       import { createClient } from '@supabase/supabase-js';
       import { SUPABASE_URL, SUPABASE_KEY } from '../lib/crmConfig';
       import { iconSvg } from '../lib/holidayIcons';
-      import { blockFor, videoFile, type SlideConfig } from '../lib/displaySlides';
+      import { blockFor, onlyNow, videoFile, type SlideConfig } from '../lib/displaySlides';
       import type { Promo } from '../lib/displayPromo';
 
       type Lang = 'he' | 'en' | 'ru';
@@ -233,21 +233,30 @@ const promo = await displayPromo();
         const memorial = hols.some((h) => h.holiday.mood === 'memorial');
         document.body.classList.toggle('is-memorial', memorial);
         bdayNow = bdayKey(now());
+        aloneId = aloneNow()?.id;
         preloadVideos();
         return playlistOf(round);
       }
 
+      /** The slide /admin/ says to show alone, for now. */
+      let aloneId: string | undefined; // as the playlist was built with
+      const aloneNow = () => (pinnedView ? undefined : onlyNow(PROMO.slides, PROMO.only, now()));
+
       /** The slides of one full round. */
       function playlistOf(round: number): Slide[] {
         const memorial = hols.some((h) => h.holiday.mood === 'memorial');
-        return (pinnedLang ? [pinnedLang] : BLOCK_ORDER).flatMap((lang): Slide[] => {
+        return (pinnedLang ? [pinnedLang] : BLOCK_ORDER).flatMap((lang, nth): Slide[] => {
           if (pinnedView === 'today' || pinnedView === 'week') return [{ kind: pinnedView, lang }];
           // A memorial day: only its slide (logo, date and clock stay), whatever the list says (owner, 2026-12-04); ?view=today|week still pins those.
           if (memorial) return hols.flatMap((h, n): Slide[] => (h.holiday.mood === 'memorial' ? [{ kind: 'holiday', n, lang }] : []));
+          // "Show only this" in /admin/: that slide alone; a bare picture stands still, without a change of language.
+          const alone = aloneNow();
+          if (alone && nth && pictureOnly(alone)) return [];
           // ?view=promo: every switched-on promo slide and every news post, for checking layouts.
           const all = pinnedView === 'promo';
-          let block = blockFor(all ? PROMO.slides.map((s) => ({ ...s, turn: false })) : PROMO.slides, lang, round, ymd(now()));
-          if (all) block = block.filter((c) => c.type !== 'today' && c.type !== 'week');
+          let block = blockFor(alone ? [alone] : all ? PROMO.slides.map((s) => ({ ...s, turn: false })) : PROMO.slides, lang, round, ymd(now()));
+          if (alone) block = pictureOnly(alone) ? [alone] : block;
+          else if (all) block = block.filter((c) => c.type !== 'today' && c.type !== 'week');
           else if (promoOff) block = block.filter((c) => ['today', 'week', 'holiday', 'birthday'].includes(c.type));
           return block.flatMap((c): Slide[] => {
             const base = { lang, seconds: c.seconds };
@@ -268,20 +277,20 @@ const promo = await displayPromo();
 
       // Not now: a promo slide during a rental-only stretch, a video not downloaded yet.
       const skipped = (s: Slide) =>
-        (isPromo(s) && s.kind !== 'holiday' && s.kind !== 'birthday' && pinnedView !== 'promo' && rentalsNow(now()).length > 0) ||
+        (isPromo(s) && s.kind !== 'holiday' && s.kind !== 'birthday' && pinnedView !== 'promo' && !aloneNow() && rentalsNow(now()).length > 0) ||
         (s.kind === 'video' && !clips.has(s.src));
 
       function nextSlide() {
         clearTimeout(slideTimer);
         slideAt++;
-        // A new list, or a holiday starting or ending (at sunset), starts a new playlist at once.
-        if (slides.length && (fresh || holKey(holidaysAt(now())) !== holKey(hols) || bdayKey(now()) !== bdayNow)) slideAt = slides.length;
+        // A new list, the end of "show only this", or a holiday starting or ending (at sunset), starts a new playlist at once.
+        if (slides.length && (fresh || holKey(holidaysAt(now())) !== holKey(hols) || bdayKey(now()) !== bdayNow || aloneNow()?.id !== aloneId)) slideAt = slides.length;
         for (let built = false; ; slideAt++) {
           if (slideAt >= slides.length) {
             // A whole new list with nothing to show (empty, all off, no video yet):
             // today's classes (or the rental welcome) for a minute, then try again.
             if (built) {
-              slides = [{ kind: 'today', lang: pinnedLang ?? 'he' }];
+              slides = [{ kind: 'today', lang: pinnedLang ?? 'he', seconds: aloneId ? 5 : undefined }]; // a video shown alone: soon downloaded
               slideAt = 0;
               break;
             }
@@ -301,7 +310,7 @@ const promo = await displayPromo();
       const minuteOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
       const slide = () => slides[slideAt];
       const viewFor = (_d: Date) =>
-        isPromo(slide()) ? 'promo' : !pinnedView && rentalsNow(now()).length ? 'rent' : slide()?.kind ?? 'today';
+        isPromo(slide()) ? 'promo' : !pinnedView && !aloneNow() && rentalsNow(now()).length ? 'rent' : slide()?.kind ?? 'today';
       const langFor = (d: Date): Lang =>
         pinnedLang ?? (viewFor(d) === 'rent' ? ROTATION[minuteOf(d) % ROTATION.length] : slide()?.lang ?? 'he');
       let lang: Lang = 'he';

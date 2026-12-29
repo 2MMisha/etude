@@ -1,7 +1,7 @@
 // npm run test:display
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { blockFor } from './displaySlides.ts';
+import { blockFor, onlyNow } from './displaySlides.ts';
 
 const s = (id, more = {}) => ({ id, type: 'custom', on: true, ...more });
 const ids = (list, lang, round, today) => blockFor(list, lang, round, today).map((x) => x.id).join(' ');
@@ -29,6 +29,13 @@ assert.equal(ids(vids, 'he', 1, '2027-01-09'), 'z'); // the language without a f
 assert.equal(ids(vids, 'he', 1, '2027-01-10'), 'x');
 assert.equal(ids(vids, 'en', 0), '');
 assert.equal(ids([], 'he', 0), '');
+const at = new Date('2027-01-10T18:00:00Z');
+const alone = (only) => onlyNow([s('a'), s('b', { on: false, until: '2027-01-01' })], only, at);
+assert.equal(ids([alone({ id: 'b' })], 'he', 0, '2027-01-10'), 'b'); // off the TV and ended, still shown
+assert.equal(alone({ id: 'b', until: '2027-01-10T18:00:01Z' })?.id, 'b');
+assert.equal(alone({ id: 'b', until: '2027-01-10T18:00:00Z' }), undefined);
+assert.equal(alone({ id: 'gone' }), undefined);
+assert.equal(alone(undefined), undefined);
 
 // The saved list: known types, unique ids, every video there.
 const { slides } = JSON.parse(readFileSync('src/data/display.json', 'utf8'));

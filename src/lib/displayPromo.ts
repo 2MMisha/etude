@@ -5,7 +5,7 @@ import data from '../data/display.json';
 import { getPublishedNews } from './news';
 import { excerpt } from './richText';
 import { SITE } from './site';
-import type { SlideConfig } from './displaySlides';
+import type { OnlySlide, SlideConfig } from './displaySlides';
 
 const GOOGLE_REVIEW_URL = 'https://g.page/r/CeBxKXmKBI4FEAE/review';
 const qr = (url: string) => QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
@@ -32,6 +32,7 @@ export async function displayPromo() {
     )
   );
   return {
+    only: (data as { only?: OnlySlide }).only,
     slides,
     news,
     instagram: { qr: await qr(SITE.social.instagram), handle: SITE.social.instagram.replace(/^https?:\/\/(www\.)?instagram\.com\/|\/$/g, '') },
