@@ -3,64 +3,71 @@
     {
       "id": "today",
       "type": "today",
-      "on": false,
+      "on": true,
       "seconds": 60
     },
     {
       "id": "week",
       "type": "week",
-      "on": false,
+      "on": true,
       "seconds": 60
     },
     {
       "id": "holiday",
       "type": "holiday",
-      "on": false,
+      "on": true,
       "seconds": 20
     },
     {
       "id": "birthday",
       "type": "birthday",
-      "on": false,
+      "on": true,
       "seconds": 20
     },
     {
       "id": "news",
       "type": "news",
-      "on": false,
-      "seconds": 15
-    },
-    {
-      "id": "custom-my7hjisv",
-      "type": "custom",
       "on": true,
-      "seconds": 15,
-      "title": {
-        "he": "!TEST!",
-        "ru": "!TEST!",
-        "en": "!TEST!"
-      },
-      "text": {
-        "he": "Lorem Ipsum Sit Odolor Amet",
-        "ru": "Lorem Ipsum Sit Odolor Amet",
-        "en": "Lorem Ipsum Sit Odolor Amet"
-      },
-      "link": "https://google.com",
-      "turn": true
+      "seconds": 15
     },
     {
       "id": "review",
       "type": "review",
-      "on": false,
-      "turn": true,
+      "on": true,
       "seconds": 15
     },
     {
       "id": "instagram",
       "type": "instagram",
-      "on": false,
-      "turn": true,
+      "on": true,
       "seconds": 15
+    },
+    {
+      "id": "10-8-9",
+      "type": "video",
+      "on": true,
+      "src": "/display/ads/10-8-9-my801a58.mp4",
+      "langs": [
+        "he"
+      ]
+    },
+    {
+      "id": "10-8-9-2",
+      "type": "video",
+      "on": true,
+      "src": "/display/ads/10-8-9-my801tl7.mp4",
+      "langs": [
+        "ru"
+      ]
+    },
+    {
+      "id": "10-8-9-3",
+      "type": "video",
+      "on": true,
+      "src": "/display/ads/10-8-9-my8032vw.mp4",
+      "langs": [
+        "en"
+      ]
     }
   ]
 }
