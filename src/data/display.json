@@ -3,31 +3,31 @@
     {
       "id": "today",
       "type": "today",
-      "on": true,
+      "on": false,
       "seconds": 60
     },
     {
       "id": "week",
       "type": "week",
-      "on": true,
+      "on": false,
       "seconds": 60
     },
     {
       "id": "holiday",
       "type": "holiday",
-      "on": true,
+      "on": false,
       "seconds": 20
     },
     {
       "id": "birthday",
       "type": "birthday",
-      "on": true,
+      "on": false,
       "seconds": 20
     },
     {
       "id": "news",
       "type": "news",
-      "on": true,
+      "on": false,
       "seconds": 15
     },
     {
@@ -51,14 +51,14 @@
     {
       "id": "review",
       "type": "review",
-      "on": true,
+      "on": false,
       "turn": true,
       "seconds": 15
     },
     {
       "id": "instagram",
       "type": "instagram",
-      "on": true,
+      "on": false,
       "turn": true,
       "seconds": 15
     }
