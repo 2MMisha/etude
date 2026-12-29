@@ -43,31 +43,269 @@
       "seconds": 15
     },
     {
-      "id": "10-8-9",
+      "id": "ad-10-january-parties",
       "type": "video",
       "on": true,
-      "src": "/display/ads/10-8-9-my801a58.mp4",
-      "langs": [
-        "he"
-      ]
+      "name": "Ролик 10 Праздники 8 и 9 января",
+      "files": {
+        "he": "/display/ads/10-8-9-my801a58.mp4",
+        "ru": "/display/ads/10-8-9-my801tl7.mp4",
+        "en": "/display/ads/10-8-9-my8032vw.mp4"
+      },
+      "until": "2027-01-09"
     },
     {
-      "id": "10-8-9-2",
+      "id": "ad-01-hall-rental",
       "type": "video",
       "on": true,
-      "src": "/display/ads/10-8-9-my801tl7.mp4",
-      "langs": [
-        "ru"
-      ]
+      "turn": "1",
+      "name": "Ролик 01 Аренда залов",
+      "files": {
+        "he": "/display/ads/ad-01-hall-rental-he.mp4",
+        "ru": "/display/ads/ad-01-hall-rental-ru.mp4",
+        "en": "/display/ads/ad-01-hall-rental-en.mp4"
+      }
     },
     {
-      "id": "10-8-9-3",
+      "id": "ad-02-hobby-groups",
       "type": "video",
       "on": true,
-      "src": "/display/ads/10-8-9-my8032vw.mp4",
-      "langs": [
-        "en"
-      ]
+      "turn": "1",
+      "name": "Ролик 02 Хобби-группы 18+",
+      "files": {
+        "he": "/display/ads/ad-02-hobby-groups-he.mp4",
+        "ru": "/display/ads/ad-02-hobby-groups-ru.mp4",
+        "en": "/display/ads/ad-02-hobby-groups-en.mp4"
+      }
+    },
+    {
+      "id": "ad-03-kids-groups",
+      "type": "video",
+      "on": true,
+      "turn": "1",
+      "name": "Ролик 03 Детские группы",
+      "files": {
+        "he": "/display/ads/ad-03-kids-groups-he.mp4",
+        "ru": "/display/ads/ad-03-kids-groups-ru.mp4",
+        "en": "/display/ads/ad-03-kids-groups-en.mp4"
+      }
+    },
+    {
+      "id": "ad-04-studio",
+      "type": "video",
+      "on": true,
+      "turn": "1",
+      "name": "Ролик 04 Реклама студии",
+      "files": {
+        "he": "/display/ads/ad-04-studio-he.mp4",
+        "ru": "/display/ads/ad-04-studio-ru.mp4",
+        "en": "/display/ads/ad-04-studio-en.mp4"
+      }
+    },
+    {
+      "id": "ad-05-first-class",
+      "type": "video",
+      "on": true,
+      "turn": "1",
+      "name": "Ролик 05 Первое занятие",
+      "files": {
+        "he": "/display/ads/ad-05-first-class-he.mp4",
+        "ru": "/display/ads/ad-05-first-class-ru.mp4",
+        "en": "/display/ads/ad-05-first-class-en.mp4"
+      }
+    },
+    {
+      "id": "ad-06-boys-dance",
+      "type": "video",
+      "on": true,
+      "turn": "1",
+      "name": "Ролик 06 Мальчики танцуют",
+      "files": {
+        "he": "/display/ads/ad-06-boys-dance-he.mp4",
+        "ru": "/display/ads/ad-06-boys-dance-ru.mp4",
+        "en": "/display/ads/ad-06-boys-dance-en.mp4"
+      }
+    },
+    {
+      "id": "ad-07-olim",
+      "type": "video",
+      "on": true,
+      "turn": "1",
+      "name": "Ролик 07 Репатриантам",
+      "files": {
+        "ru": "/display/ads/ad-07-olim-ru.mp4",
+        "en": "/display/ads/ad-07-olim-en.mp4"
+      }
+    },
+    {
+      "id": "ad-08-birthday-party",
+      "type": "video",
+      "on": true,
+      "turn": "1",
+      "name": "Ролик 08 День рождения или девичник",
+      "files": {
+        "he": "/display/ads/ad-08-birthday-party-he.mp4",
+        "ru": "/display/ads/ad-08-birthday-party-ru.mp4",
+        "en": "/display/ads/ad-08-birthday-party-en.mp4"
+      }
+    },
+    {
+      "id": "ad-09-wedding-dance",
+      "type": "video",
+      "on": true,
+      "turn": "1",
+      "name": "Ролик 09 Свадебный танец",
+      "files": {
+        "he": "/display/ads/ad-09-wedding-dance-he.mp4",
+        "ru": "/display/ads/ad-09-wedding-dance-ru.mp4",
+        "en": "/display/ads/ad-09-wedding-dance-en.mp4"
+      }
+    },
+    {
+      "id": "ad-11a-way-from-rothschild",
+      "type": "video",
+      "on": true,
+      "turn": "1",
+      "name": "Ролик 11А Как нас найти, от Ротшильд",
+      "files": {
+        "he": "/display/ads/ad-11a-way-from-rothschild-he.mp4",
+        "ru": "/display/ads/ad-11a-way-from-rothschild-ru.mp4",
+        "en": "/display/ads/ad-11a-way-from-rothschild-en.mp4"
+      }
+    },
+    {
+      "id": "ad-11b-way-from-greenboim",
+      "type": "video",
+      "on": true,
+      "turn": "1",
+      "name": "Ролик 11Б Как нас найти, от Гринбойм",
+      "files": {
+        "he": "/display/ads/ad-11b-way-from-greenboim-he.mp4",
+        "ru": "/display/ads/ad-11b-way-from-greenboim-ru.mp4",
+        "en": "/display/ads/ad-11b-way-from-greenboim-en.mp4"
+      }
+    },
+    {
+      "id": "ad-12-teens",
+      "type": "video",
+      "on": true,
+      "turn": "1",
+      "name": "Ролик 12 Подростки 10-15",
+      "files": {
+        "he": "/display/ads/ad-12-teens-he.mp4",
+        "ru": "/display/ads/ad-12-teens-ru.mp4",
+        "en": "/display/ads/ad-12-teens-en.mp4"
+      }
+    },
+    {
+      "id": "story-01-maya",
+      "type": "video",
+      "on": true,
+      "turn": "2",
+      "name": "Знакомьтесь 1 Майя",
+      "files": {
+        "he": "/display/ads/story-01-maya-he.mp4",
+        "ru": "/display/ads/story-01-maya-ru.mp4"
+      }
+    },
+    {
+      "id": "story-02-adam",
+      "type": "video",
+      "on": true,
+      "turn": "2",
+      "name": "Знакомьтесь 2 Адам",
+      "files": {
+        "he": "/display/ads/story-02-adam-he.mp4",
+        "ru": "/display/ads/story-02-adam-ru.mp4"
+      }
+    },
+    {
+      "id": "story-03-lia",
+      "type": "video",
+      "on": true,
+      "turn": "2",
+      "name": "Знакомьтесь 3 Лия",
+      "files": {
+        "he": "/display/ads/story-03-lia-he.mp4",
+        "ru": "/display/ads/story-03-lia-ru.mp4"
+      }
+    },
+    {
+      "id": "story-04-dan",
+      "type": "video",
+      "on": true,
+      "turn": "2",
+      "name": "Знакомьтесь 4 Дан",
+      "files": {
+        "he": "/display/ads/story-04-dan-he.mp4",
+        "ru": "/display/ads/story-04-dan-ru.mp4"
+      }
+    },
+    {
+      "id": "story-05-adam-and-trolley",
+      "type": "video",
+      "on": true,
+      "turn": "2",
+      "name": "Серия 05 Адам и тележка",
+      "files": {
+        "he": "/display/ads/story-05-adam-and-trolley-he.mp4",
+        "ru": "/display/ads/story-05-adam-and-trolley-ru.mp4"
+      }
+    },
+    {
+      "id": "story-06-lia-coach",
+      "type": "video",
+      "on": true,
+      "turn": "2",
+      "name": "Серия 06 Лия тренер",
+      "files": {
+        "he": "/display/ads/story-06-lia-coach-he.mp4",
+        "ru": "/display/ads/story-06-lia-coach-ru.mp4"
+      }
+    },
+    {
+      "id": "story-07-dan-and-sock",
+      "type": "video",
+      "on": true,
+      "turn": "2",
+      "name": "Серия 07 Дан ищет носок",
+      "files": {
+        "he": "/display/ads/story-07-dan-and-sock-he.mp4",
+        "ru": "/display/ads/story-07-dan-and-sock-ru.mp4"
+      }
+    },
+    {
+      "id": "story-08-elevator",
+      "type": "video",
+      "on": true,
+      "turn": "2",
+      "name": "Серия 08 Лифт",
+      "files": {
+        "he": "/display/ads/story-08-elevator-he.mp4",
+        "ru": "/display/ads/story-08-elevator-ru.mp4"
+      }
+    },
+    {
+      "id": "story-09-two-left-feet",
+      "type": "video",
+      "on": true,
+      "turn": "2",
+      "name": "Серия 09 Две левые",
+      "files": {
+        "he": "/display/ads/story-09-two-left-feet-he.mp4",
+        "ru": "/display/ads/story-09-two-left-feet-ru.mp4"
+      }
+    },
+    {
+      "id": "story-10-adam-early",
+      "type": "video",
+      "on": true,
+      "turn": "2",
+      "name": "Серия 10 Адам пришёл рано",
+      "files": {
+        "he": "/display/ads/story-10-adam-early-he.mp4",
+        "ru": "/display/ads/story-10-adam-early-ru.mp4"
+      }
     }
   ]
 }

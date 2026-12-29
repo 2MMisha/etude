@@ -8,13 +8,19 @@ export interface SlideConfig {
   type: SlideType;
   /** false = kept in the list, not shown. */
   on: boolean;
-  /** Takes turns: neighbours with this mark form a group, and each block plays the group's next one. */
-  turn?: boolean;
+  /** Takes turns: neighbours with the same mark form a group, and each block plays the group's next one. */
+  turn?: string | boolean;
   /** The languages whose blocks show it; missing = all three. */
   langs?: Lang[];
   /** How long it stays; a video plays to its end instead. */
   seconds?: number;
-  /** video: its file, "/display/ads/name.mp4". */
+  /** video, custom: the last day it is shown, YYYY-MM-DD. */
+  until?: string;
+  /** video: its label in /admin/. */
+  name?: string;
+  /** video: a file per language, "/display/ads/name-he.mp4"; shown in the languages that have one. */
+  files?: Partial<Record<Lang, string>>;
+  /** video, before `files`: one file for the languages in `langs`. */
   src?: string;
   /** custom: an own slide of text and / or a picture, with a link shown as a QR code. */
   title?: Partial<Record<Lang, string>>;
@@ -23,17 +29,23 @@ export interface SlideConfig {
   link?: string;
 }
 
-/** One language's block, in order: slides switched on for it, one of each "takes turns" group (`round` = full playlists played so far). */
-export function blockFor<T extends SlideConfig>(slides: T[], lang: Lang, round: number): T[] {
+/** The file a video plays in this language's block. */
+export const videoFile = (s: SlideConfig, lang: Lang) => (s.files ? s.files[lang] : s.src);
+
+/** One language's block, in order: slides switched on for it, one of each "takes turns" group (`round` = full playlists played so far, `today` = YYYY-MM-DD, for slides with a last day). */
+export function blockFor<T extends SlideConfig>(slides: T[], lang: Lang, round: number, today = ''): T[] {
   const out: T[] = [];
   let group: T[] = [];
+  let mark: SlideConfig['turn'];
   const close = () => {
     if (group.length) out.push(group[round % group.length]);
     group = [];
   };
   for (const s of slides) {
-    if (!s.turn) close(); // also when it is off: what is seen as two groups in /admin/ stays two
-    if (!s.on || (s.langs && !s.langs.includes(lang))) continue;
+    if (!s.turn || s.turn !== mark) close(); // also when it is off: what is seen as two groups in /admin/ stays two
+    mark = s.turn;
+    if (!s.on || (s.langs && !s.langs.includes(lang)) || (s.until && s.until < today)) continue;
+    if (s.type === 'video' && !videoFile(s, lang)) continue;
     if (s.turn) group.push(s);
     else out.push(s);
   }

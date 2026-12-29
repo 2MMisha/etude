@@ -7,6 +7,7 @@ import { SITE } from '../../lib/site';
 import { ADMIN_PASSWORD_SHA256, ADMIN_BRANCH } from '../../lib/adminConfig';
 import QRCode from 'qrcode';
 import { svg } from '../../lib/uiIcons';
+import { iconSvg } from '../../lib/holidayIcons';
 import '../../styles/global.css';
 import '../../styles/week-grid.css';
 
@@ -14,7 +15,7 @@ const REPO_OWNER = SITE.githubOrg;
 const REPO_NAME = SITE.repoName;
 // The students' app link and its QR code (for printing in the studio).
 const APP_URL = `${SITE.siteUrl}/student/`;
-const ICONS = { printer: svg('printer'), key: svg('key'), link: svg('link'), image: svg('image'), grip: svg('grip'), up: svg('up'), down: svg('down') };
+const ICONS = { printer: svg('printer'), key: svg('key'), link: svg('link'), image: svg('image'), qr: svg('qr'), holiday: iconSvg('glasses'), birthday: iconSvg('balloons') + iconSvg('cake') };
 const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: { dark: '#17224a', light: '#ffffff' } });
 ---
 
@@ -116,36 +117,125 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         padding: 0.7rem var(--space-md); box-shadow: 0 -6px 18px rgba(23, 34, 74, 0.08);
       }
 
-      .tv-hint li { margin-block-end: 0.25em; }
-      #tvList { margin-block: var(--space-sm); }
-      .tv-card { min-width: 0; padding: 0.6rem; }
-      .tv-card.turn { border-inline-start: 4px solid var(--color-blue-600); }
-      .tv-card.off .tv-thumb, .tv-card.off .tv-name { opacity: 0.45; }
-      .tv-card.off { background: var(--color-silver-100); }
-      .tv-card.drop-before { box-shadow: 0 -5px 0 var(--color-blue-600); }
-      .tv-card.drop-after { box-shadow: 0 5px 0 var(--color-blue-600); }
-      .tv-grouplabel { font-size: 0.8rem; font-weight: 700; color: var(--color-blue-600); margin-block-end: -0.4rem; }
-      .tv-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-      .tv-grip { cursor: grab; padding: 0.4em 0.1em; color: var(--color-ink-soft); }
-      .tv-thumb { width: 72px; aspect-ratio: 16 / 9; display: grid; place-items: center; background: var(--color-silver-100); border-radius: 4px; overflow: hidden; color: var(--color-ink-soft); }
-      .tv-thumb video, .tv-thumb img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-      .tv-name { flex: 1 1 140px; min-width: 0; display: grid; overflow-wrap: anywhere; font-size: 0.9rem; }
-      .tv-name strong { text-align: start; }
-      .tv-name small { color: var(--color-ink-soft); }
-      .tv-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-inline-start: auto; }
-      .tv-btns .btn-mini { min-height: 2.4rem; min-width: 2.4rem; }
-      .tv-btns .btn-mini:disabled { opacity: 0.35; cursor: default; }
-      .row-card .tv-on, .row-card .tv-checks label { display: inline-flex; align-items: center; margin: 0; }
-      .tv-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; font-size: 0.85rem; }
-      .tv-body { display: grid; gap: 0.6rem; border-block-start: 1px solid var(--color-line); padding-block-start: 0.6rem; }
-      .tv-body > * { min-width: 0; }
-      .tv-body small { display: block; color: var(--color-ink-soft); margin-block: 0.25em; }
-      .tv-body > video, .tv-picture { max-width: 100%; max-height: 260px; border-radius: var(--radius-sm); }
-      .tv-body > video { width: 100%; background: #000; }
-      .tv-picture { display: block; margin-block-end: 0.4em; }
-      .tv-add { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-block-end: var(--space-md); }
-      .tv-add select { flex: 1 1 200px; max-width: 320px; padding: 0.4em; font: inherit; border: 1px solid var(--color-line); border-radius: var(--radius-sm); }
-      .tv-unsaved { font-size: 0.88rem; font-weight: 700; color: #8a5a00; }
+      .gh-access { margin-block-end: var(--space-sm); }
+      .gh-access summary { cursor: pointer; font-size: 0.85rem; color: var(--color-ink-soft); padding-block: 0.6rem; }
+      .gh-access .panel { margin-block: 0.4rem 0; }
+
+      .admin-shell:has(#tvSection:not([hidden])) .tabs { margin-block-end: var(--space-sm); }
+      #tvSection { padding-block-end: 6rem; }
+      #tvSection h2, #tvSection h3 { font-family: var(--font-body); margin: 0; letter-spacing: normal; }
+      #tvSection h2 { font-size: 1.15rem; }
+      #tvSection h3 { font-size: 0.95rem; }
+      #tvSection button { font-family: inherit; color: inherit; }
+      #tvSection .btn-mini { min-height: 40px; min-width: 40px; }
+      #tvSection .btn-mini:is([data-act='close'][aria-label], [data-act='left'], [data-act='right']) { font-size: 1.3rem; line-height: 1; }
+      #tvSection .btn-mini.primary { color: #fff; }
+      #tvSection .btn-mini.danger { color: #b3261e; }
+      #tvSection .btn-mini:disabled { opacity: 0.35; cursor: default; }
+      .tv-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 1rem; }
+      .tv-head a { font-size: 0.9rem; padding-block: 0.6rem; white-space: nowrap; }
+      .tv-sub, .tv-quiet { font-size: 0.85rem; color: var(--color-ink-soft); margin: 0; }
+
+      .tv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2rem 0.8rem; padding-block-start: 1.4rem; align-items: start; }
+      .tv-tile { position: relative; min-width: 0; border-radius: 6px; }
+      #tvSection .tv-open { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; width: 100%; padding: 0; border: 0; border-radius: 6px; background: none; text-align: start; cursor: pointer; }
+      .tv-open:focus-visible, .tv-tick:focus-visible { outline: 3px solid var(--color-blue-500); outline-offset: 2px; }
+      .tv-open:hover .tv-shot { filter: brightness(1.12); }
+      .tv-cap { display: flex; gap: 0.4rem; align-items: baseline; font-size: 0.82rem; }
+      .tv-cap > span { flex: 1; min-width: 0; text-align: left; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .tv-cap small { color: var(--color-ink-soft); white-space: nowrap; }
+      .tv-tick { position: absolute; top: 0; left: 0; width: 40px; height: 40px; padding: 0; border: 0; background: none; cursor: pointer; opacity: 0; }
+      .tv-tick::before { content: ''; position: absolute; inset: 9px; box-sizing: border-box; border: 2px solid #fff; border-radius: 50%; background: rgba(23, 34, 74, 0.3); box-shadow: 0 0 3px rgba(0, 0, 0, 0.5); }
+      .tv-tick[aria-pressed='true']::before { background: var(--color-blue-600); }
+      .tv-tick[aria-pressed='true']::after { content: ''; position: absolute; left: 17px; top: 14px; box-sizing: content-box; width: 5px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; rotate: 45deg; }
+      .tv-tile:hover .tv-tick, .tv-tile:focus-within .tv-tick, .selecting .tv-tick { opacity: 1; }
+      @media (hover: none) { .tv-tick { opacity: 1; } }
+      .tv-tile.selected .tv-shot { outline: 3px solid var(--color-blue-600); outline-offset: 2px; }
+      .tv-tile.ended .tv-shot, .tv-tile.ended .tv-cap { opacity: 0.5; }
+      /* In turn: one line over the group, half of each gap from either side. */
+      .tv-tile.joined::before, .tv-tile.joins::before { content: ''; position: absolute; left: 0; right: 0; top: -0.45rem; height: 3px; background: var(--color-blue-600); }
+      .tv-tile.joined::before { left: -0.4rem; }
+      .tv-tile.joins::before { right: -0.4rem; }
+      .tv-tile.joins:not(.joined)::after { content: 'in turn'; position: absolute; left: 0; bottom: calc(100% + 0.55rem); font-size: 0.7rem; line-height: 1; color: var(--color-blue-600); font-weight: 700; }
+      .tv-tile.ins-before { box-shadow: -6px 0 0 var(--color-blue-600); }
+      .tv-tile.ins-after { box-shadow: 6px 0 0 var(--color-blue-600); }
+      .tv-empty { grid-column: 1 / -1; margin: 0; font-size: 0.9rem; color: var(--color-ink-soft); }
+      .tv-add { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-inline-start: auto; }
+      #tvSection .tv-add button { display: flex; align-items: center; gap: 0.3rem; color: var(--color-blue-600); font-weight: 600; }
+      .tv-shelf { margin-block-start: var(--space-md); border-block-start: 1px solid var(--color-line); padding-block-start: var(--space-sm); }
+      .tv-shelf.empty { display: none; }
+      .dragging .tv-shelf.empty { display: block; }
+      .tv-shelf .tv-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); padding-block-start: 0.6rem; min-height: 4rem; }
+      .tv-shelf .tv-shot, .tv-shelf .tv-cap { opacity: 0.5; }
+      .tv-zone { outline: 2px dashed var(--color-blue-600); outline-offset: 4px; border-radius: 6px; }
+
+      /* A slide in small: the TV's navy, sized in the shot's own width. */
+      .tv-shot { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 6px; container-type: inline-size; color: #fff; background: linear-gradient(135deg, #17224a, #2f4b9b); }
+      .tv-shot video, .tv-shot img:only-child { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+      .tv-tile video { pointer-events: none; }
+      .tv-marks { position: absolute; top: 4px; right: 4px; display: flex; gap: 3px; }
+      .tv-marks b { padding: 0 0.35em; border-radius: 4px; background: #fff; color: var(--color-navy-900); font-size: 0.7rem; font-weight: 700; }
+      .tv-play { position: absolute; left: 7px; bottom: 7px; border-style: solid; border-width: 6px 0 6px 10px; border-color: transparent transparent transparent #fff; filter: drop-shadow(0 0 2px #000); }
+      .sh { position: absolute; inset: 0; display: flex; gap: 5cqw; padding: 7cqw; align-items: center; justify-content: center; }
+      .sh i { display: block; border-radius: 1cqw; background: rgba(255, 255, 255, 0.3); }
+      .sh-col { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 3cqw; min-width: 0; align-self: stretch; }
+      .sh-col i { flex: none; height: 4cqw; }
+      .sh i.sh-card { flex: 1.2; align-self: stretch; background: rgba(255, 255, 255, 0.85); }
+      .sh-week { gap: 2.5cqw; align-items: stretch; }
+      .sh-week .sh-col { justify-content: flex-start; gap: 2cqw; }
+      .sh-week i { height: 9cqw; }
+      .sh-week i:nth-child(even) { height: 6cqw; }
+      .sh-week i:first-child { background: #fff; height: 3cqw; }
+      .sh-icons .hol-icon { width: 22cqw; height: 22cqw; }
+      .sh .sh-media { flex: none; align-self: stretch; width: 45%; height: auto; min-height: 0; object-fit: cover; border-radius: 2cqw; }
+      .sh i.sh-media { background: rgba(255, 255, 255, 0.12); }
+      .sh .sh-media ~ .sh-col { align-self: center; max-height: 100%; overflow: hidden; }
+      .sh-col b { font-size: 9cqw; line-height: 1.15; overflow-wrap: anywhere; }
+      .sh-col span:not(.sh-qr) { font-size: 5cqw; line-height: 1.4; opacity: 0.85; white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+      .sh-center .sh-col { align-items: center; text-align: center; align-self: center; }
+      .sh-qr { display: block; flex: none; width: 28cqw; padding: 1cqw; border-radius: 2cqw; background: #fff; color: var(--color-navy-900); line-height: 0; }
+      .sh-qr svg { display: block; width: 100%; height: auto; }
+      .sh-col .sh-qr { width: 14cqw; }
+      .sh-caption { font-size: 7cqw; font-weight: 700; }
+      .sh-caption em { display: block; font-style: normal; color: #fbbc05; }
+      .sh-none { position: absolute; inset: 0; display: grid; place-items: center; font-size: 0.85rem; }
+
+      .tv-bar { position: fixed; z-index: 5; bottom: 12px; left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.5rem; padding: 0.5rem 0.6rem; background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-md); box-shadow: 0 6px 24px rgba(23, 34, 74, 0.18); }
+      .tv-bar .status-msg { padding: 0 0.4rem; font-weight: 600; }
+      .tv-sel { display: contents; }
+
+      #tvDlg { scroll-padding-block-end: 5rem; width: min(520px, 100%); max-height: min(94dvh, 100%); padding: 0; border: 0; border-radius: var(--radius-md); color: var(--color-ink); box-shadow: 0 20px 60px rgba(23, 34, 74, 0.35); }
+      #tvDlg::backdrop { background: rgba(23, 34, 74, 0.55); }
+      .tv-dlg { display: flex; flex-direction: column; gap: 0.7rem; padding: 0.8rem 1rem 0; }
+      .tv-dlg-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+      .tv-dlg-head h3 { font-weight: 700; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #tvDlgTabs:empty { display: none; }
+      #tvDlgShot { flex: none; width: min(100%, 52dvh); align-self: center; }
+      #tvDlgForm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; justify-items: start; }
+      .tv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; }
+      .tv-chips { display: flex; gap: 0.3rem; }
+      #tvSection .tv-chips button { min-width: 48px; min-height: 40px; border: 1px solid var(--color-line); border-radius: 999px; background: var(--color-surface); font-weight: 600; font-size: 0.85rem; cursor: pointer; padding-inline: 0.8rem; }
+      #tvSection .tv-chips button[aria-pressed='true'] { background: var(--color-navy-900); border-color: var(--color-navy-900); color: #fff; }
+      /* Tabs choose what is being looked at, chips switch something on: they must not look alike. */
+      #tvSection .tv-tabs { display: flex; align-self: stretch; justify-self: stretch; border-block-end: 1px solid var(--color-line); }
+      #tvSection .tv-tabs button { min-height: 40px; padding-inline: 0.9rem; border: 0; border-block-end: 3px solid transparent; background: none; font-size: 0.9rem; color: var(--color-ink-soft); cursor: pointer; }
+      #tvSection .tv-tabs button[aria-selected='true'] { border-block-end-color: var(--color-blue-600); color: var(--color-navy-900); font-weight: 700; }
+      #tvSection .tv-tabs button.none { opacity: 0.55; }
+      #tvDlgForm input:not([type='checkbox']), #tvDlgForm textarea { box-sizing: border-box; width: 100%; min-height: 40px; padding: 0.45em 0.6em; border: 1px solid var(--color-line); border-radius: var(--radius-sm); font: inherit; font-size: 1rem; }
+      #tvDlgForm textarea { resize: vertical; }
+      #tvDlgForm .tv-inline { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
+      #tvDlgForm .tv-inline input[type='number'] { width: 5.5rem; }
+      #tvDlgForm .tv-inline input[type='date'] { width: 10.5rem; }
+      .tv-switch { display: flex; gap: 0.6rem; align-items: center; min-height: 40px; font-size: 0.9rem; cursor: pointer; }
+      .tv-switch small { display: block; color: var(--color-ink-soft); }
+      .tv-switch input { appearance: none; flex: none; margin: 0; width: 40px; height: 24px; border-radius: 99px; background: var(--color-silver-300) radial-gradient(circle closest-side, #fff 80%, transparent 85%) left / 24px no-repeat; cursor: pointer; transition: 0.15s; }
+      .tv-switch input:checked { background-color: var(--color-blue-600); background-position: right; }
+      .tv-field { width: 100%; display: grid; gap: 0.2rem; font-size: 0.8rem; font-weight: 600; }
+      #tvDlgForm .field-error { margin: 0; }
+      .tv-foot { position: sticky; bottom: 0; background: var(--color-surface); display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; border-block-start: 1px solid var(--color-line); padding-block: 0.7rem 1rem; }
+      .tv-foot .primary { margin-inline-start: auto; }
+      @media (max-width: 600px) { #tvDlg { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; border-radius: 0; } }
+      @media (prefers-reduced-motion: reduce) { .tv-switch input { transition: none; } }
 
       [hidden] { display: none !important; }
     </style>
@@ -166,6 +256,8 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       </div>
 
       <div id="adminMain" hidden>
+        <details class="gh-access" id="ghAccess">
+          <summary>GitHub access: <span id="ghState">not connected</span></summary>
         <div class="warning-box">
           <strong>How this works</strong>
           This page writes directly to the site's GitHub repository using a personal access token you provide below —
@@ -176,7 +268,6 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         </div>
 
         <div class="panel">
-          <h2 style="font-size:1.05rem">GitHub access</h2>
           <p class="hint">
             Create a fine-grained token at
             <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">github.com/settings/personal-access-tokens/new</a>
@@ -190,6 +281,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
           </div>
           <p class="token-status" id="tokenStatus"></p>
         </div>
+        </details>
 
         <div class="tabs">
           <button class="tab-btn active" id="tabNewsBtn">News posts</button>
@@ -608,30 +700,48 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         </section>
 
         <section id="tvSection" hidden>
-          <div class="panel">
-            <h2 style="font-size:1.05rem">TV screen</h2>
-            <ul class="hint tv-hint">
-              <li>The TV plays this list from top to bottom in Hebrew, then again in Russian, then in English, and starts over. A slide shows only in the languages ticked on it.</li>
-              <li><strong>Takes turns</strong>: neighbouring slides with this mark form a group, and each time round only the next one of the group is shown.</li>
-              <li>Changes reach the TV a few minutes after you save.</li>
-              <li>Which news posts the TV shows is chosen for each post in <strong>News posts</strong>.</li>
-            </ul>
-            <a class="btn-mini" href="/display/" target="_blank" rel="noopener">Open the TV screen ↗</a>
-            <p class="status-msg" id="tvStatus"></p>
+          <div class="tv-head">
+            <h2>TV screen</h2>
+            <span class="tv-add" id="tvAdd" hidden>
+              <button type="button" class="btn-mini" id="tvAddVideo" title="MP4 (H.264), horizontal, up to 40 MB each. You can choose many at once, or drop them on the page."><Fragment set:html={svg('plus')} />Video</button>
+              <button type="button" class="btn-mini" id="tvAddOwn"><Fragment set:html={svg('plus')} />Text, picture</button>
+            </span>
+            <a href="/display/" target="_blank" rel="noopener">Open the TV ↗</a>
           </div>
-          <div id="tvList" class="rows"></div>
-          <div class="tv-add">
-            <label for="tvAddType">Add a slide</label>
-            <select id="tvAddType"></select>
-            <button type="button" class="btn-mini" id="tvAddBtn" disabled>Add to the end</button>
-            <input type="file" id="tvAddFile" accept=".mp4,.webm,video/mp4,video/webm" hidden />
-            <span class="hint">Video: MP4 (H.264), horizontal 1920x1080, no sound needed, up to 40 MB.</span>
+          <p class="tv-sub">Drag to reorder, click to edit, tick the corner to change several at once. Plays in Hebrew, then Russian, then English.</p>
+          <p class="status-msg" id="tvStatus"></p>
+          <div id="tvMain" hidden>
+            <div id="tvBoard" class="tv-grid"></div>
+            <div id="tvShelf" class="tv-shelf">
+              <h3>Not on the TV</h3>
+              <div id="tvOff" class="tv-grid"></div>
+            </div>
           </div>
-          <div class="save-bar">
-            <button class="btn-mini primary" id="saveTvBtn" disabled>Save TV screen</button>
-            <span class="tv-unsaved" id="tvDirty" hidden>Unsaved changes</span>
+          <input type="file" id="tvPicker" hidden />
+          <div class="tv-bar" id="tvBar" hidden>
             <span class="status-msg" id="tvSaveStatus" role="status"></span>
+            <span class="tv-sel" id="tvSel">
+              <button type="button" class="btn-mini" data-sel="on">Put on the TV</button>
+              <button type="button" class="btn-mini" data-sel="off">Take off the TV</button>
+              <button type="button" class="btn-mini" data-sel="turn" title="One of them each round">In turn</button>
+              <button type="button" class="btn-mini danger" data-sel="delete">Delete forever</button>
+              <button type="button" class="btn-mini" data-sel="clear">Clear</button>
+            </span>
+            <button type="button" class="btn-mini" id="tvDiscard">Discard</button>
+            <button type="button" class="btn-mini primary" id="saveTvBtn">Save</button>
           </div>
+          <dialog id="tvDlg" aria-labelledby="tvDlgName">
+            <div class="tv-dlg">
+              <div class="tv-dlg-head">
+                <h3 id="tvDlgName" dir="auto"></h3>
+                <button type="button" class="btn-mini" data-act="close" aria-label="Close">×</button>
+              </div>
+              <div id="tvDlgTabs"></div>
+              <div id="tvDlgShot" class="tv-shot"></div>
+              <div id="tvDlgForm"></div>
+              <div id="tvDlgFoot" class="tv-foot"></div>
+            </div>
+          </dialog>
         </section>
       </div>
     </div>
@@ -768,6 +878,17 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         $('tokenInput').value = token ? '••••••••••••' : '';
         $('tokenStatus').textContent = token ? 'A token is saved in this browser.' : 'No token saved yet.';
         $('tokenStatus').className = 'token-status ' + (token ? 'ok' : '');
+        ghConnected(!!token);
+      }
+      /** The one quiet line over the tabs; it opens by itself when something is to be done. */
+      function ghConnected(ok) {
+        $('ghState').textContent = ok ? 'connected' : 'not connected';
+        $('ghAccess').open = !ok;
+      }
+      /** A saved token that GitHub refuses must not read "connected". */
+      async function checkToken() {
+        const res = await ghRequest('');
+        if (!res.ok && res.status !== 404) throw await ghError(res);
       }
 
       $('saveTokenBtn').addEventListener('click', async () => {
@@ -778,19 +899,16 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         $('tokenStatus').textContent = 'Checking access…';
         $('tokenStatus').className = 'token-status';
         try {
-          const res = await ghRequest('');
-          if (res.ok || res.status === 404) {
-            $('tokenStatus').textContent = 'Token saved and repository is reachable.';
-            $('tokenStatus').className = 'token-status ok';
-            loadNews();
-            loadInstructors();
-            loadSettings();
-            loadStudent();
-            loadDisplay();
-          } else {
-            throw await ghError(res);
-          }
+          await checkToken();
+          $('tokenStatus').textContent = 'Token saved and repository is reachable.';
+          $('tokenStatus').className = 'token-status ok';
+          loadNews();
+          loadInstructors();
+          loadSettings();
+          loadStudent();
+          loadDisplay();
         } catch (err) {
+          ghConnected(false);
           $('tokenStatus').textContent = 'Token saved, but access check failed: ' + err.message;
           $('tokenStatus').className = 'token-status bad';
         }
@@ -1706,262 +1824,413 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       document.querySelectorAll('textarea[data-rich]').forEach(richify);
 
       // ---------- TV screen (src/data/display.json, see src/lib/displaySlides.ts) ----------
+      // A storyboard: what is on the TV in its order, and a shelf with what is not. In memory
+      // `joined` = "in turn with the slide before it"; the file has it as equal `turn` marks.
+      // A video is one slide with a file per language.
       const TV_PATH = 'src/data/display.json';
       const TV_DIR = '/display/ads/';
       const TV_LANGS = ['he', 'ru', 'en'];
-      const TV_NAMES = {
-        today: "Today's classes", week: 'The week', holiday: 'Holiday (only on a holiday)',
-        birthday: "Birthday (only on a student's birthday)", news: 'News (the next post each time)',
-        instagram: 'Instagram QR', review: 'Google review QR',
+      const TV_BADGE = { he: 'עב', ru: 'RU', en: 'EN' };
+      const TV_TABS = { he: 'עברית', ru: 'Русский', en: 'English' };
+      const TV_NAMES = { today: 'Today', week: 'Week', holiday: 'Holiday', birthday: 'Birthday', news: 'News', instagram: 'Instagram', review: 'Google review' };
+      const TV_NOTES = {
+        holiday: 'Shows only on a holiday.',
+        birthday: "Shows only on a student's birthday.",
+        news: 'The next news post each time. Choose the posts in News posts.',
       };
       const TV_SECONDS = { today: 60, week: 60, holiday: 20, birthday: 20, news: 15, instagram: 15, review: 15, custom: 15 };
-      let tvSlides = [];
-      let tvLoaded = false;
+      const TV_VIDEO_TYPES = '.mp4,.webm,video/mp4,video/webm';
+      // Language and orientation words in a file name, as whole words.
+      const TV_WORDS = { he: 'иврит|hebrew|עברית|he', ru: 'русский|russian|רוסית|ru', en: 'английский|english|אנגלית|en' };
+      const tvWord = (words) => new RegExp(`(?<=^|[-_ .,()])(?:${words})(?=$|[-_ .,()])`, 'gi');
+      let tvSlides = []; // those on the TV first, then the shelf
+      let tvFile = null; // the slides as they are in the repository (null until loaded)
+      let tvSaved = ''; // what tvOut() gives when nothing is changed
       let tvSha = null; // of display.json as loaded: a different one on the branch means someone else saved
-      let tvSaved = []; // the slides as they are in the repository
+      let tvPromo = null; // the built /data/display.json: the news picture and the QR codes for the shots
       let tvDragged = null;
+      let tvCurrent = null; // the slide in the dialog
+      let tvTab = 'he';
+      let tvError = null; // [field, message] shown in the dialog
+      let tvMsg = ['', ''];
+      let tvBusy = false; // saving or checking files
+      let tvAnchor = null; // where a Shift+click range starts
+      const tvSelected = new Set();
       const tvFiles = new Map(); // "/display/ads/x" → chosen this session: { blob, url, sha, saved }
-      const tvCards = new WeakMap(); // cards are kept and only moved, so typed text and players survive a redraw
-      const tvOpen = new WeakSet();
-
-      /** The slide as it goes into the file: trimmed, nothing empty. */
-      function tvClean(s) {
-        const o = { ...s };
-        for (const k of ['title', 'text']) {
-          const t = Object.fromEntries(Object.entries(o[k] || {}).map(([l, v]) => [l, v.trim()]).filter(([, v]) => v));
-          if (Object.keys(t).length) o[k] = t;
-          else delete o[k];
+      const tvTiles = new WeakMap(); // tiles are kept and only moved, so videos are not loaded again
+      // A video's frame is fetched only when its tile is near the screen.
+      const tvSeen = new IntersectionObserver((entries) => {
+        for (const { isIntersecting, target } of entries) {
+          if (!isIntersecting) continue;
+          tvSeen.unobserve(target);
+          target.preload = 'metadata';
+          target.src = target.dataset.src;
         }
-        if (o.link !== undefined) o.link = o.link.trim();
-        if (!o.link) delete o.link;
-        if (!o.turn) delete o.turn;
-        if (o.langs?.length === 3) delete o.langs;
+      }, { rootMargin: '300px' });
+
+      const tvOn = () => tvSlides.filter((s) => s.on);
+      const tvOff = () => tvSlides.filter((s) => !s.on);
+      const tvRefs = (slides) => [...new Set(slides.flatMap((s) => [s.src, s.image, ...Object.values(s.files || {})]).filter((p) => p?.startsWith(TV_DIR)))];
+      const tvUrl = (p) => tvFiles.get(p)?.url || p;
+      const tvToday = () => new Date().toLocaleDateString('en-CA');
+      const tvVideoLangs = (s) => TV_LANGS.filter((l) => s.files?.[l]);
+      const tvPick1 = (o, lang) => o?.[lang]?.trim() || TV_LANGS.map((l) => o?.[l]?.trim()).find(Boolean) || '';
+      /** "Ролик 02 - горизонтальный, иврит" → { name: "Ролик 02", lang: "he" }. */
+      function tvParseName(fileName) {
+        const stem = fileName.normalize('NFC').replace(/\.\w+$/, '');
+        const lang = TV_LANGS.find((l) => tvWord(TV_WORDS[l]).test(stem));
+        const name = stem
+          .replace(tvWord(`${Object.values(TV_WORDS).join('|')}|горизонтальный|вертикальный|horizontal|vertical|landscape|portrait|אופקי|אנכי`), '')
+          .replace(/\(\s*\)/g, '')
+          .replace(/([-_,])(?:\s*[-_,])+/g, '$1')
+          .replace(/^[\s\-_.,–—]+|[\s\-_.,–—]+$/g, '');
+        return { name: name || stem, lang };
+      }
+      const tvFileName = (s) => {
+        const path = s.files?.[tvVideoLangs(s)[0]] || s.src || '';
+        return tvParseName(path.split('/').pop().replace(/-(?=[a-z]*\d)[a-z0-9]{8}(?=\.\w+$)/, '')).name;
+      };
+      const tvName = (s) =>
+        s.type === 'video' ? s.name?.trim() || tvFileName(s)
+        : s.type === 'custom' ? tvPick1(s.title) || tvPick1(s.text) || (s.image ? 'Picture' : 'New slide')
+        : TV_NAMES[s.type] || s.type;
+
+      /** The slide as it goes into the file: trimmed, nothing empty, keys in one order. */
+      function tvClean(s) {
+        const o = {};
+        for (const k of ['id', 'type', 'on', 'turn', 'name', 'langs', 'seconds', 'until', 'files', 'src', 'title', 'text', 'image', 'link']) {
+          let v = s[k];
+          if (k === 'title' || k === 'text' || k === 'files') {
+            const t = TV_LANGS.map((l) => [l, v?.[l]?.trim()]).filter(([, x]) => x);
+            v = t.length ? Object.fromEntries(t) : undefined;
+          }
+          if (k === 'link' || k === 'name') v = v?.trim();
+          if ((k === 'link' || k === 'name' || k === 'until') && !v) v = undefined;
+          if (k === 'langs' && v?.length === 3) v = undefined;
+          if (k === 'turn') o.turn = undefined; // filled by tvOut; here to keep its place
+          else if (v !== undefined) o[k] = v;
+        }
         return o;
       }
-      const tvRefs = (slides) => [...new Set(slides.flatMap((s) => [s.src, s.image]).filter((p) => p?.startsWith(TV_DIR)))];
-      const tvUrl = (p) => tvFiles.get(p)?.url || p;
-      const tvName = (s) =>
-        s.type === 'video' ? s.src.split('/').pop() : s.type === 'custom' ? s.title?.he || s.title?.ru || s.title?.en || 'Picture' : TV_NAMES[s.type] || s.type;
-      const tvDirty = () => tvLoaded && JSON.stringify(tvSlides.map(tvClean)) !== JSON.stringify(tvSaved);
-
-      function tvSay(msg, cls = '', id = 'tvSaveStatus') {
-        $(id).textContent = msg;
-        $(id).className = 'status-msg ' + cls;
+      function tvOut() {
+        let group = 0;
+        return tvSlides.map((s, i) => {
+          const o = tvClean(s);
+          if (s.joined || tvSlides[i + 1]?.joined) {
+            if (!s.joined) group++;
+            o.turn = String(group);
+          } else delete o.turn;
+          return o;
+        });
       }
-      function tvTouched() {
-        const dirty = tvDirty();
-        $('tvDirty').hidden = !dirty;
-        if (dirty && $('tvSaveStatus').classList.contains('ok')) tvSay('');
-      }
+      const tvDirty = () => !!tvFile && JSON.stringify(tvOut()) !== tvSaved;
       window.addEventListener('beforeunload', (e) => {
         if (tvDirty()) e.preventDefault();
       });
 
+      /** Shown slides first; the shelf and the first slide are in turn with nothing. */
+      function tvTidy() {
+        tvSlides = [...tvOn(), ...tvOff()];
+        tvSlides.forEach((s, i) => {
+          if (!s.on || !i) s.joined = false;
+        });
+      }
+      function tvFromFile(slides) {
+        tvSelected.clear();
+        tvSlides = structuredClone(slides);
+        let mark;
+        for (const s of tvOn()) {
+          s.joined = !!s.turn && s.turn === mark;
+          mark = s.turn;
+        }
+        for (const s of tvSlides) {
+          if (s.type !== 'video' || s.files) continue; // the old shape: one file for some languages
+          s.files = Object.fromEntries((s.langs || TV_LANGS).map((l) => [l, s.src]));
+          delete s.src;
+          delete s.langs;
+        }
+        for (const type of Object.keys(TV_NAMES))
+          if (!tvSlides.some((s) => s.type === type)) tvSlides.push({ id: type, type, on: false, seconds: TV_SECONDS[type] });
+        tvTidy();
+        tvSaved = JSON.stringify(tvOut());
+      }
+
       async function loadDisplay() {
         await null; // initAdmin can run before the rest of this script has
         if (tvDirty()) return; // saving a token again must not throw edits away
-        tvSay('Loading…', 'pending', 'tvStatus');
+        $('tvStatus').textContent = 'Loading…';
+        $('tvStatus').className = 'status-msg pending';
+        if (!tvPromo)
+          fetch('/data/display.json').then((r) => r.json()).then((d) => {
+            tvPromo = d;
+            if (tvFile) tvDraw();
+          }).catch(() => {}); // the shots do without
         try {
           const file = await ghGetFile(TV_PATH);
           if (!file) throw new Error(`${TV_PATH} is not in the repository.`);
-          tvSlides = JSON.parse(file.content).slides;
+          tvFile = JSON.parse(file.content).slides;
           tvSha = file.sha;
-          tvSaved = tvSlides.map(tvClean);
-          tvLoaded = true;
-          $('saveTvBtn').disabled = $('tvAddBtn').disabled = false;
+          tvFromFile(tvFile);
+          $('tvStatus').textContent = '';
+          $('tvStatus').className = 'status-msg';
+          $('tvMain').hidden = $('tvAdd').hidden = false;
           tvDraw();
-          tvSay('', '', 'tvStatus');
         } catch (err) {
-          tvSay('Could not load: ' + err.message, 'bad', 'tvStatus');
+          $('tvStatus').textContent = 'Could not load: ' + err.message;
+          $('tvStatus').className = 'status-msg bad';
         }
+      }
+
+      /** The slide in small, roughly as the TV lays it out. All values are escaped. */
+      function tvShot(s, lang = 'he') {
+        const lines = (n) => `<span class="sh-col">${'<i></i>'.repeat(n)}</span>`;
+        const qr = (mark) => `<span class="sh-qr">${mark || ICONS.qr}</span>`;
+        if (s.type === 'video') {
+          const path = s.files?.[tvVideoLangs(s)[0]];
+          return `<video muted playsinline preload="none" tabindex="-1" data-src="${escAttr(tvUrl(path))}#t=1"></video><i class="tv-play"></i>`;
+        }
+        if (s.type === 'today') return `<span class="sh"><i class="sh-card"></i>${lines(4)}</span>`;
+        if (s.type === 'week') return `<span class="sh sh-week">${[3, 4, 3, 5, 4].map(lines).join('')}</span>`;
+        if (s.type === 'holiday' || s.type === 'birthday') return `<span class="sh sh-icons">${ICONS[s.type]}</span>`;
+        if (s.type === 'news') {
+          const image = tvPromo?.news?.[0]?.image;
+          return `<span class="sh">${image ? `<img class="sh-media" src="${escAttr(image)}" alt="" />` : '<i class="sh-media"></i>'}${lines(4)}</span>`;
+        }
+        if (s.type === 'instagram' || s.type === 'review') {
+          const caption = s.type === 'review' ? '<em>★★★★★</em>Review us' : 'Follow us';
+          return `<span class="sh"><span class="sh-caption">${caption}</span>${qr(tvPromo?.[s.type]?.qr)}</span>`;
+        }
+        const title = tvPick1(s.title, lang);
+        const text = tvPick1(s.text, lang);
+        const link = s.link?.trim();
+        if (s.image && !title && !text && !link) return `<img src="${escAttr(tvUrl(s.image))}" alt="" />`;
+        const words = (title || text || s.image ? '' : '<b>Your title</b>') +
+          (title ? `<b dir="auto">${escAttr(title)}</b>` : '') + (text ? `<span dir="auto">${escAttr(text)}</span>` : '');
+        const dir = lang === 'he' ? 'rtl' : 'ltr';
+        return s.image
+          ? `<span class="sh" dir="${dir}"><img class="sh-media" src="${escAttr(tvUrl(s.image))}" alt="" /><span class="sh-col">${words}${link ? qr() : ''}</span></span>`
+          : `<span class="sh ${link ? '' : 'sh-center'}" dir="${dir}"><span class="sh-col">${words}</span>${link ? qr() : ''}</span>`;
+      }
+
+      /** Writes markup only where it differs, so what is there (a loaded video) stays. */
+      function tvSetHtml(el, html) {
+        if (el.tvHtml === html) return false;
+        el.innerHTML = el.tvHtml = html;
+        return true;
+      }
+      function tvTile(s, i, list) {
+        let tile = tvTiles.get(s);
+        if (!tile) {
+          tile = document.createElement('div');
+          tile.draggable = true;
+          tile.innerHTML = '<button type="button" class="tv-open"><span class="tv-shot"><span></span><span class="tv-marks"></span></span><span class="tv-cap"></span></button><button type="button" class="tv-tick"></button>';
+          tile.addEventListener('click', (e) => tvTileClick(s, e));
+          tile.addEventListener('dragstart', (e) => {
+            tvDragged = s;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', s.id);
+            setTimeout(() => tvDragged && $('tvMain').classList.add('dragging')); // Chrome drops the drag if the page changes at once
+          });
+          tile.addEventListener('dragend', tvDragEnd);
+          tvTiles.set(s, tile);
+        }
+        const [art, marks] = tile.querySelector('.tv-shot').children;
+        if (tvSetHtml(art, tvShot(s))) art.querySelectorAll('video').forEach((v) => tvSeen.observe(v));
+        const langs = s.type === 'video' ? tvVideoLangs(s) : s.langs || TV_LANGS;
+        const some = langs.length < 3 && langs.map((l) => TV_BADGE[l]).join(' ');
+        const ended = !!s.until && s.until < tvToday();
+        tvSetHtml(marks, (ended ? '<b>ended</b>' : '') + (some ? `<b>${some}</b>` : ''));
+        const seconds = s.type !== 'video' && s.seconds ? `${s.seconds} s` : '';
+        tvSetHtml(tile.querySelector('.tv-cap'), `<span dir="auto">${escAttr(tvName(s))}</span><small>${seconds}</small>`);
+        const joins = !!list[i + 1]?.joined;
+        const selected = tvSelected.has(s);
+        tile.className = `tv-tile${s.joined ? ' joined' : ''}${joins ? ' joins' : ''}${selected ? ' selected' : ''}${ended ? ' ended' : ''}`;
+        const [open, tick] = tile.children;
+        open.setAttribute('aria-label', [
+          tvName(s),
+          s.on ? `${i + 1} of ${list.length} on the TV` : 'not on the TV',
+          (s.joined || joins) && 'in turn',
+          s.type === 'video' ? 'video' : s.seconds && `${s.seconds} seconds`,
+          some && `only ${some}`,
+          ended && 'ended',
+        ].filter(Boolean).join(', '));
+        open.title = tvName(s);
+        tick.setAttribute('aria-label', `Select ${tvName(s)}`);
+        tick.setAttribute('aria-pressed', selected);
+        return tile;
+      }
+      function tvTileClick(s, e) {
+        const i = tvSlides.indexOf(s);
+        const from = tvSlides.indexOf(tvAnchor);
+        if (e.shiftKey && from >= 0) tvSlides.slice(Math.min(i, from), Math.max(i, from) + 1).forEach((x) => tvSelected.add(x));
+        else if (e.target.closest('.tv-tick') || tvSelected.size || e.shiftKey || e.metaKey || e.ctrlKey) {
+          if (!tvSelected.delete(s)) tvSelected.add(s);
+          tvAnchor = s;
+        } else return tvEdit(s);
+        tvDraw();
       }
 
       function tvDraw() {
-        const out = [];
-        tvSlides.forEach((s, i) => {
-          if (!tvCards.has(s)) tvCards.set(s, tvCard(s));
-          const card = tvCards.get(s);
-          if (s.turn && !tvSlides[i - 1]?.turn) {
-            const label = document.createElement('div');
-            label.className = 'tv-grouplabel';
-            label.textContent = 'Take turns: one of these each time';
-            out.push(label);
-          }
-          card.classList.toggle('turn', !!s.turn);
-          card.querySelector('[data-up]').disabled = i === 0;
-          card.querySelector('[data-down]').disabled = i === tvSlides.length - 1;
-          tvHead(card, s);
-          out.push(card);
-        });
-        $('tvList').replaceChildren(...out);
-        const have = new Set(tvSlides.map((s) => s.type));
-        $('tvAddType').replaceChildren(
-          new Option('Video', 'video'),
-          new Option('Own slide (text / picture)', 'custom'),
-          ...Object.entries(TV_NAMES).filter(([t]) => !have.has(t)).map(([t, name]) => new Option(name, t))
-        );
-        tvTouched();
+        const focused = $('tvMain').contains(document.activeElement) ? document.activeElement : null;
+        const on = tvOn();
+        const empty = document.createElement('p');
+        empty.className = 'tv-empty';
+        empty.textContent = "Nothing here yet: the TV shows today's classes.";
+        $('tvBoard').replaceChildren(...(on.length ? on.map(tvTile) : [empty]));
+        $('tvOff').replaceChildren(...tvOff().map(tvTile));
+        $('tvShelf').classList.toggle('empty', !tvOff().length);
+        $('tvMain').classList.toggle('selecting', tvSelected.size > 0);
+        focused?.focus({ preventScroll: true });
+        tvBar();
       }
 
-      /** What the collapsed line says; also run while typing, so it leaves the fields alone. */
-      function tvHead(card, s) {
-        card.classList.toggle('off', !s.on);
-        card.querySelector('.tv-name strong').textContent = tvName(s);
-        card.querySelector('.tv-name small').textContent = [
-          (s.langs || TV_LANGS).join(' · ') || 'no language',
-          s.type === 'video' ? 'to the end' : s.seconds ? `${s.seconds} s` : '',
-        ].filter(Boolean).join(' · ');
-        card.querySelectorAll('[aria-label]').forEach((el) => el.setAttribute('aria-label', `${el.dataset.label}: ${tvName(s)}`));
+      // The floating bar: what to do with the selection, or whether there is something to save.
+      function tvBar() {
+        const dirty = tvDirty();
+        const [msg, cls] = tvMsg;
+        const picked = [...tvSelected];
+        $('tvBar').hidden = !dirty && !msg && !picked.length;
+        $('tvSaveStatus').textContent = msg || (picked.length ? `${picked.length} selected` : dirty ? 'Not saved yet' : '');
+        $('tvSaveStatus').className = 'status-msg ' + cls;
+        $('tvSel').hidden = !picked.length;
+        const can = {
+          on: picked.some((s) => !s.on),
+          off: picked.some((s) => s.on),
+          turn: picked.filter((s) => s.on).length > 1,
+          delete: picked.some((s) => s.type === 'video' || s.type === 'custom'),
+          clear: true,
+        };
+        $('tvSel').querySelectorAll('button').forEach((b) => (b.hidden = !can[b.dataset.sel]));
+        $('saveTvBtn').hidden = $('tvDiscard').hidden = !dirty || picked.length > 0;
+        $('saveTvBtn').disabled = $('tvDiscard').disabled = tvBusy;
       }
-
-      function tvCard(s) {
-        const card = document.createElement('div');
-        card.className = 'row-card tv-card';
-        const video = s.type === 'video';
-        const custom = s.type === 'custom';
-        const thumb = video
-          ? `<video muted playsinline preload="metadata" src="${escAttr(tvUrl(s.src))}#t=1"></video>`
-          : s.image ? `<img src="${escAttr(tvUrl(s.image))}" alt="" />` : ICONS.image;
-        const btn = (attr, label, html, cls = '') =>
-          `<button type="button" class="btn-mini ${cls}" ${attr} data-label="${label}" aria-label="${label}">${html}</button>`;
-        const langBox = (l) =>
-          `<label><input type="checkbox" class="inline-check" data-lang="${l}" ${(s.langs || TV_LANGS).includes(l) ? 'checked' : ''} />${l}</label>`;
-        const inputs = (k, tag) => TV_LANGS.map((l) => {
-          const attrs = `data-t="${k}.${l}" aria-label="${k} ${l}" data-label="${k} ${l}" placeholder="${{ he: 'עברית', ru: 'Русский', en: 'English' }[l]}" ${l === 'he' ? 'dir="rtl"' : ''}`;
-          const v = escAttr(s[k]?.[l]);
-          return tag === 'textarea' ? `<textarea rows="4" ${attrs}>${v}</textarea>` : `<input ${attrs} value="${v}" />`;
-        }).join('');
-        card.innerHTML = `
-          <div class="tv-line">
-            <span class="tv-grip" draggable="true" title="Drag to reorder" aria-hidden="true">${ICONS.grip}</span>
-            <span class="tv-thumb">${thumb}</span>
-            <span class="tv-name"><strong dir="auto"></strong><small></small></span>
-            <span class="tv-btns">
-              <label class="tv-on"><input type="checkbox" class="inline-check" data-on ${s.on ? 'checked' : ''} />On</label>
-              ${btn('data-up', 'Move up', ICONS.up)}
-              ${btn('data-down', 'Move down', ICONS.down)}
-              ${btn(`data-edit aria-expanded="${tvOpen.has(s)}"`, 'Edit', 'Edit')}
-              ${btn('data-del', 'Remove', 'Remove', 'danger')}
-            </span>
-          </div>
-          <div class="tv-body" ${tvOpen.has(s) ? '' : 'hidden'}>
-            <p class="field-error" data-error></p>
-            <div class="tv-checks"><span>Languages:</span> ${TV_LANGS.map(langBox).join('')}</div>
-            <div class="tv-checks"><label><input type="checkbox" class="inline-check" data-turn ${s.turn ? 'checked' : ''} />Takes turns with its neighbours</label></div>
-            ${video ? `
-              <video controls playsinline preload="metadata" src="${escAttr(tvUrl(s.src))}"></video>
-              <div><label>Replace the file</label><input type="file" data-file="src" accept=".mp4,.webm,video/mp4,video/webm" />
-                <small>MP4 (H.264), horizontal 1920x1080, no sound needed, up to 40 MB.</small></div>` : `
-              <div><label>Seconds on screen (5-600)</label><input type="number" data-seconds min="5" max="600" value="${escAttr(s.seconds)}" /></div>`}
-            ${custom ? `
-              <div><label>Title</label><div class="lang-grid">${inputs('title', 'input')}</div></div>
-              <div><label>Text</label><div class="lang-grid">${inputs('text', 'textarea')}</div></div>
-              <div><label>Picture</label>${s.image ? `<img class="tv-picture" src="${escAttr(tvUrl(s.image))}" alt="" />` : ''}
-                <input type="file" data-file="image" accept="image/*" />
-                <small>A picture alone fills the screen, best 1920x1080.</small>
-                ${s.image ? '<button type="button" class="btn-mini danger" data-nopicture>Remove the picture</button>' : ''}</div>
-              <div><label>Link (optional, https://…; the TV shows it as a QR code)</label><input type="url" data-link placeholder="https://" value="${escAttr(s.link)}" /></div>` : ''}
-          </div>`;
-        card.addEventListener('input', (e) => tvInput(card, s, e.target));
-        card.addEventListener('change', (e) => tvChange(card, s, e.target));
-        card.addEventListener('click', (e) => tvClick(card, s, e.target.closest('button')));
-        card.querySelector('.tv-grip').addEventListener('dragstart', (e) => {
-          tvDragged = s;
-          e.dataTransfer.effectAllowed = 'move';
-          e.dataTransfer.setData('text/plain', s.id);
-          e.dataTransfer.setDragImage(card, 20, 20);
-        });
-        card.querySelector('.tv-grip').addEventListener('dragend', () => {
-          tvDragged = null;
-          tvDropMark();
-        });
-        card.addEventListener('dragover', (e) => {
-          if (!tvDragged) return;
-          e.preventDefault();
-          const box = card.getBoundingClientRect();
-          tvDropMark(card, e.clientY > box.top + box.height / 2 ? 'after' : 'before');
-        });
-        card.addEventListener('drop', (e) => {
-          if (!tvDragged) return;
-          e.preventDefault();
-          const after = card.classList.contains('drop-after');
-          if (tvDragged !== s) {
-            tvSlides.splice(tvSlides.indexOf(tvDragged), 1);
-            tvSlides.splice(tvSlides.indexOf(s) + (after ? 1 : 0), 0, tvDragged);
-          }
-          tvDropMark();
-          tvDraw();
-        });
-        return card;
+      function tvSay(msg, cls = '') {
+        tvMsg = [msg, cls];
+        tvBar();
       }
-
-      function tvDropMark(card, side) {
-        document.querySelectorAll('.tv-card').forEach((c) => {
-          c.classList.toggle('drop-before', c === card && side === 'before');
-          c.classList.toggle('drop-after', c === card && side === 'after');
-        });
-      }
-
-      function tvInput(card, s, el) {
-        if (el.dataset.t) {
-          const [k, l] = el.dataset.t.split('.');
-          (s[k] ??= {})[l] = el.value;
-        } else if ('link' in el.dataset) s.link = el.value;
-        else if ('seconds' in el.dataset) {
-          if (el.value === '') delete s.seconds;
-          else s.seconds = Number(el.value);
-        } else return;
-        tvHead(card, s);
-        tvTouched();
-      }
-
-      function tvChange(card, s, el) {
-        if (el.dataset.file) return tvPick(s, el);
-        if ('on' in el.dataset) s.on = el.checked;
-        else if ('turn' in el.dataset) s.turn = el.checked;
-        else if (el.dataset.lang) {
-          const ticked = [...card.querySelectorAll('[data-lang]:checked')].map((c) => c.dataset.lang);
-          if (ticked.length === 3) delete s.langs;
-          else s.langs = ticked;
-        } else return;
+      /** After an edit: an old message no longer describes the page. */
+      function tvChanged() {
+        if (!tvBusy) tvMsg = ['', ''];
         tvDraw();
-        el.focus();
       }
+      $('tvDiscard').addEventListener('click', () => {
+        if (!confirm('Discard the changes made since the last save?')) return;
+        tvFromFile(tvFile);
+        [...tvFiles.keys()].forEach(tvForget);
+        tvMsg = ['', ''];
+        tvDraw();
+      });
 
-      function tvClick(card, s, b) {
-        if (!b) return;
-        const i = tvSlides.indexOf(s);
-        if ('edit' in b.dataset) {
-          const open = card.querySelector('.tv-body').hidden;
-          card.querySelector('.tv-body').hidden = !open;
-          b.setAttribute('aria-expanded', open);
-          if (open) tvOpen.add(s);
-          else tvOpen.delete(s);
-        } else if ('up' in b.dataset || 'down' in b.dataset) {
-          const to = 'up' in b.dataset ? i - 1 : i + 1;
-          [tvSlides[i], tvSlides[to]] = [tvSlides[to], tvSlides[i]];
-          tvDraw();
-          (b.disabled ? card.querySelector('up' in b.dataset ? '[data-down]' : '[data-up]') : b).focus();
-        } else if ('del' in b.dataset) {
-          const others = tvRefs(tvSlides.filter((x) => x !== s));
-          const gone = tvRefs([s]).some((p) => !others.includes(p));
-          const note = gone ? `\nThe ${s.type === 'video' ? 'video' : 'picture'} file is deleted from the site when you save.` : '';
-          if (!confirm(`Remove "${tvName(s)}" from the TV?${note}`)) return;
-          tvSlides.splice(i, 1);
-          tvRefs([s]).forEach(tvForget);
-          tvDraw();
-        } else if ('nopicture' in b.dataset) {
-          const old = s.image;
-          delete s.image;
-          tvForget(old);
-          tvRebuild(s);
+      // ---------- moving, adding, removing ----------
+      /** Before a slide goes away: if it led a group, the next one leads it now. */
+      function tvLeave(s) {
+        const on = tvOn();
+        const i = on.indexOf(s);
+        if (i >= 0 && !s.joined && on[i + 1]) on[i + 1].joined = false;
+      }
+      /** Puts a slide at place j (counted without it) of the TV (on) or the shelf. */
+      function tvPlace(s, on, j) {
+        const rest = tvSlides.filter((x) => x !== s && x.on === on);
+        const others = tvSlides.filter((x) => x !== s && x.on !== on);
+        const list = tvSlides.filter((x) => x.on === on);
+        const i = list.indexOf(s);
+        let a = i;
+        let b = i;
+        while (list[a]?.joined) a--;
+        while (list[b + 1]?.joined) b++;
+        rest.splice(j, 0, s);
+        if (on && i >= 0 && j >= a && j <= b) {
+          // Stays among its own group: the line stays where it is, the tiles change places under it.
+          const flags = list.map((x) => x.joined);
+          rest.forEach((x, k) => (x.joined = flags[k]));
+        } else if (i !== j || s.on !== on) {
+          tvLeave(s);
+          s.joined = on && !!rest[j + 1]?.joined; // dropped between two that are in turn: joins them
+          s.on = on;
         }
+        tvSlides = [...rest, ...others];
+        tvTidy();
+        tvChanged();
       }
-
-      function tvRebuild(s) {
-        tvCards.delete(s);
+      /** Takes several out, to be put back together; says which were in turn with the one before. */
+      function tvLift(slides) {
+        let group = 0;
+        const groups = new Map(tvSlides.map((x) => [x, x.joined ? group : ++group]));
+        const items = tvSlides.filter((x) => slides.includes(x));
+        const linked = items.map((x, k) => k > 0 && groups.get(x) === groups.get(items[k - 1]));
+        for (const s of items) {
+          tvLeave(s);
+          tvSlides = tvSlides.filter((x) => x !== s);
+        }
+        return { items, linked };
+      }
+      /** Several at once, in their order, at place j of the list without them. */
+      function tvPlaceMany(slides, on, j) {
+        const { items, linked } = tvLift(slides);
+        const rest = tvSlides.filter((x) => x.on === on);
+        const inside = on && !!rest[j]?.joined;
+        items.forEach((s, k) => {
+          s.on = on;
+          s.joined = on && (inside || linked[k]);
+        });
+        rest.splice(j, 0, ...items);
+        tvSlides = on ? [...rest, ...tvOff()] : [...tvOn(), ...rest];
+        tvTidy();
+        tvChanged();
+      }
+      /** The shown ones of these become neighbours at the first one's place, one group. */
+      function tvInTurn(slides) {
+        const shown = tvOn().filter((s) => slides.includes(s));
+        const j = tvOn().indexOf(shown[0]);
+        const { items } = tvLift(shown);
+        const rest = tvOn();
+        if (rest[j]) rest[j].joined = false;
+        items.forEach((s, k) => (s.joined = k > 0));
+        rest.splice(j, 0, ...items);
+        tvSlides = [...rest, ...tvOff()];
+        tvTidy();
+        tvChanged();
+      }
+      function tvRemove(slides) {
+        const { items } = tvLift(slides);
+        items.forEach((s) => tvSelected.delete(s));
+        tvRefs(items).forEach(tvForget);
+        tvTidy();
+        tvChanged();
+      }
+      /** A new slide at place j of those on the TV. */
+      function tvInsert(s, j, joined = false) {
+        let id = s.id;
+        for (let n = 2; tvSlides.some((x) => x.id === id); n++) id = `${s.id}-${n}`;
+        Object.assign(s, { id, joined });
+        const on = tvOn();
+        on.splice(j, 0, s);
+        tvSlides = [...on, ...tvOff()];
+        tvTidy();
+        tvChanged();
+      }
+      $('tvSel').addEventListener('click', (e) => {
+        const act = e.target.closest('button')?.dataset.sel;
+        const picked = [...tvSelected];
+        if (act === 'on') tvPlaceMany(picked.filter((s) => !s.on), true, tvOn().length);
+        else if (act === 'off') tvPlaceMany(picked.filter((s) => s.on), false, tvOff().length);
+        else if (act === 'turn') tvInTurn(picked);
+        else if (act === 'delete') {
+          const gone = picked.filter((s) => s.type === 'video' || s.type === 'custom');
+          if (!confirm(`Delete ${gone.length === 1 ? `"${tvName(gone[0])}"` : `these ${gone.length} slides`} forever?\nThe files are deleted from the site when you save.`)) return;
+          tvSelected.clear();
+          tvRemove(gone);
+        } else if (act === 'clear') {
+          tvSelected.clear();
+          tvDraw();
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || !tvSelected.size || $('tvDlg').open) return;
+        tvSelected.clear();
         tvDraw();
-      }
+      });
+
       /** Drops a chosen file that no slide uses any more. */
       function tvForget(path) {
         const f = tvFiles.get(path);
@@ -1973,7 +2242,9 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       /** Keeps a chosen file for the save; a new name every time, because the TV and the CDN cache files. */
       function tvKeep(name, blob, ext, fallback) {
         const slug = name.replace(/\.[^.]*$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || fallback;
-        const path = `${TV_DIR}${slug}-${Date.now().toString(36)}.${ext}`;
+        let stamp = Date.now();
+        while (tvFiles.has(`${TV_DIR}${slug}-${stamp.toString(36)}.${ext}`)) stamp++;
+        const path = `${TV_DIR}${slug}-${stamp.toString(36)}.${ext}`;
         tvFiles.set(path, { blob, url: URL.createObjectURL(blob), sha: null, saved: false });
         return path;
       }
@@ -2027,65 +2298,267 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         return tvKeep(file.name, blob, blob.type === 'image/webp' ? 'webp' : 'jpg', 'picture');
       }
 
-      async function tvPick(s, input) {
-        const file = input.files[0];
-        if (!file) return;
-        const key = input.dataset.file;
+      /** Puts a checked video where it belongs: into the tile of the same name, or a new one. */
+      function tvAddOneVideo(fileName, path) {
+        const { name, lang } = tvParseName(fileName);
+        const files = Object.fromEntries((lang ? [lang] : TV_LANGS).map((l) => [l, path]));
+        const same = tvSlides.find((s) => s.type === 'video' && tvName(s).toLowerCase() === name.toLowerCase());
+        if (same) {
+          const old = tvRefs([same]);
+          Object.assign(same.files, files);
+          old.forEach(tvForget);
+          return tvChanged();
+        }
+        // After the last video, in turn with it if it is in turn with others; else at the end.
+        const on = tvOn();
+        const last = on.findLastIndex((x) => x.type === 'video');
+        const j = last < 0 ? on.length : last + 1;
+        const id = path.slice(TV_DIR.length).replace(/-[a-z0-9]+\.\w+$/, '');
+        tvInsert({ id, type: 'video', on: true, name, files }, j, last >= 0 && (on[last].joined || !!on[j]?.joined));
+      }
+      const tvNewOwn = () => ({ id: `custom-${Date.now().toString(36)}`, type: 'custom', on: true, seconds: TV_SECONDS.custom });
+      /** Videos and pictures, one after another; the bad ones are told about together. */
+      async function tvAddFiles(list) {
+        const bad = [];
+        const busy = tvBusy;
+        tvBusy = true;
+        for (const [i, file] of list.entries()) {
+          if (list.length > 1) tvSay(`Checking ${i + 1} of ${list.length}…`, 'pending');
+          try {
+            if (file.type.startsWith('image/')) {
+              const own = tvNewOwn();
+              own.image = await tvPicture(file);
+              tvInsert(own, tvOn().length);
+            } else tvAddOneVideo(file.name, await tvVideo(file));
+          } catch (err) {
+            bad.push(`${file.name}: ${err.message}`);
+          }
+        }
+        tvBusy = busy;
+        if (!busy) tvSay('');
+        if (bad.length) alert(`Not added:\n\n${bad.join('\n\n')}`);
+      }
+      /** One hidden file input for every "choose a file" button. */
+      function tvChoose(accept, then, multiple = false) {
+        const input = $('tvPicker');
+        input.value = '';
+        input.accept = accept;
+        input.multiple = multiple;
+        input.onchange = () => input.files.length && then([...input.files]);
+        input.click();
+      }
+      $('tvAddVideo').addEventListener('click', () => tvChoose(TV_VIDEO_TYPES, tvAddFiles, true));
+      $('tvAddOwn').addEventListener('click', () => {
+        const s = tvNewOwn();
+        tvInsert(s, tvOn().length);
+        tvEdit(s);
+      });
+
+      /** A new picture, or a new video file for one language. */
+      async function tvSetFile(s, lang, file) {
         try {
-          const path = await (key === 'src' ? tvVideo(file) : tvPicture(file));
-          const old = s[key];
-          s[key] = path;
-          tvForget(old);
-          tvSay('');
-          tvRebuild(s);
+          const path = await (lang ? tvVideo(file) : tvPicture(file));
+          const old = tvRefs([s]);
+          if (lang) s.files[lang] = path;
+          else s.image = path;
+          old.forEach(tvForget);
+          tvChanged();
+          if (tvCurrent === s) tvDlgDraw();
         } catch (err) {
-          input.value = '';
           alert(err.message);
         }
       }
 
-      function tvAdd(s) {
-        let id = s.id;
-        for (let n = 2; tvSlides.some((x) => x.id === id); n++) id = `${s.id}-${n}`;
-        s.id = id;
-        tvSlides.push(s);
-        tvOpen.add(s);
-        tvDraw();
-        tvCards.get(s).scrollIntoView({ block: 'center' });
-        tvCards.get(s).querySelector('[data-edit]').focus({ preventScroll: true });
+      // ---------- dragging: tiles between places and to the shelf, files from the computer ----------
+      function tvMark(el, cls) {
+        document.querySelectorAll('#tvMain :is(.ins-before, .ins-after, .tv-zone)').forEach((x) => x.classList.remove('ins-before', 'ins-after', 'tv-zone'));
+        el?.classList.add(cls);
       }
-      $('tvAddBtn').addEventListener('click', () => {
-        const type = $('tvAddType').value;
-        if (type === 'video') return $('tvAddFile').click();
-        const s = { id: type === 'custom' ? `custom-${Date.now().toString(36)}` : type, type, on: true };
-        if (type === 'instagram' || type === 'review') s.turn = true;
-        s.seconds = TV_SECONDS[type];
-        tvAdd(s);
+      function tvDragEnd() {
+        tvDragged = null;
+        $('tvMain').classList.remove('dragging');
+        tvMark();
+      }
+      /** The place under the pointer, in reading order. */
+      function tvSpot(e) {
+        const on = !e.target.closest('#tvShelf');
+        const box = $(on ? 'tvBoard' : 'tvOff');
+        const tiles = [...box.querySelectorAll('.tv-tile')];
+        let j = tiles.findIndex((t) => {
+          const r = t.getBoundingClientRect();
+          return e.clientY < r.top || (e.clientY <= r.bottom && e.clientX < r.left + r.width / 2);
+        });
+        if (j < 0) j = tiles.length;
+        return { on, box, tiles, j };
+      }
+      $('tvMain').addEventListener('dragover', (e) => {
+        const files = e.dataTransfer.types.includes('Files');
+        if (!tvDragged && !files) return;
+        e.preventDefault();
+        const { box, tiles, j } = tvSpot(e);
+        if (files) tvMark($('tvBoard'), 'tv-zone');
+        else if (!tiles.length) tvMark(box, 'tv-zone');
+        else tvMark(tiles[j] || tiles[j - 1], tiles[j] ? 'ins-before' : 'ins-after');
       });
-      $('tvAddFile').addEventListener('change', async () => {
-        const file = $('tvAddFile').files[0];
-        $('tvAddFile').value = '';
-        if (!file) return;
-        try {
-          const src = await tvVideo(file);
-          const slug = src.slice(TV_DIR.length).replace(/-[a-z0-9]+\.\w+$/, '');
-          const lang = slug.match(/(?:^|-)(he|ru|en)(?=-|$)/)?.[1];
-          tvSay('');
-          tvAdd({ id: slug, type: 'video', on: true, turn: true, ...(lang && { langs: [lang] }), src });
-        } catch (err) {
-          alert(err.message);
+      $('tvMain').addEventListener('dragleave', (e) => {
+        if (!$('tvMain').contains(e.relatedTarget)) tvMark();
+      });
+      $('tvMain').addEventListener('drop', (e) => {
+        const files = [...e.dataTransfer.files];
+        const s = tvDragged;
+        if (!s && !files.length) return;
+        e.preventDefault();
+        const { on, j } = tvSpot(e);
+        tvDragEnd();
+        if (!s) return tvAddFiles(files);
+        const moving = tvSelected.has(s) ? tvSlides.filter((x) => tvSelected.has(x)) : [s];
+        const before = (on ? tvOn() : tvOff()).slice(0, j).filter((x) => moving.includes(x)).length;
+        if (moving.length === 1) tvPlace(s, on, j - before);
+        else tvPlaceMany(moving, on, j - before);
+      });
+
+      // ---------- the dialog of one slide ----------
+      function tvEdit(s, error = null) {
+        tvCurrent = s;
+        tvError = error;
+        const words = s.type === 'video' ? s.files : { ...s.text, ...s.title };
+        tvTab = TV_LANGS.find((l) => words?.[l]) || 'he';
+        for (const id of ['tvDlgTabs', 'tvDlgShot', 'tvDlgForm', 'tvDlgFoot']) $(id).tvHtml = null;
+        tvDlgDraw();
+        $('tvDlg').showModal();
+      }
+      function tvDlgShot() {
+        const s = tvCurrent;
+        const path = s.files?.[tvTab];
+        const html = s.type !== 'video' ? tvShot(s, tvTab)
+          : path ? `<video controls playsinline preload="metadata" src="${escAttr(tvUrl(path))}"></video>`
+          : '<span class="sh-none">No video in this language.</span>';
+        tvSetHtml($('tvDlgShot'), html);
+        $('tvDlgName').textContent = tvName(s);
+      }
+      // Rebuilt from the slide itself, which gets every keystroke, so nothing typed is lost.
+      function tvDlgDraw() {
+        const s = tvCurrent;
+        const video = s.type === 'video';
+        const list = s.on ? tvOn() : tvOff();
+        const i = list.indexOf(s);
+        const langs = s.langs || TV_LANGS;
+        const focused = $('tvDlg').contains(document.activeElement) ? document.activeElement.dataset.k : '';
+        const error = (field) => (tvError?.[0] === field ? `<p class="field-error" role="alert">${escAttr(tvError[1])}</p>` : '');
+        const button = (act, label, cls = '', more = '') => `<button type="button" class="btn-mini ${cls}" data-act="${act}" data-k="${act}" ${more}>${label}</button>`;
+        const chip = (attr, l, pressed, label) => `<button type="button" ${attr}="${l}" data-k="${attr}${l}" aria-pressed="${pressed}">${label}</button>`;
+        const tabButton = (l) => `<button type="button" role="tab" class="${video && !s.files[l] ? 'none' : ''}" data-tab="${l}" data-k="tab${l}" aria-selected="${l === tvTab}">${TV_TABS[l]}</button>`;
+        const tabs = `<div class="tv-tabs" role="tablist" aria-label="Language">${TV_LANGS.map(tabButton).join('')}</div>`;
+        const rtl = tvTab === 'he' ? 'dir="rtl"' : 'dir="ltr"';
+        const until = `<label class="tv-inline">Show until<input type="date" data-k="until" value="${escAttr(s.until)}" /></label>`;
+        const seconds = `<label class="tv-inline"><input type="number" data-k="seconds" min="5" max="600" inputmode="numeric" aria-label="Seconds on screen" value="${escAttr(s.seconds)}" />sec</label>`;
+        const turn = s.on && i > 0 ? `<label class="tv-switch"><input type="checkbox" role="switch" data-k="joined" ${s.joined ? 'checked' : ''} /><span>In turn with the slide before it<small>One of them each round.</small></span></label>` : '';
+        const form = video ? `
+          <div class="tv-row">${button('video', s.files[tvTab] ? 'Replace video' : 'Add video')}${s.files[tvTab] && tvVideoLangs(s).length > 1 ? button('novideo', 'Remove', 'danger', 'aria-label="Remove this language\'s video"') : ''}<span class="tv-quiet">plays to the end</span></div>
+          <label class="tv-field">Name<input data-k="name" dir="auto" value="${escAttr(s.name)}" placeholder="${escAttr(tvFileName(s))}" /></label>
+          ${until}${turn}` : `
+          <div class="tv-row"><div class="tv-chips" role="group" aria-label="Languages that show it">${TV_LANGS.map((l) => chip('data-lang', l, langs.includes(l), TV_BADGE[l])).join('')}</div>${seconds}</div>
+          ${error('langs')}${error('seconds')}
+          ${TV_NOTES[s.type] ? `<span class="tv-quiet">${TV_NOTES[s.type]}</span>` : ''}
+          ${turn}
+          ${s.type === 'custom' ? `
+            ${tabs}
+            <label class="tv-field">Title<input data-k="title" ${rtl} value="${escAttr(s.title?.[tvTab])}" /></label>
+            <label class="tv-field">Text<textarea data-k="text" rows="3" ${rtl}>${escAttr(s.text?.[tvTab])}</textarea></label>
+            <div class="tv-row">${button('picture', s.image ? 'Replace picture' : 'Add picture')}${s.image ? button('nopicture', 'Remove', 'danger', 'aria-label="Remove the picture"') : ''}</div>
+            <label class="tv-field">Link, shown as a QR code<input type="url" data-k="link" placeholder="https://" value="${escAttr(s.link)}" /></label>
+            ${error('link')}${until}` : ''}`;
+        const foot =
+          button('left', '‹', '', `aria-label="Move one place earlier" ${i === 0 ? 'disabled' : ''}`) +
+          button('right', '›', '', `aria-label="Move one place later" ${i === list.length - 1 ? 'disabled' : ''}`) +
+          (s.on ? button('off', 'Take off the TV') : button('on', 'Put on the TV') +
+            (video || s.type === 'custom' ? button('delete', 'Delete forever', 'danger') : '')) +
+          button('close', 'Done', 'primary');
+        tvSetHtml($('tvDlgTabs'), video ? tabs : '');
+        tvDlgShot();
+        tvSetHtml($('tvDlgForm'), form);
+        tvSetHtml($('tvDlgFoot'), foot);
+        if (focused) ($('tvDlg').querySelector(`[data-k="${focused}"]:not(:disabled)`) || $('tvDlgFoot').querySelector('button:not(:disabled)')).focus();
+      }
+
+      $('tvDlg').addEventListener('input', (e) => {
+        const s = tvCurrent;
+        const k = e.target.dataset.k;
+        const value = e.target.value;
+        if (k === 'title' || k === 'text') (s[k] ??= {})[tvTab] = value;
+        else if (k === 'link' || k === 'name' || k === 'until') s[k] = value;
+        else if (k === 'seconds') s.seconds = value === '' ? undefined : Number(value);
+        else return;
+        tvError = null;
+        $('tvDlg').querySelectorAll('.field-error').forEach((x) => x.remove());
+        tvDlgShot();
+        tvChanged();
+      });
+      $('tvDlg').addEventListener('change', (e) => {
+        if (e.target.dataset.k !== 'joined') return;
+        tvCurrent.joined = e.target.checked;
+        tvChanged();
+        tvDlgDraw();
+      });
+      $('tvDlg').addEventListener('click', (e) => {
+        const s = tvCurrent;
+        const b = e.target.closest('button');
+        if (!b) return;
+        const { act, lang, tab } = b.dataset;
+        const at = tvTab;
+        if (act === 'close') return $('tvDlg').close();
+        if (act === 'video') return tvChoose(TV_VIDEO_TYPES, ([file]) => tvSetFile(s, at, file));
+        if (act === 'picture') return tvChoose('image/*', ([file]) => tvSetFile(s, null, file));
+        if (tab) tvTab = tab;
+        else if (lang) {
+          const now = s.langs || TV_LANGS;
+          const next = TV_LANGS.filter((l) => now.includes(l) !== (l === lang));
+          if (!next.length) return;
+          s.langs = next.length === 3 ? undefined : next;
+          tvError = null;
+          tvChanged();
+        } else if (act === 'left' || act === 'right') {
+          const i = (s.on ? tvOn() : tvOff()).indexOf(s);
+          tvPlace(s, s.on, act === 'left' ? i - 1 : i + 1);
+        } else if (act === 'off') tvPlace(s, false, tvOff().length);
+        else if (act === 'on') tvPlace(s, true, tvOn().length);
+        else if (act === 'nopicture' || act === 'novideo') {
+          const old = tvRefs([s]);
+          if (act === 'nopicture') delete s.image;
+          else delete s.files[tvTab];
+          old.forEach(tvForget);
+          tvChanged();
+        } else if (act === 'delete') {
+          const gone = tvRefs([s]).length ? '\nIts files are deleted from the site when you save.' : '';
+          if (!confirm(`Delete "${tvName(s)}" forever?${gone}`)) return;
+          tvCurrent = null;
+          $('tvDlg').close();
+          return tvRemove([s]);
         }
+        tvDlgDraw();
+      });
+      // A click on the dark around it closes; a text selection dragged out there does not.
+      let tvPressedOutside = false;
+      $('tvDlg').addEventListener('pointerdown', (e) => (tvPressedOutside = e.target === $('tvDlg')));
+      $('tvDlg').addEventListener('click', (e) => {
+        if (tvPressedOutside && e.target === $('tvDlg')) $('tvDlg').close();
+      });
+      $('tvDlg').addEventListener('close', () => {
+        const s = tvCurrent;
+        tvCurrent = null;
+        $('tvDlgShot').replaceChildren(); // stops a playing video
+        if (!s) return;
+        const c = tvClean(s);
+        if (s.type === 'custom' && !c.title && !c.text && !c.image && !c.link) tvRemove([s]);
+        else tvTiles.get(s)?.querySelector('.tv-open').focus({ preventScroll: true });
       });
 
       function tvProblem(s) {
-        if (s.langs && !s.langs.length) return 'Tick at least one language (or switch the slide off).';
-        if (s.type !== 'video' && s.seconds !== undefined && !(s.seconds >= 5 && s.seconds <= 600)) return 'Seconds must be from 5 to 600.';
-        if (s.type === 'custom') {
-          const c = tvClean(s);
-          if (!c.title && !c.text && !c.image) return 'Add a title, a text or a picture.';
-          if (c.link && !/^https:\/\/[^\s/]+\.\S+$/i.test(c.link)) return 'The link must be a full address starting with https://';
-        }
-        return '';
+        if (s.langs && !s.langs.length) return ['langs', 'Pick at least one language.'];
+        if (s.type !== 'video' && s.seconds !== undefined && !(s.seconds >= 5 && s.seconds <= 600)) return ['seconds', 'Seconds must be from 5 to 600.'];
+        const link = s.type === 'custom' && s.link?.trim();
+        if (link && !/^https:\/\/[^\s/]+\.\S+$/i.test(link)) return ['link', 'The link must be a full address starting with https://'];
+        return null;
       }
 
       const tvBase64 = (blob) =>
@@ -2106,31 +2579,32 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
 
       /** One commit with the list, the new files and the deletions, so the list never names a missing file. */
       async function saveDisplay() {
-        document.querySelectorAll('#tvList [data-error]').forEach((p) => (p.textContent = ''));
         const bad = tvSlides.find(tvProblem);
         if (bad) {
-          const card = tvCards.get(bad);
-          tvOpen.add(bad);
-          card.querySelector('.tv-body').hidden = false;
-          card.querySelector('[data-edit]').setAttribute('aria-expanded', 'true');
-          card.querySelector('[data-error]').textContent = tvProblem(bad);
-          card.scrollIntoView({ block: 'center' });
-          return tvSay(`Not saved. ${tvName(bad)}: ${tvProblem(bad)}`, 'bad');
+          tvSelected.clear();
+          tvSay('Not saved: ' + tvProblem(bad)[1], 'bad');
+          return tvEdit(bad, tvProblem(bad));
         }
-        if (!tvSlides.some((s) => s.on)) return tvSay('Not saved: at least one slide must be on.', 'bad');
-        const slides = tvSlides.map(tvClean); // a snapshot: edits made while saving stay unsaved
-        $('saveTvBtn').disabled = true;
+        const slides = tvOut(); // a snapshot: edits made while saving stay unsaved
+        tvBusy = true;
         try {
           const added = tvRefs(slides).filter((p) => tvFiles.has(p) && !tvFiles.get(p).saved);
           for (const [i, p] of added.entries()) {
             const f = tvFiles.get(p);
             tvSay(`Uploading ${i + 1} of ${added.length}…`, 'pending');
-            f.sha ??= (await tvPost('git/blobs', { content: await tvBase64(f.blob), encoding: 'base64' })).sha;
+            for (let attempt = 0; !f.sha; attempt++) {
+              try {
+                f.sha = (await tvPost('git/blobs', { content: await tvBase64(f.blob), encoding: 'base64' })).sha;
+              } catch (err) {
+                if (attempt >= 2) throw err;
+                await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+              }
+            }
           }
           tvSay('Saving…', 'pending');
           const json = JSON.stringify({ slides }, null, 2) + '\n';
           const jsonSha = (await tvPost('git/blobs', { content: b64Encode(json), encoding: 'base64' })).sha;
-          const removed = tvRefs(tvSaved).filter((p) => !tvRefs(slides).includes(p));
+          const removed = tvRefs(tvFile).filter((p) => !tvRefs(slides).includes(p));
           for (let attempt = 0; ; attempt++) {
             const head = (await ghApi(`git/ref/heads/${ADMIN_BRANCH}`)).object.sha;
             const current = (await tvAt(TV_PATH, head))?.sha;
@@ -2155,14 +2629,17 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
             }
           }
           tvSha = jsonSha;
-          tvSaved = slides;
+          tvFile = slides;
+          tvSaved = JSON.stringify(slides);
           added.forEach((p) => (tvFiles.get(p).saved = true));
-          tvSay('Saved. The TV shows it in about 5 minutes.', 'ok');
-          $('tvDirty').hidden = !tvDirty();
+          const done = 'Saved. The TV shows it in about 5 minutes.';
+          tvSay(done, 'ok');
+          setTimeout(() => tvMsg[0] === done && tvSay(''), 6000);
         } catch (err) {
           tvSay('Save failed: ' + err.message, 'bad');
         } finally {
-          $('saveTvBtn').disabled = false;
+          tvBusy = false;
+          tvBar();
         }
       }
       $('saveTvBtn').addEventListener('click', saveDisplay);
@@ -2171,6 +2648,11 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       function initAdmin() {
         refreshTokenUi();
         if (getToken()) {
+          checkToken().catch((err) => {
+            ghConnected(false);
+            $('tokenStatus').textContent = 'Access check failed: ' + err.message;
+            $('tokenStatus').className = 'token-status bad';
+          });
           loadNews();
           loadInstructors();
           loadSettings();

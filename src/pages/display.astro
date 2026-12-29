@@ -85,7 +85,7 @@ const promo = await displayPromo();
       import { createClient } from '@supabase/supabase-js';
       import { SUPABASE_URL, SUPABASE_KEY } from '../lib/crmConfig';
       import { iconSvg } from '../lib/holidayIcons';
-      import { blockFor, type SlideConfig } from '../lib/displaySlides';
+      import { blockFor, videoFile, type SlideConfig } from '../lib/displaySlides';
       import type { Promo } from '../lib/displayPromo';
 
       type Lang = 'he' | 'en' | 'ru';
@@ -198,14 +198,15 @@ const promo = await displayPromo();
       const bdayKey = (d: Date) => todaysBirthdays(d).map((b) => b.he || b.en).join();
       let bdayNow = '';
 
-      // Every video is downloaded whole at start and played from memory, so a
-      // video slide never opens on a black screen while it loads. One not
+      // A video is downloaded whole beforehand and played from memory, so a video
+      // slide never opens on a black screen while it loads. Only this playlist's and
+      // the next one's: the list may be hundreds of MB, the TV box has little memory. One not
       // downloaded yet is skipped; a failed one is tried again next playlist.
       const clips = new Map<string, string>(); // src → blob: URL
       const fetching = new Set<string>();
       function preloadVideos() {
-        const wanted = new Set(PROMO.slides.filter((s) => s.on && s.type === 'video' && s.src).map((s) => s.src!));
-        // A clip taken off the list is let go (not the one still on screen).
+        const wanted = new Set([round, round + 1].flatMap((r) => playlistOf(r)).flatMap((s) => (s.kind === 'video' ? [s.src] : [])));
+        // A clip played or taken off the list is let go (not the one still on screen).
         const onScreen = document.querySelector<HTMLVideoElement>('video.promo__video')?.getAttribute('src');
         for (const [src, url] of clips) {
           if (wanted.has(src) || url === onScreen) continue;
@@ -223,23 +224,29 @@ const promo = await displayPromo();
         }
       }
 
+      const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       function buildPlaylist(): Slide[] {
         if (fresh) PROMO = fresh;
         fresh = null;
-        preloadVideos();
-        const langs = pinnedLang ? [pinnedLang] : BLOCK_ORDER;
         hols = holidaysAt(now());
         // A memorial day: the memorial slide only, black screen with white blobs.
         const memorial = hols.some((h) => h.holiday.mood === 'memorial');
         document.body.classList.toggle('is-memorial', memorial);
         bdayNow = bdayKey(now());
-        return langs.flatMap((lang): Slide[] => {
+        preloadVideos();
+        return playlistOf(round);
+      }
+
+      /** The slides of one full round. */
+      function playlistOf(round: number): Slide[] {
+        const memorial = hols.some((h) => h.holiday.mood === 'memorial');
+        return (pinnedLang ? [pinnedLang] : BLOCK_ORDER).flatMap((lang): Slide[] => {
           if (pinnedView === 'today' || pinnedView === 'week') return [{ kind: pinnedView, lang }];
           // A memorial day: only its slide (logo, date and clock stay), whatever the list says (owner, 2026-12-04); ?view=today|week still pins those.
           if (memorial) return hols.flatMap((h, n): Slide[] => (h.holiday.mood === 'memorial' ? [{ kind: 'holiday', n, lang }] : []));
           // ?view=promo: every switched-on promo slide and every news post, for checking layouts.
           const all = pinnedView === 'promo';
-          let block = blockFor(all ? PROMO.slides.map((s) => ({ ...s, turn: false })) : PROMO.slides, lang, round);
+          let block = blockFor(all ? PROMO.slides.map((s) => ({ ...s, turn: false })) : PROMO.slides, lang, round, ymd(now()));
           if (all) block = block.filter((c) => c.type !== 'today' && c.type !== 'week');
           else if (promoOff) block = block.filter((c) => ['today', 'week', 'holiday', 'birthday'].includes(c.type));
           return block.flatMap((c): Slide[] => {
@@ -251,7 +258,7 @@ const promo = await displayPromo();
                 const posts = PROMO.news.map((_, n): Slide => ({ ...base, kind: 'news', n }));
                 return all || !posts.length ? posts : [posts[round % posts.length]];
               }
-              case 'video': return c.src ? [{ ...base, kind: 'video', src: c.src }] : [];
+              case 'video': return [{ ...base, kind: 'video', src: videoFile(c, lang)! }];
               case 'custom': return c.image || c.qr || pick(c.title, lang) || pick(c.text, lang) ? [{ ...base, kind: 'custom', c }] : [];
               default: return [{ ...base, kind: c.type }];
             }
