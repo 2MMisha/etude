@@ -1,5 +1,5 @@
-// The staff's own notifications: the CRM has its own OneSignal app since 2026-12-29 (before
-// that it borrowed the trainers'). Each staff phone / computer is known by the login's id
+// The staff's own notifications, through the CRM's own OneSignal app (the trainers' app and
+// its key are for trainers only). Each staff phone / computer is known by the login's id
 // (OneSignal external_id), which is what push_staff() addresses. The worker sits in
 // /crm/push/, so it does not touch the CRM's offline worker (/crm/sw.js).
 import { pushInit, followClicks } from '../lib/pushClick';

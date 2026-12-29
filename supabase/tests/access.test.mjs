@@ -1582,7 +1582,7 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   assert.match((await last(romanPage)).body, /01\.07 10:00 > 01\.07 12:00/, 'a move says from and to');
   // A request: staff hear it; approving it tells the trainer once (not also "changed").
   await as('admin', `insert into public.lesson_requests (lesson_id, kind, new_date, new_time) values ($1, 'move', '2027-07-02', '09:00')`, [fut]);
-  assert.match((await last('trainers: staff%')).title, /Запрос тренера/);
+  assert.match((await last('crm: staff%')).title, /Запрос тренера/);
   const r1 = await n(romanPage);
   await rpc('admin', 'decide_lesson_request', [(await one('admin', 'select id from public.lesson_requests where lesson_id = $1', [fut])).id, true]);
   assert.equal(await n(romanPage), r1 + 1, 'one push for an approved move');
@@ -1590,9 +1590,9 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   // A trainer's own lesson goes to staff, not back to the trainer.
   const coachT = (await one('admin', 'select id from public.trainers where user_id = $1 and not archived', [U.trainer]))?.id;
   if (coachT) {
-    const s0 = await n('trainers: staff%');
+    const s0 = await n('crm: staff%');
     await as('trainer', `select public.trainer_add_lesson('{"held_on":"2027-07-03","start_time":"10:00","minutes":45}'::jsonb, '{}')`).catch(() => null);
-    assert.ok(await n('trainers: staff%') >= s0, 'a trainer adding a lesson does not fail');
+    assert.ok(await n('crm: staff%') >= s0, 'a trainer adding a lesson does not fail');
   }
   // A group class changed for a date tells its trainer.
   const slot = (await one('admin', 'select id, trainer_id from public.group_slots where trainer_id is not null limit 1'));
@@ -1731,95 +1731,238 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   assert.equal(await count('admin', 'student_nicknames'), 2);
 }
 
-// The staff's own notifications (20261256000000_crm_push.sql), with a stand-in for the vault and pg_net.
+// Staff notifications from the CRM (20261256000000_crm_push.sql). Supabase's vault and pg_net are
+// mocked for this block only: the tests above rely on their absence.
 {
-  const last = () => one('admin', 'select * from public.push_log order by id desc limit 1');
-  const total = async () => (await one('admin', 'select count(*)::int n from public.push_log')).n;
-  await db.exec(`update public.profiles set push_off = '{}', active = true;
-    create schema vault; create table vault.decrypted_secrets (name text, decrypted_secret text);
-    create schema net; create table net.calls (id bigserial primary key, url text, body jsonb, headers jsonb);
+  await db.exec(`
+    create schema vault;
+    create table vault.decrypted_secrets (name text, decrypted_secret text);
+    create schema net;
+    create table net.calls (id bigserial primary key, url text, body jsonb, headers jsonb);
     create table net._http_response (id bigint, status_code int, content text, timed_out boolean, error_msg text);
     create function net.http_post(url text, body jsonb, headers jsonb) returns bigint language sql as
-      'insert into net.calls (url, body, headers) values ($1, $2, $3) returning id';
-    insert into vault.decrypted_secrets values ('onesignal_trainers_rest_key', E'tkey\\n');`);
-  const call = async () => (await db.query('select * from net.calls order by id desc limit 1')).rows[0];
-  const fam = await ins('clients', { full_name: 'Push Family', full_name_en: 'Push Fam EN' });
-  const kid = await ins('students', { client_id: fam.id, full_name: 'Push Kid' });
+      'insert into net.calls (url, body, headers) values (url, body, headers) returning id';
+    insert into vault.decrypted_secrets values ('onesignal_rest_key', E'k-students\\n'), ('onesignal_trainers_rest_key', E' k-trainers\\r\\n'), ('onesignal_crm_rest_key', E'k-crm\\n');
+  `);
+  for (const [who, roles] of [['owner', 'owner'], ['admin', 'admin'], ['trainer', 'trainer'], ['client', 'client'], ['nobody', '']]) {
+    await db.query(`update public.profiles set roles = $1::public.app_role[], active = true, push_off = '{}' where id = $2`, [`{${roles}}`, U[who]]);
+  }
+  const top = async () => (await db.query('select coalesce(max(id), 0)::int n from net.calls')).rows[0].n;
+  /** The OneSignal calls made while doing something. */
+  const sent = async (fn) => {
+    const from = await top();
+    await fn();
+    return (await db.query('select body, headers from net.calls where id > $1 order by id', [from])).rows;
+  };
+  const toStaff = (calls) => calls.filter((c) => c.headers.Authorization !== 'Key k-students');
+  const to = (c) => [...c.body.include_aliases.external_id].sort();
+  const off = (who, kinds) => as(who, 'update public.profiles set push_off = $1 where id = $2', [kinds, U[who]]);
+  const both = [U.owner, U.admin].sort();
+  const only = async (fn, users, why) => {
+    const calls = toStaff(await sent(fn));
+    assert.equal(calls.length, users ? 1 : 0, why);
+    if (users) assert.deepEqual(to(calls[0]), users, why);
+    return calls[0]?.body;
+  };
+  const famC = (await one('admin', 'select id from public.clients where user_id = $1', [U.client])).id;
+  await db.query(`update public.clients set full_name = 'משפחת בדיקה', full_name_en = 'Test Family', approved = true, archived = false where id = $1`, [famC]);
 
-  // a key stored with a line break is trimmed; without the CRM's key the trainers' app is used
-  await as('admin', 'select public.push_test()');
-  let c = await call();
-  assert.equal(c.headers.Authorization, 'Key tkey');
-  assert.equal(c.body.app_id, '4fba65f7-ea3b-4ab1-800a-6a2e2348d176');
-  assert.deepEqual(c.body.include_aliases.external_id, [U.admin], 'a test goes to the caller alone');
-  await db.exec(`insert into vault.decrypted_secrets values ('onesignal_crm_rest_key', 'ckey ')`);
-  await as('admin', 'select public.push_test()');
-  c = await call();
-  assert.equal(c.headers.Authorization, 'Key ckey');
-  assert.equal(c.body.app_id, '5f37a006-d50c-4211-83fc-ccc4103a00cd', "the CRM's own app once its key is there");
-  for (const who of ['client', 'trainer', 'nobody']) await denied(as(who, 'select public.push_test()'), /staff only/);
+  // One key, stored with a line break, for all four senders.
+  const trainerT = await ins('trainers', { full_name: 'Push Payee' });
+  for (const [name, app, key, fn] of [
+    ['push_send', '4fba65f7-ea3b-4ab1-800a-6a2e2348d176', 'k-trainers', () => db.query(`select public.push_send('trainers', '{}', public.t3('a','b','c'), public.t3('d','e','f'), 'https://etude.ristar.co/')`)],
+    ['push_users', '064969bd-2602-4775-b49a-7b60231111d5', 'k-students', () => db.query(`select public.push_users(array[$1]::uuid[], 'he', 't', 'b')`, [U.client])],
+    ['push_everyone', '064969bd-2602-4775-b49a-7b60231111d5', 'k-students', () => db.query(`select public.push_everyone('{"en":"t"}', '{"en":"b"}')`)],
+    ['payout_push', '4fba65f7-ea3b-4ab1-800a-6a2e2348d176', 'k-trainers', () => ins('trainer_payouts', { trainer_id: trainerT.id, amount: 1 })],
+  ]) {
+    const [c] = await sent(fn);
+    assert.deepEqual([c.headers.Authorization, c.body.app_id, c.body.target_channel], [`Key ${key}`, app, 'push'], name);
+    const log = (await db.query('select sent, request_id::int r, answer from public.push_log order by id desc limit 1')).rows[0];
+    assert.deepEqual(log, { sent: true, r: await top(), answer: '' }, name);
+  }
+  await assert.rejects(db.query(`select public.push_http('nope', '{}')`), /unknown app/);
+  await db.exec('delete from public.trainer_payouts where amount = 1');
+
+  // What OneSignal answered.
+  const reqs = [];
+  for (let i = 0; i < 5; i++) {
+    await db.query(`select public.push_send('trainers', '{}', public.t3('a','b','c'), public.t3('d','e','f'), 'https://etude.ristar.co/')`);
+    reqs.push(await top());
+  }
+  const answers = [[200, '{"id":"abc"}', false, null], [200, '{"id":"","errors":["x"]}', false, null], [400, '{"errors":["Failed to parse JSON body"]}', false, null], [502, '<html>bad gateway', false, null], [null, null, true, 'Timeout was reached']];
+  for (const [i, a] of answers.entries()) await db.query('insert into net._http_response values ($1, $2, $3, $4, $5)', [reqs[i], ...a]);
+  assert.equal((await db.query('select public.push_check() n')).rows[0].n, 5);
+  assert.deepEqual((await db.query('select sent, answer from public.push_log where request_id = any ($1) order by request_id', [reqs])).rows, [
+    { sent: true, answer: 'ok' },
+    { sent: false, answer: 'nobody' },
+    { sent: false, answer: '400 {"errors":["Failed to parse JSON body"]}' },
+    { sent: false, answer: '502 <html>bad gateway' },
+    { sent: false, answer: 'Timeout was reached' },
+  ]);
+  assert.equal((await db.query('select public.push_check() n')).rows[0].n, 0, 'judged once');
+
+  // Each kind reaches the staff, not the one who acted, not who switched it off.
+  const staffPush = (kind, actor = '') => async () => {
+    await db.query(`select set_config('request.jwt.claims', $1, false)`, [actor && JSON.stringify({ sub: actor })]);
+    await db.query(`select public.push_staff($1, public.t3('a','b','c'), public.t3('d','e','f'))`, [kind]);
+    await db.query(`select set_config('request.jwt.claims', '', false)`);
+  };
+  for (const kind of ['signups', 'payments', 'families', 'trainers', 'digest']) {
+    await only(staffPush(kind), both, kind);
+    await only(staffPush(kind, U.owner), [U.admin], `${kind}: not the actor`);
+    await off('admin', [kind]);
+    await only(staffPush(kind), [U.owner], `${kind}: switched off`);
+    await off('admin', []);
+  }
+  await denied(off('admin', ['nope']), /push_off_kinds/);
+  // Always the CRM's own app and key; without the key nothing goes out (never through the trainers').
+  let [call] = await sent(staffPush('digest'));
+  assert.deepEqual([call.body.app_id, call.headers.Authorization], ['5f37a006-d50c-4211-83fc-ccc4103a00cd', 'Key k-crm']);
+  const lastLog = async () => (await db.query('select sent, note from public.push_log order by id desc limit 1')).rows[0];
+  assert.deepEqual(await lastLog(), { sent: true, note: 'crm: staff' });
+  await db.exec(`begin; delete from vault.decrypted_secrets where name = 'onesignal_crm_rest_key'`);
+  assert.deepEqual(await sent(staffPush('digest')), []);
+  assert.deepEqual(await lastLog(), { sent: false, note: 'crm: staff no onesignal_crm_rest_key in vault' });
+  await db.exec('rollback');
+
+  // The older staff messages carry their kind.
+  await off('admin', ['families']);
+  await only(() => ins('clients', { full_name: 'Waiting Online', online: true, approved: false }), [U.owner], 'a new family');
+  await off('admin', ['trainers']);
+  const reqLesson = (await db.query(`insert into public.lessons (trainer_id, held_on, start_time, minutes, price, trainer_pay, status) values ($1, '2028-01-05', '10:00', 45, 0, 0, 'planned') returning id`, [trainerT.id])).rows[0].id;
+  await only(() => db.query(`insert into public.lesson_requests (lesson_id, kind) values ($1, 'cancel')`, [reqLesson]), [U.owner], "a trainer's request");
+  await off('admin', []);
+
+  // A payment, a refund, a cancellation.
+  const pay1 = (amount, extra = {}) => ins('payments', { client_id: famC, method: 'bit', amount, ...extra });
+  await db.query(`update public.profiles set full_name = 'Reception' where id = $1`, [U.admin]);
+  let p;
+  let calls = await sent(async () => { p = await pay1(120.5); });
+  assert.equal(calls.length, 2, "the family's own push still goes out");
+  assert.deepEqual(to(calls.find((c) => c.headers.Authorization === 'Key k-students')), [U.client]);
+  let [m] = toStaff(calls);
+  assert.deepEqual(to(m), [U.owner], 'not the admin who recorded it');
+  assert.equal(m.body.headings.en, 'Payment: 120.5 ₪');
+  assert.equal(m.body.contents.en, 'Test Family, Bit\nRecorded by: Reception');
+  assert.match(m.body.contents.he, /^משפחת בדיקה, ביט\n/);
+  assert.equal(m.body.url, `https://etude.ristar.co/crm/#/client/${famC}/pay`);
+  let body = await only(() => pay1(-20, { comment: 'overpaid' }), [U.owner], 'a refund');
+  assert.equal(body.headings.en, 'Refund: 20 ₪');
+  assert.equal(body.contents.en, 'Test Family, Bit\nReason: overpaid\nRecorded by: Reception');
+  const voidIt = () => as('admin', `update public.payments set voided = true, void_reason = 'typo' where id = $1`, [p.id]);
+  body = await only(voidIt, [U.owner], 'a void');
+  assert.equal(body.headings.en, 'Payment cancelled: 120.5 ₪');
+  assert.equal(body.contents.en, 'Test Family, Bit\nReason: typo\nRecorded by: Reception');
+  await only(voidIt, null, 'saved again: nothing');
+  let guestP;
+  body = await only(async () => { guestP = await ins('payments', { payer_name: 'Walk In', what: 'Hall', method: 'cash', amount: 1000 }); }, [U.owner], 'a non-client');
+  assert.equal(body.contents.en, 'Walk In, Hall, cash\nRecorded by: Reception');
+  assert.equal(body.url, `https://etude.ristar.co/crm/#/receipt/${guestP.id}`);
+  await off('admin', ['payments']);
+  await only(() => db.query(`insert into public.payments (client_id, method, amount) values ($1, 'cash', 5)`, [famC]), [U.owner], 'payments kind');
+  await off('admin', []);
+  // A broken notification never undoes the payment.
+  await db.exec('begin; alter function public.push_send rename to push_send_gone');
+  await db.query(`insert into public.payments (client_id, method, amount) values ($1, 'cash', 77)`, [famC]);
+  assert.equal((await db.query('select count(*)::int n from public.payments where amount = 77')).rows[0].n, 1);
+  await db.exec('rollback');
+
+  // Online sign-ups, counted at the end of the transaction.
+  const fields = JSON.stringify([{ key: 'name_en', type: 'name_en', required: true, label: { en: 'Name' } }, { key: 'phone', type: 'phone', required: true, label: { en: 'Phone' } }]);
+  const event = (title, capacity) => ins('events', { title, held_on: '2028-02-01', start_time: '18:00', minutes: 60, price: 10, public_signup: true, pairs: true, capacity, signup_fields: fields });
+  const signUp = (ev, name, phone, partner) => () => pub('public_signup', [ev.id, JSON.stringify({ name_en: name, phone, ...(partner && { partner }) })]);
+  const capped = await event('Capped', 2);
+  await off('admin', ['signups']);
+  body = await only(signUp(capped, 'Anna', '050-900-0001', 'Ben'), [U.owner], 'one push for a pair');
+  assert.equal(body.headings.en, 'New master class sign-up');
+  assert.equal(body.contents.en, 'Capped: Anna\nPlaces taken: 2 of 2');
+  await off('admin', []);
+  body = await only(signUp(capped, 'Carl', '050-900-0002'), both, 'waiting list');
+  assert.equal(body.headings.en, 'New waiting list sign-up');
+  assert.equal(body.contents.en, 'Capped: Carl\nPlaces taken: 2 of 2');
+  const open = await event('Open', null);
+  body = await only(signUp(open, 'Dora', '050-900-0003'), both, 'no capacity');
+  assert.equal(body.contents.en, 'Open: Dora\nSigned up: 1');
+  await only(() => as('admin', 'select public.add_entry($1::jsonb)', [JSON.stringify({ event_id: open.id, guest_name: 'By Staff', amount: 10 })]), null, 'staff adding says nothing');
+  await only(async () => { await db.exec('begin'); await db.query(`insert into public.entries (event_id, held_on, guest_name, amount) values ($1, '2028-02-01', 'Gone', 0)`, [open.id]); await db.query(`delete from public.entries where guest_name = 'Gone'`); await db.exec('commit'); }, null, 'gone before commit');
+
+  // "Please contact us" on a form: the name only.
+  const kid = await ins('students', { client_id: famC, full_name: 'ילדה', full_name_en: 'Asked Kid', birth_date: '2015-03-01' });
+  const form = (extra) => () => rpc('anon', 'submit_student_form', [kid.form_token, 'f2', JSON.stringify({ limits: 'no', allergy: 'peanuts', _signed_by: 'Parent One', ...extra }), 'ru']);
+  await off('admin', ['families']);
+  body = await only(form({ _ask: '1' }), [U.owner], 'contact asked');
+  await off('admin', []);
+  assert.equal(body.contents.en, 'Asked Kid: there is a question about the documents');
+  assert.ok(body.contents.he.startsWith('ילדה: ') && !/peanuts|limits|Parent One|f2/.test(JSON.stringify([body.headings, body.contents])), 'nothing from the answers');
+  assert.equal(body.url, `https://etude.ristar.co/crm/#/client/${famC}/reg`);
+  await only(form({}), null, 'no question, no push');
+
+  // The two daily summaries.
+  const digest = async (which) => (await db.query('select public.staff_digest($1) r', [which])).rows[0].r;
+  const today = (await db.query(`select (now() at time zone 'Asia/Jerusalem')::date::text d, extract(hour from now() at time zone 'Asia/Jerusalem')::int h`)).rows[0];
+  await ins('events', { title: 'Today', held_on: today.d, start_time: '18:00', minutes: 60, price: 0 });
+  await as('admin', `update public.students set birth_date = $1 where id = $2`, [`2015-${today.d.slice(5)}`, kid.id]);
+  body = await only(async () => assert.equal(await digest('morning'), true), both, 'morning');
+  assert.equal(body.headings.en, 'Today at the studio');
+  assert.match(body.contents.en, /Master classes: \d+/);
+  assert.match(body.contents.en, /Birthdays: .*Asked/);
+  assert.match(body.contents.he, /ילדה/);
+  assert.match(body.contents.en, /Families waiting for approval: \d+/);
+  assert.ok(!/: 0(\D|$)/m.test(body.contents.en), 'no empty lines');
+  assert.equal(body.url, 'https://etude.ristar.co/crm/#/dashboard');
+  await db.query(`insert into public.entries (event_id, held_on, guest_name, amount, online) values ($1, '2028-02-01', 'Evening', 0, true)`, [open.id]);
+  body = await only(async () => assert.equal(await digest('evening'), true), both, 'evening');
+  const money = (await db.query(`select count(*)::int n, sum(amount)::float s from public.payments where not voided and (created_at at time zone 'Asia/Jerusalem')::date = $1`, [today.d])).rows[0];
+  assert.match(body.contents.en, new RegExp(`^Received: ${money.s} ₪ \\(payments: ${money.n}\\)\\nNew sign-ups: \\d+$`));
+  assert.equal(body.url, 'https://etude.ristar.co/crm/#/reports');
+  await off('admin', ['digest']);
+  await only(() => digest('evening'), [U.owner], 'digest kind');
+  await off('admin', []);
+  if (today.h !== 9 && today.h !== 21) await only(async () => assert.equal(await digest(null), false), null, 'another hour');
+  // Each line of the morning counts its own thing: one more of each raises each by one.
+  const lines = async () => {
+    const text = (await only(() => digest('morning'), both, 'morning lines')).contents.en;
+    const n = (label) => Number(text.match(new RegExp(`^${label}: ([\\d.]+)`, 'm'))?.[1] ?? 0);
+    return ['Group classes', 'Private lessons', 'Hall rentals', "Trainers' requests", 'Owed by families in total'].map(n);
+  };
+  await db.exec('begin');
+  await db.query('update public.clients set online = true, approved = false where id = $1', [(await ins('clients', { full_name: 'Morning Wait' })).id]); // never an empty summary
+  const m0 = await lines();
+  const g = (await db.query(`insert into public.groups (name, program_id) select 'Morning Group', id from public.programs limit 1 returning id`)).rows[0].id;
+  await db.query(`insert into public.group_slots (group_id, weekday, start_time, minutes, hall) values ($1, extract(dow from $2::date)::int, '06:00', 45, '')`, [g, today.d]);
+  const early = (await db.query(`insert into public.lessons (trainer_id, held_on, start_time, minutes, price, trainer_pay, status) values ($1, $2, '06:00', 45, 0, 0, 'planned') returning id`, [trainerT.id, today.d])).rows[0].id;
+  await db.query(`insert into public.rentals (who, held_on, start_time, minutes, hall) values ('Renter', $1, '06:00', 60, '')`, [today.d]);
+  await db.query(`insert into public.lesson_requests (lesson_id, kind) values ($1, 'cancel')`, [early]);
+  const debtor = await ins('students', { client_id: (await ins('clients', { full_name: 'Morning Debtor' })).id, full_name: 'Debtor' });
+  await db.query(`insert into public.charges (student_id, kind, amount) values ($1, 'other', 77.5)`, [debtor.id]);
+  const m1 = await lines();
+  assert.deepEqual(m1.map((v, i) => Math.round((v - m0[i]) * 100) / 100), [1, 1, 1, 1, 77.5]);
+  await db.exec('rollback');
+  // A quiet day: nothing to say.
+  await db.exec(`begin;
+    update public.groups set archived = true;
+    update public.lessons set status = 'cancelled' where status in ('planned', 'requested');
+    delete from public.lesson_requests;
+    update public.events set held_on = '2020-01-01';
+    update public.rentals set held_on = '2020-01-01';
+    update public.students set birth_date = null;
+    update public.clients set online = false;
+    delete from public.payment_lines;
+    delete from public.charges;
+    update public.payments set created_at = '2020-01-01';
+    update public.entries set created_at = '2020-01-01';`);
+  await only(async () => assert.deepEqual([await digest('morning'), await digest('evening')], [false, false]), null, 'empty');
+  await db.exec('rollback');
+
+  // "Send me a test".
+  [call] = await sent(() => as('admin', 'select public.push_test()'));
+  assert.deepEqual([to(call), call.body.headings.en, call.body.app_id], [[U.admin], 'Test notification', '5f37a006-d50c-4211-83fc-ccc4103a00cd']);
+  for (const who of ['trainer', 'client', 'nobody']) await denied(as(who, 'select public.push_test()'), /staff only/);
   await denied(as('anon', 'select public.push_test()'), /permission denied/);
-  for (const f of [`push_http('crm', '{}')`, 'push_check()', 'staff_app()', `push_staff('payments', '{}', '{}')`, `staff_digest('morning')`]) {
-    await denied(as('admin', `select public.${f}`), /permission denied/);
+  for (const sql of [`select public.push_http('crm', '{}')`, 'select public.push_check()', 'select public.staff_digest()', `select public.push_staff('digest', '{}', '{}')`]) {
+    await denied(as('admin', sql), /permission denied/);
   }
-
-  // what OneSignal answered ends up in the log
-  const answers = [[200, '{"id":"abc"}', 'ok', true], [200, '{"id":"","errors":["x"]}', 'nobody', false], [403, 'bad key', '403 bad key', false]];
-  for (const [code, content, verdict, sent] of answers) {
-    await as('admin', 'select public.push_test()');
-    const row = await last();
-    await db.query('insert into net._http_response values ($1, $2, $3, false, null)', [row.request_id, code, content]);
-    await db.query('select public.push_check()');
-    const after = await one('admin', 'select sent, answer from public.push_log where id = $1', [row.id]);
-    assert.deepEqual(after, { sent, answer: verdict });
-  }
-  assert.equal((await db.query('select public.push_check() n')).rows[0].n, 0, 'an answer is read once');
-
-  // payments: everybody but the one who recorded it, and not those who switched the kind off
-  const pay = (amount, comment = '') => ins('payments', { client_id: fam.id, amount, method: 'cash', comment });
-  const p = await pay(120.5); // recorded by the admin
-  const row = await last();
-  assert.ok(row.user_ids.includes(U.owner) && !row.user_ids.includes(U.admin), 'not to the one who acted');
-  c = await call();
-  assert.equal(c.body.headings.en, 'Payment: 120.5 \u20aa');
-  assert.match(c.body.contents.en, /^Push Fam EN, cash/);
-  assert.match(c.body.contents.he, /^Push Family/);
-  assert.match(c.body.url, new RegExp(`client/${fam.id}/pay$`));
-  await db.query(`update public.payments set voided = true, void_reason = 'typo' where id = $1`, [p.id]);
-  c = await call();
-  assert.match(c.body.headings.en, /^Payment cancelled/);
-  assert.match(c.body.contents.en, /Reason: typo/);
-  await denied(as('owner', `update public.profiles set push_off = '{nonsense}' where id = $1`, [U.owner]), /push_off_kinds/);
-  await as('owner', `update public.profiles set push_off = '{payments}' where id = $1`, [U.owner]);
-  let n = await total();
-  await pay(10);
-  assert.equal(await total(), n, 'the owner switched payments off and the admin recorded it: nobody is left');
-  await as('owner', `update public.profiles set push_off = '{signups}' where id = $1`, [U.owner]);
-  await pay(10);
-  assert.deepEqual((await last()).user_ids, [U.owner], 'another kind switched off changes nothing here');
-
-  // a flagged form names the student only
-  const form = (a) => ins('student_forms', { student_id: kid.id, form: 'f2', answers: a, signed_by: 'Secret Signer' });
-  n = await total();
-  await form({ heart: 'yes' });
-  assert.equal(await total(), n, 'no flag, no push');
-  await form({ _ask: '1', heart: 'secret illness' });
-  c = await call();
-  assert.match(c.body.contents.en, /^Push Kid: there is a question/);
-  assert.ok(!/secret/i.test(JSON.stringify(c.body)), 'no answers in the push');
-
-  // summaries: only at 9 and 21, silent when switched off by everybody
-  await db.query(`select public.staff_digest('evening')`);
-  c = await call();
-  assert.match(c.body.contents.en, /^Received: /);
-  assert.equal(c.body.headings.en, 'The day in numbers');
-  await db.query(`select public.staff_digest('morning')`);
-  assert.equal((await call()).body.headings.en, 'Today at the studio');
-  await db.exec(`update public.profiles set push_off = '{digest}'`);
-  n = await total();
-  await db.query(`select public.staff_digest('evening')`);
-  assert.equal(await total(), n, 'nobody wants it: not sent');
-  await db.exec(`update public.profiles set push_off = '{}'; drop schema vault cascade; drop schema net cascade;`);
+  await db.exec('drop schema vault cascade; drop schema net cascade');
 }
 
 console.log('access rules: all checks passed');
