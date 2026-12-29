@@ -351,7 +351,7 @@ export const translations = {
         },
         {
           title: "התראות",
-          body: "את ההתראות באפליקציה שולח שירות OneSignal. הקוד שלו נטען כשאתם פותחים את האפליקציה או את האזור האישי, אבל התראות מגיעות רק אם אישרתם אותן בעצמכם. כדי לשלוח הודעה למשפחה הנכונה אנחנו מעבירים ל-OneSignal את המספר הפנימי של החשבון, את השפה ואת נוסח ההודעה. בהודעה יכולים להופיע שם התלמיד או התלמידה, שעת השיעור או סכום לתשלום. גם בעלי הסטודיו, המנהלים והמורים מקבלים התראות דרך OneSignal. בהתראות האלה יכולים להופיע שמות של נרשמים לאירוע, של בעלי חשבון חדש או של תלמידים בשיעור. אנחנו שומרים גם את רשימת ההודעות שנשלחו. אפשר לכבות את ההתראות בהגדרות הטלפון או הדפדפן.",
+          body: "את ההתראות באפליקציה שולח שירות OneSignal. הקוד שלו נטען כשאתם פותחים את האפליקציה או את האזור האישי, אבל התראות מגיעות רק אם אישרתם אותן בעצמכם. כדי לשלוח הודעה למשפחה הנכונה אנחנו מעבירים ל-OneSignal את המספר הפנימי של החשבון, את השפה ואת נוסח ההודעה. בהודעה יכולים להופיע שם התלמיד או התלמידה, שעת השיעור או סכום לתשלום. גם בעלי הסטודיו, המנהלים והמורים מקבלים התראות דרך OneSignal. בהתראות האלה יכולים להופיע שמות של נרשמים לאירוע, של בעלי חשבון חדש או של תלמידים בשיעור, שם המשלם יחד עם הסכום, ושמות של תלמידים שיש להם יום הולדת או שצריך לשוחח על המסמכים שלהם. אנחנו שומרים גם את רשימת ההודעות שנשלחו. אפשר לכבות את ההתראות בהגדרות הטלפון או הדפדפן.",
         },
         {
           title: "Google Analytics ו-Google Ads",
@@ -867,7 +867,7 @@ export const translations = {
         },
         {
           title: "Notifications",
-          body: "App notifications are sent by a service called OneSignal. Its code loads when you open the app or your account, but notifications arrive only if you allowed them yourself. To reach the right family, we give OneSignal an internal account number, the language and the text of the message. The text may include a student's name, a lesson time or an amount to pay. The studio's owners, administrators and teachers also get notifications through OneSignal. These may include the name of a person who signed up for an event, of a new account holder or of the students in a lesson. We also keep a list of the messages sent. You can turn notifications off in your phone or browser settings.",
+          body: "App notifications are sent by a service called OneSignal. Its code loads when you open the app or your account, but notifications arrive only if you allowed them yourself. To reach the right family, we give OneSignal an internal account number, the language and the text of the message. The text may include a student's name, a lesson time or an amount to pay. The studio's owners, administrators and teachers also get notifications through OneSignal. These may include the name of a person who signed up for an event, of a new account holder or of the students in a lesson, the name of a payer with the amount, and the names of students who have a birthday or whose forms need a talk. We also keep a list of the messages sent. You can turn notifications off in your phone or browser settings.",
         },
         {
           title: "Google Analytics and Google Ads",
@@ -1383,7 +1383,7 @@ export const translations = {
         },
         {
           title: "Уведомления",
-          body: "Уведомления в приложении отправляет сервис OneSignal. Его программа загружается, когда вы открываете приложение или личный кабинет, но уведомления приходят, только если вы сами их разрешили. Чтобы отправить сообщение нужной семье, мы передаём OneSignal внутренний номер аккаунта, язык и текст сообщения. В тексте могут быть имя ученика, время урока или сумма к оплате. Владельцы, администраторы и преподаватели студии тоже получают уведомления через OneSignal. В них могут быть имена тех, кто записался на мероприятие, нового владельца аккаунта или учеников на уроке. Мы также храним список отправленных сообщений. Отключить уведомления можно в настройках телефона или браузера.",
+          body: "Уведомления в приложении отправляет сервис OneSignal. Его программа загружается, когда вы открываете приложение или личный кабинет, но уведомления приходят, только если вы сами их разрешили. Чтобы отправить сообщение нужной семье, мы передаём OneSignal внутренний номер аккаунта, язык и текст сообщения. В тексте могут быть имя ученика, время урока или сумма к оплате. Владельцы, администраторы и преподаватели студии тоже получают уведомления через OneSignal. В них могут быть имена тех, кто записался на мероприятие, нового владельца аккаунта или учеников на уроке, имя плательщика вместе с суммой, а также имена учеников, у которых день рождения или по документам которых нужно поговорить. Мы также храним список отправленных сообщений. Отключить уведомления можно в настройках телефона или браузера.",
         },
         {
           title: "Google Analytics и Google Ads",

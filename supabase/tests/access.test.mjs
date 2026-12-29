@@ -1731,4 +1731,95 @@ await denied(as('client', `select public.push_families(array[$1]::uuid[], '{}'::
   assert.equal(await count('admin', 'student_nicknames'), 2);
 }
 
+// The staff's own notifications (20261256000000_crm_push.sql), with a stand-in for the vault and pg_net.
+{
+  const last = () => one('admin', 'select * from public.push_log order by id desc limit 1');
+  const total = async () => (await one('admin', 'select count(*)::int n from public.push_log')).n;
+  await db.exec(`update public.profiles set push_off = '{}', active = true;
+    create schema vault; create table vault.decrypted_secrets (name text, decrypted_secret text);
+    create schema net; create table net.calls (id bigserial primary key, url text, body jsonb, headers jsonb);
+    create table net._http_response (id bigint, status_code int, content text, timed_out boolean, error_msg text);
+    create function net.http_post(url text, body jsonb, headers jsonb) returns bigint language sql as
+      'insert into net.calls (url, body, headers) values ($1, $2, $3) returning id';
+    insert into vault.decrypted_secrets values ('onesignal_trainers_rest_key', E'tkey\\n');`);
+  const call = async () => (await db.query('select * from net.calls order by id desc limit 1')).rows[0];
+  const fam = await ins('clients', { full_name: 'Push Family', full_name_en: 'Push Fam EN' });
+  const kid = await ins('students', { client_id: fam.id, full_name: 'Push Kid' });
+
+  // a key stored with a line break is trimmed; without the CRM's key the trainers' app is used
+  await as('admin', 'select public.push_test()');
+  let c = await call();
+  assert.equal(c.headers.Authorization, 'Key tkey');
+  assert.equal(c.body.app_id, '4fba65f7-ea3b-4ab1-800a-6a2e2348d176');
+  assert.deepEqual(c.body.include_aliases.external_id, [U.admin], 'a test goes to the caller alone');
+  await db.exec(`insert into vault.decrypted_secrets values ('onesignal_crm_rest_key', 'ckey ')`);
+  await as('admin', 'select public.push_test()');
+  c = await call();
+  assert.equal(c.headers.Authorization, 'Key ckey');
+  assert.equal(c.body.app_id, '5f37a006-d50c-4211-83fc-ccc4103a00cd', "the CRM's own app once its key is there");
+  for (const who of ['client', 'trainer', 'nobody']) await denied(as(who, 'select public.push_test()'), /staff only/);
+  await denied(as('anon', 'select public.push_test()'), /permission denied/);
+  for (const f of [`push_http('crm', '{}')`, 'push_check()', 'staff_app()', `push_staff('payments', '{}', '{}')`, `staff_digest('morning')`]) {
+    await denied(as('admin', `select public.${f}`), /permission denied/);
+  }
+
+  // what OneSignal answered ends up in the log
+  const answers = [[200, '{"id":"abc"}', 'ok', true], [200, '{"id":"","errors":["x"]}', 'nobody', false], [403, 'bad key', '403 bad key', false]];
+  for (const [code, content, verdict, sent] of answers) {
+    await as('admin', 'select public.push_test()');
+    const row = await last();
+    await db.query('insert into net._http_response values ($1, $2, $3, false, null)', [row.request_id, code, content]);
+    await db.query('select public.push_check()');
+    const after = await one('admin', 'select sent, answer from public.push_log where id = $1', [row.id]);
+    assert.deepEqual(after, { sent, answer: verdict });
+  }
+  assert.equal((await db.query('select public.push_check() n')).rows[0].n, 0, 'an answer is read once');
+
+  // payments: everybody but the one who recorded it, and not those who switched the kind off
+  const pay = (amount, comment = '') => ins('payments', { client_id: fam.id, amount, method: 'cash', comment });
+  const p = await pay(120.5); // recorded by the admin
+  const row = await last();
+  assert.ok(row.user_ids.includes(U.owner) && !row.user_ids.includes(U.admin), 'not to the one who acted');
+  c = await call();
+  assert.equal(c.body.headings.en, 'Payment: 120.5 \u20aa');
+  assert.match(c.body.contents.en, /^Push Fam EN, cash/);
+  assert.match(c.body.contents.he, /^Push Family/);
+  assert.match(c.body.url, new RegExp(`client/${fam.id}/pay$`));
+  await db.query(`update public.payments set voided = true, void_reason = 'typo' where id = $1`, [p.id]);
+  c = await call();
+  assert.match(c.body.headings.en, /^Payment cancelled/);
+  assert.match(c.body.contents.en, /Reason: typo/);
+  await denied(as('owner', `update public.profiles set push_off = '{nonsense}' where id = $1`, [U.owner]), /push_off_kinds/);
+  await as('owner', `update public.profiles set push_off = '{payments}' where id = $1`, [U.owner]);
+  let n = await total();
+  await pay(10);
+  assert.equal(await total(), n, 'the owner switched payments off and the admin recorded it: nobody is left');
+  await as('owner', `update public.profiles set push_off = '{signups}' where id = $1`, [U.owner]);
+  await pay(10);
+  assert.deepEqual((await last()).user_ids, [U.owner], 'another kind switched off changes nothing here');
+
+  // a flagged form names the student only
+  const form = (a) => ins('student_forms', { student_id: kid.id, form: 'f2', answers: a, signed_by: 'Secret Signer' });
+  n = await total();
+  await form({ heart: 'yes' });
+  assert.equal(await total(), n, 'no flag, no push');
+  await form({ _ask: '1', heart: 'secret illness' });
+  c = await call();
+  assert.match(c.body.contents.en, /^Push Kid: there is a question/);
+  assert.ok(!/secret/i.test(JSON.stringify(c.body)), 'no answers in the push');
+
+  // summaries: only at 9 and 21, silent when switched off by everybody
+  await db.query(`select public.staff_digest('evening')`);
+  c = await call();
+  assert.match(c.body.contents.en, /^Received: /);
+  assert.equal(c.body.headings.en, 'The day in numbers');
+  await db.query(`select public.staff_digest('morning')`);
+  assert.equal((await call()).body.headings.en, 'Today at the studio');
+  await db.exec(`update public.profiles set push_off = '{digest}'`);
+  n = await total();
+  await db.query(`select public.staff_digest('evening')`);
+  assert.equal(await total(), n, 'nobody wants it: not sent');
+  await db.exec(`update public.profiles set push_off = '{}'; drop schema vault cascade; drop schema net cascade;`);
+}
+
 console.log('access rules: all checks passed');

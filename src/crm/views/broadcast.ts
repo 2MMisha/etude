@@ -2,7 +2,7 @@
 // app (sent by staff_broadcast in the database), a news post told in one tap, what the system
 // sends by itself, and what was sent. Staff's own phones are turned on here (push.ts).
 import { tr, getLang } from '../i18n';
-import { db, h, get, ok, flash, nav, ltr, number, select, field, ico, type Row } from '../ui';
+import { db, h, get, ok, flash, nav, ltr, number, select, field, ico, state, tick, once, type Row } from '../ui';
 import { l, pick } from '../forms';
 import { pushStatus, pushEnable } from '../push';
 
@@ -43,25 +43,39 @@ const S = {
   turnOn: l('Включить уведомления на этом устройстве', 'הפעלת התראות במכשיר הזה', 'Turn on notifications on this device'),
   on: l('Включены на этом устройстве.', 'פעילות במכשיר הזה.', 'On for this device.'),
   blocked: l('Заблокированы в настройках браузера.', 'חסומות בהגדרות הדפדפן.', 'Blocked in the browser settings.'),
+  sendTest: l('Прислать мне пробное', 'לשלוח לי הודעת בדיקה', 'Send me a test'),
+  tested: l('Пробное отправлено', 'הודעת הבדיקה נשלחה', 'Test sent'),
+  myKinds: l('Что присылать мне', 'מה לשלוח לי', 'What to send me'),
+  myKindsHint: l('Это только для вас, остальные выбирают сами. О ваших собственных действиях уведомления не приходят.', 'הבחירה היא רק שלך, כל אחד בוחר לעצמו. על פעולות שלך לא נשלחת אליך התראה.', 'This is only for you; the others choose for themselves. You get no notification about your own actions.'),
+  nobody: l('никто не включил уведомления', 'אף אחד לא הפעיל התראות', 'nobody has notifications turned on'),
   unsupported: l('Это устройство не поддерживает уведомления (на iPhone — только из приложения на экране «Домой»).', 'המכשיר לא תומך בהתראות (באייפון — רק מהאפליקציה במסך הבית).', 'This device does not support notifications (on iPhone: only from the home-screen app).'),
 };
 const AUTO = [
   [l('Тренерам', 'למאמנים', 'Trainers'), l('урок добавлен / изменён / отменён, ответы на запросы, изменения групповых занятий, напоминание перед уроком', 'שיעור נוסף / שונה / בוטל, תשובות לבקשות, שינויים בשיעורי קבוצה, תזכורת לפני שיעור', 'a lesson added / changed / cancelled, answers to requests, group class changes, a reminder before a lesson')],
   [l('Семьям', 'למשפחות', 'Families'), l('изменения расписания, приветствие после одобрения, платёж получен, документы (по воскресеньям), напоминание об уроке, напоминания о долге, дни рождения, мастер-классы', 'שינויי לוח זמנים, ברכה אחרי אישור, תשלום התקבל, מסמכים (בימי ראשון), תזכורת לשיעור, תזכורות חוב, ימי הולדת, מאסטר קלאסים', 'schedule changes, welcome on approval, payment received, documents (Sundays), a lesson reminder, debt reminders, birthdays, master classes')],
   [l('Всем', 'לכולם', 'Everyone'), l('праздничные поздравления', 'ברכות חג', 'holiday greetings')],
-  [l('Персоналу', 'לצוות', 'Staff'), l('новая семья ждёт, запросы и уроки тренеров, онлайн-записи', 'משפחה חדשה ממתינה, בקשות ושיעורים של מאמנים, הרשמות אונליין', 'a new family waiting, trainers’ requests and lessons, online sign-ups')],
+  [l('Персоналу', 'לצוות', 'Staff'), l('новая семья ждёт, запросы и уроки тренеров, онлайн-записи, оплаты, отмены и возвраты, вопросы по документам, сводки в 9:00 и 21:00', 'משפחה חדשה ממתינה, בקשות ושיעורים של מאמנים, הרשמות אונליין, תשלומים, ביטולים והחזרים, שאלות על מסמכים, סיכומים ב-9:00 וב-21:00', 'a new family waiting, trainers’ requests and lessons, online sign-ups, payments, cancellations and refunds, questions about forms, summaries at 9:00 and 21:00')],
+] as const;
+// The kinds of staff notification; an unticked one is kept in profiles.push_off.
+const KINDS = [
+  ['signups', l('Записи на мастер-классы', 'הרשמות למאסטר קלאסים', 'Sign-ups to master classes')],
+  ['payments', l('Оплаты, отмены и возвраты', 'תשלומים, ביטולים והחזרים', 'Payments, cancellations and refunds')],
+  ['families', l('Новые семьи и вопросы по документам', 'משפחות חדשות ושאלות על מסמכים', 'New families and questions about documents')],
+  ['trainers', l('Уроки и запросы тренеров', 'שיעורים ובקשות של מאמנים', "Trainers' lessons and requests")],
+  ['digest', l('Сводка утром и вечером', 'סיכום בבוקר ובערב', 'Morning and evening summary')],
 ] as const;
 const LANG_NAME = { he: 'עברית', ru: 'русский', en: 'English' } as const;
 const SITE = 'https://etude.ristar.co';
 const cap = (x: string, n: number) => (x.length > n ? `${x.slice(0, n - 1)}…` : x);
 
 export async function broadcastView() {
-  const [groups, programs, trainers, logRows, remind] = await Promise.all([
+  const [groups, programs, trainers, logRows, remind, mine] = await Promise.all([
     get<Row[]>(db!.from('groups').select('id, name').eq('archived', false).order('name')),
     get<Row[]>(db!.from('programs').select('id, name').eq('archived', false).order('sort')),
     get<Row[]>(db!.from('trainers').select('id, full_name').eq('archived', false).order('full_name')),
-    get<Row[]>(db!.from('push_log').select('id, at, title, body, sent, note').order('id', { ascending: false }).limit(50)),
+    get<Row[]>(db!.from('push_log').select('id, at, title, body, sent, note, answer').order('id', { ascending: false }).limit(50)),
     get<Row[]>(db!.from('settings').select('value').eq('id', 'lesson_reminder_minutes')),
+    get<Row>(db!.from('profiles').select('id, push_off').eq('id', state.me!.id).single()),
   ]);
   const feed: { news: Row[]; notice: Row } | null = await fetch('/data/news.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const lang = getLang();
@@ -146,9 +160,26 @@ export async function broadcastView() {
   const deviceBox = h('p', { className: 'muted' });
   pushStatus().then((st) => {
     if (st === 'off') deviceBox.replaceChildren(h('button', { type: 'button', textContent: tr(S.turnOn), onclick: async () => { await pushEnable(); nav.refresh(); } }));
-    else deviceBox.textContent = tr(S[st === 'on' ? 'on' : st]);
+    else deviceBox.textContent = tr(S[st]);
+    if (st !== 'on') return;
+    const test = h('button', { type: 'button', textContent: tr(S.sendTest), onclick: () => once(test, async () => {
+      await get(db!.rpc('push_test'));
+      flash(tr(S.tested));
+    }) });
+    deviceBox.after(h('div', {}, test));
   });
-  const deviceCard = h('section', { className: 'card' }, h('h2', { textContent: tr(S.device) }), deviceBox);
+  const boxes = KINDS.map(([kind, label]) => {
+    const box = h('input', { type: 'checkbox', checked: !mine.push_off.includes(kind) });
+    box.onchange = async () => {
+      const push_off = boxes.filter((b) => !b.box.checked).map((b) => b.kind);
+      if (!(await ok(db!.from('profiles').update({ push_off }).eq('id', mine.id)))) box.checked = !box.checked;
+    };
+    return { kind, box, node: tick(tr(label), box) };
+  });
+  const deviceCard = h('section', { className: 'card' }, h('h2', { textContent: tr(S.device) }), deviceBox,
+    h('h3', { textContent: tr(S.myKinds) }),
+    h('p', { className: 'muted', textContent: tr(S.myKindsHint) }),
+    h('div', { className: 'kinds' }, ...boxes.map((b) => b.node)));
 
   // ---- d) sent ----
   const date = (x: string) => new Date(x).toLocaleString('en-GB', { timeZone: 'Asia/Jerusalem', dateStyle: 'short', timeStyle: 'short' });
@@ -159,8 +190,9 @@ export async function broadcastView() {
       h('tbody', {}, ...logRows.map((p) => h('tr', {},
         h('td', {}, ltr(date(p.at))),
         h('td', {}, h('strong', { textContent: p.title }), ` — ${p.body}`),
-        h('td', { textContent: String(p.note ?? '').replace(/^(students|trainers): /, '') }),
-        h('td', {}, h('span', { className: `pill ${p.sent ? 'done' : 'none'}`, textContent: tr(p.sent ? S.yes : S.no) })))))));
+        h('td', { textContent: String(p.note ?? '').replace(/^(students|trainers|crm): /, '') }),
+        h('td', {}, h('div', {}, h('span', { className: `pill ${p.sent ? 'done' : 'none'}`, textContent: tr(p.sent ? S.yes : S.no) }),
+          !p.sent && p.answer ? h('div', {}, h('small', { textContent: p.answer === 'nobody' ? tr(S.nobody) : p.answer })) : null)))))));
 
-  return h('div', { className: 'stack' }, form, newsCard, autoCard, logCard, deviceCard);
+  return h('div', { className: 'stack' }, deviceCard, form, newsCard, autoCard, logCard);
 }

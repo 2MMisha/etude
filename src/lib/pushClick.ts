@@ -1,13 +1,13 @@
 // Tapping a notification opens its place in the app (owner, 2026-12-08: "it does not
 // go to the right tab"). OneSignal's worker lives in its own folder (/student/push/,
-// /trainers/push/), so it cannot move an app window that is already open to another
+// /trainers/push/, /crm/push/), so it cannot move an app window that is already open to another
 // address: by default a tap only brought the app to the front, or opened a second
 // copy. Now OneSignal just brings the open app to the front (match by origin, focus),
 // and the page moves itself to the address the notification carries. With no app
 // open, OneSignal opens that address itself, as before.
-export type PushApp = 'student' | 'trainers';
+export type PushApp = 'student' | 'trainers' | 'crm';
 
-/** OneSignal.init options for one of the two apps (same worker and folder as always). */
+/** OneSignal.init options for one of the three apps (each has its worker in its own folder). */
 export const pushInit = (appId: string, app: PushApp) => ({
   appId,
   serviceWorkerPath: `${app}/push/OneSignalSDKWorker.js`,
