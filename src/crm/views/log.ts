@@ -44,7 +44,7 @@ const COLUMNS: Record<string, L> = {
   nick: l('Прозвище', 'כינוי', 'Nickname'), full_name: l('Имя', 'שם', 'Name'), full_name_en: l('Имя (англ.)', 'שם (אנגלית)', 'Name (English)'), phone: l('Телефон', 'טלפון', 'Phone'), email: l('Эл. почта', 'אימייל', 'Email'),
   amount: l('Сумма', 'סכום', 'Amount'), price: l('Цена', 'מחיר', 'Price'), held_on: l('Дата', 'תאריך', 'Date'), paid_on: l('Дата оплаты', 'תאריך תשלום', 'Paid on'),
   spent_on: l('Дата расхода', 'תאריך הוצאה', 'Spent on'), start_time: l('Время', 'שעה', 'Time'), minutes: l('Минуты', 'דקות', 'Minutes'), hall: l('Зал', 'אולם', 'Hall'),
-  status: l('Статус', 'סטטוס', 'Status'), roles: l('Роли', 'תפקידים', 'Roles'), note: l('Комментарий', 'הערה', 'Comment'), comment: l('Комментарий', 'הערה', 'Comment'),
+  status: l('Статус', 'סטטוס', 'Status'), roles: l('Роли', 'תפקידים', 'Roles'), push_off: l('Выключенные уведомления', 'התראות כבויות', 'Notifications off'), note: l('Комментарий', 'הערה', 'Comment'), comment: l('Комментарий', 'הערה', 'Comment'),
   method: l('Способ оплаты', 'אמצעי תשלום', 'Method'), month: l('Месяц', 'חודש', 'Month'), name: l('Название', 'שם', 'Name'), title: l('Название', 'כותרת', 'Title'),
   description: l('Описание', 'תיאור', 'Description'), archived: l('В архиве', 'בארכיון', 'Archived'), birth_date: l('Дата рождения', 'תאריך לידה', 'Birth date'),
   voided: l('Аннулировано', 'מבוטל', 'Voided'), void_reason: l('Причина', 'סיבה', 'Reason'), who: l('Кто', 'מי', 'Who'), guest_name: l('Гость', 'אורח/ת', 'Guest'),
