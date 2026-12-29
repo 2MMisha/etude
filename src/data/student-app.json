@@ -46,7 +46,7 @@
     ]
   },
   "notice": {
-    "active": true,
+    "active": false,
     "mode": "banner",
     "until": "2027-01-09",
     "title": {
