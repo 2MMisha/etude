@@ -29,6 +29,21 @@ assert.equal(ids(vids, 'he', 1, '2027-01-09'), 'z'); // the language without a f
 assert.equal(ids(vids, 'he', 1, '2027-01-10'), 'x');
 assert.equal(ids(vids, 'en', 0), '');
 assert.equal(ids([], 'he', 0), '');
+// Adverts play first, wherever they are in the list.
+assert.equal(ids([s('today'), s('news'), s('ad', { ad: true })], 'he', 0), 'ad today news');
+const adv = (id, files, more) => v(id, files, { ad: true, ...more });
+const mixed = [
+  s('today'),
+  adv('a', { he: '/a-he' }),
+  adv('b', { he: '/b-he', ru: '/b-ru' }),
+  adv('gone', { he: '/g' }, { until: '2027-01-09' }),
+  adv('no', { he: '/n' }, { on: false }),
+];
+assert.equal(ids(mixed, 'he', 0, '2027-01-10'), 'a today'); // in turn, ended and off skipped
+assert.equal(ids(mixed, 'he', 1, '2027-01-10'), 'b today');
+assert.equal(ids(mixed, 'ru', 0, '2027-01-10'), 'b today'); // only the languages with a file
+assert.equal(ids(mixed, 'en', 0, '2027-01-10'), 'today');
+assert.equal(ids([s('x', { turn: '1' }), s('ad', { ad: true, turn: '1' })], 'he', 1), 'ad x'); // no group across the border
 const at = new Date('2027-01-10T18:00:00Z');
 const alone = (only) => onlyNow([s('a'), s('b', { on: false, until: '2027-01-01' })], only, at);
 assert.equal(ids([alone({ id: 'b' })], 'he', 0, '2027-01-10'), 'b'); // off the TV and ended, still shown

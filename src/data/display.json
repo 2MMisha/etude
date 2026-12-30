@@ -1,6 +1,18 @@
 {
   "slides": [
     {
+      "id": "ad-13-your-ad-here",
+      "type": "video",
+      "on": true,
+      "ad": true,
+      "name": "Ролик 13 Здесь могла бы быть ваша реклама",
+      "files": {
+        "he": "/display/ads/ad-13-your-ad-here-he.mp4",
+        "ru": "/display/ads/ad-13-your-ad-here-ru.mp4",
+        "en": "/display/ads/ad-13-your-ad-here-en.mp4"
+      }
+    },
+    {
       "id": "today",
       "type": "today",
       "on": true,

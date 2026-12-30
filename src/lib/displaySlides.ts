@@ -8,6 +8,8 @@ export interface SlideConfig {
   type: SlideType;
   /** false = kept in the list, not shown. */
   on: boolean;
+  /** An advert: plays first in every block. */
+  ad?: boolean;
   /** Takes turns: neighbours with the same mark form a group, and each block plays the group's next one. */
   turn?: string | boolean;
   /** The languages whose blocks show it; missing = all three. */
@@ -41,7 +43,7 @@ export function onlyNow<T extends SlideConfig>(slides: T[], only: OnlySlide | un
 /** The file a video plays in this language's block. */
 export const videoFile = (s: SlideConfig, lang: Lang) => (s.files ? s.files[lang] : s.src);
 
-/** One language's block, in order: slides switched on for it, one of each "takes turns" group (`round` = full playlists played so far, `today` = YYYY-MM-DD, for slides with a last day). */
+/** One language's block, in order: the adverts, then the rest. Slides switched on for it, one of each "takes turns" group (`round` = full playlists played so far, `today` = YYYY-MM-DD, for slides with a last day). */
 export function blockFor<T extends SlideConfig>(slides: T[], lang: Lang, round: number, today = ''): T[] {
   const out: T[] = [];
   let group: T[] = [];
@@ -50,7 +52,11 @@ export function blockFor<T extends SlideConfig>(slides: T[], lang: Lang, round: 
     if (group.length) out.push(group[round % group.length]);
     group = [];
   };
-  for (const s of slides) {
+  // Stable sort: adverts first; a group never spans the border between them and the rest.
+  let ad = true;
+  for (const s of [...slides].sort((a, b) => Number(!!b.ad) - Number(!!a.ad))) {
+    if (!!s.ad !== ad) close();
+    ad = !!s.ad;
     if (!s.turn || s.turn !== mark) close(); // also when it is off: what is seen as two groups in /admin/ stays two
     mark = s.turn;
     if (!s.on || (s.langs && !s.langs.includes(lang)) || (s.until && s.until < today)) continue;

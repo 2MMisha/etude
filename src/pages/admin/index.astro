@@ -171,6 +171,8 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       .tv-empty { grid-column: 1 / -1; margin: 0; font-size: 0.9rem; color: var(--color-ink-soft); }
       .tv-add { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-inline-start: auto; }
       #tvSection .tv-add button { display: flex; align-items: center; gap: 0.3rem; color: var(--color-blue-600); font-weight: 600; }
+      .tv-ads { margin-block-start: var(--space-sm); }
+      #tvSection .tv-ads + h3 { margin-block-start: var(--space-md); border-block-start: 1px solid var(--color-line); padding-block-start: var(--space-sm); }
       .tv-shelf { margin-block-start: var(--space-md); border-block-start: 1px solid var(--color-line); padding-block-start: var(--space-sm); }
       .tv-shelf.empty { display: none; }
       .dragging .tv-shelf.empty { display: block; }
@@ -721,6 +723,15 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
           <p class="status-msg" id="tvStatus"></p>
           <div id="tvMain" hidden>
             <div class="tv-only" id="tvOnly" hidden><strong id="tvOnlyText"></strong><button type="button" class="btn-mini" id="tvOnlyOff">Show everything again</button></div>
+            <div id="tvAdsZone" class="tv-ads">
+              <div class="tv-head">
+                <h3>Ads</h3>
+                <span class="tv-add"><button type="button" class="btn-mini" id="tvAddAd" title="Videos (MP4, up to 40 MB each) or pictures. You can choose many at once, or drop them here."><Fragment set:html={svg('plus')} />Ad</button></span>
+              </div>
+              <p class="tv-sub">Plays first in every language, before the timetable.</p>
+              <div id="tvAds" class="tv-grid"></div>
+            </div>
+            <h3>Studio slides</h3>
             <div id="tvBoard" class="tv-grid"></div>
             <div id="tvShelf" class="tv-shelf">
               <h3>Not on the TV</h3>
@@ -1836,7 +1847,8 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       // ---------- TV screen (src/data/display.json, see src/lib/displaySlides.ts) ----------
       // A storyboard: what is on the TV in its order, and a shelf with what is not. In memory
       // `joined` = "in turn with the slide before it"; the file has it as equal `turn` marks.
-      // A video is one slide with a file per language.
+      // A video is one slide with a file per language. Three zones: ads (`ad`, played first), the
+      // other slides on the TV, the shelf; tvSlides is always in that order.
       const TV_PATH = 'src/data/display.json';
       const TV_DIR = '/display/ads/';
       const TV_LANGS = ['he', 'ru', 'en'];
@@ -1853,7 +1865,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       // Language and orientation words in a file name, as whole words.
       const TV_WORDS = { he: 'иврит|hebrew|עברית|he', ru: 'русский|russian|רוסית|ru', en: 'английский|english|אנגלית|en' };
       const tvWord = (words) => new RegExp(`(?<=^|[-_ .,()])(?:${words})(?=$|[-_ .,()])`, 'gi');
-      let tvSlides = []; // those on the TV first, then the shelf
+      let tvSlides = []; // ads, the rest on the TV, the shelf
       let tvFile = null; // the slides as they are in the repository (null until loaded)
       let tvSaved = ''; // what tvOut() gives when nothing is changed
       let tvOnly = null; // { id, until? }: the one slide shown instead of all, see onlyNow() in displaySlides.ts
@@ -1865,7 +1877,9 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       let tvTab = 'he';
       let tvError = null; // [field, message] shown in the dialog
       let tvMsg = ['', ''];
-      let tvBusy = false; // saving or checking files
+      let tvBusy = false; // saving
+      let tvChecking = 0; // file checks going on
+      let tvRemoved = {}; // language → the file its chip took away, while the dialog is open
       let tvAnchor = null; // where a Shift+click range starts
       const tvSelected = new Set();
       const tvFiles = new Map(); // "/display/ads/x" → chosen this session: { blob, url, sha, saved }
@@ -1880,8 +1894,17 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         }
       }, { rootMargin: '300px' });
 
-      const tvOn = () => tvSlides.filter((s) => s.on);
-      const tvOff = () => tvSlides.filter((s) => !s.on);
+      const TV_ZONES = ['ads', 'on', 'off'];
+      const tvZone = (s) => (!s.on ? 'off' : s.ad ? 'ads' : 'on');
+      const tvIn = (zone) => tvSlides.filter((s) => tvZone(s) === zone);
+      /** Only own videos, texts and pictures can be adverts (or be deleted). */
+      const tvCanAd = (s) => s.type === 'video' || s.type === 'custom';
+      /** The shelf keeps the `ad` flag, so "Put on the TV" knows where the slide goes back to. */
+      function tvSetZone(s, zone) {
+        s.on = zone !== 'off';
+        if (zone === 'ads') s.ad = true;
+        else if (zone === 'on') delete s.ad;
+      }
       const tvRefs = (slides) => [...new Set(slides.flatMap((s) => [s.src, s.image, ...Object.values(s.files || {})]).filter((p) => p?.startsWith(TV_DIR)))];
       const tvUrl = (p) => tvFiles.get(p)?.url || p;
       const tvToday = () => new Date().toLocaleDateString('en-CA');
@@ -1910,14 +1933,14 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       /** The slide as it goes into the file: trimmed, nothing empty, keys in one order. */
       function tvClean(s) {
         const o = {};
-        for (const k of ['id', 'type', 'on', 'turn', 'name', 'langs', 'seconds', 'until', 'files', 'src', 'title', 'text', 'image', 'link']) {
+        for (const k of ['id', 'type', 'on', 'ad', 'turn', 'name', 'langs', 'seconds', 'until', 'files', 'src', 'title', 'text', 'image', 'link']) {
           let v = s[k];
           if (k === 'title' || k === 'text' || k === 'files') {
             const t = TV_LANGS.map((l) => [l, v?.[l]?.trim()]).filter(([, x]) => x);
             v = t.length ? Object.fromEntries(t) : undefined;
           }
           if (k === 'link' || k === 'name') v = v?.trim();
-          if ((k === 'link' || k === 'name' || k === 'until') && !v) v = undefined;
+          if ((k === 'link' || k === 'name' || k === 'until' || k === 'ad') && !v) v = undefined;
           if (k === 'langs' && v?.length === 3) v = undefined;
           if (k === 'turn') o.turn = undefined; // filled by tvOut; here to keep its place
           else if (v !== undefined) o[k] = v;
@@ -1942,18 +1965,20 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         if (tvDirty()) e.preventDefault();
       });
 
-      /** Shown slides first; the shelf and the first slide are in turn with nothing. */
+      /** Zone by zone; the shelf and the first slide of a zone are in turn with nothing. */
       function tvTidy() {
-        tvSlides = [...tvOn(), ...tvOff()];
+        tvSlides = TV_ZONES.flatMap(tvIn);
         tvSlides.forEach((s, i) => {
-          if (!s.on || !i) s.joined = false;
+          if (!s.on || !i || tvZone(tvSlides[i - 1]) !== tvZone(s)) s.joined = false;
         });
       }
       function tvFromFile(slides) {
         tvSelected.clear();
         tvSlides = structuredClone(slides);
+        for (const s of tvSlides) if (!tvCanAd(s)) delete s.ad;
+        tvSlides = TV_ZONES.flatMap(tvIn);
         let mark;
-        for (const s of tvOn()) {
+        for (const s of tvSlides.filter((x) => x.on)) {
           s.joined = !!s.turn && s.turn === mark;
           mark = s.turn;
         }
@@ -2056,7 +2081,8 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         const langs = s.type === 'video' ? tvVideoLangs(s) : s.langs || TV_LANGS;
         const some = langs.length < 3 && langs.map((l) => TV_BADGE[l]).join(' ');
         const ended = !!s.until && s.until < tvToday();
-        tvSetHtml(marks, (ended ? '<b>ended</b>' : '') + (some ? `<b>${some}</b>` : ''));
+        const shelved = !s.on && s.ad;
+        tvSetHtml(marks, (shelved ? '<b>ad</b>' : '') + (ended ? '<b>ended</b>' : '') + (some ? `<b>${some}</b>` : ''));
         const seconds = s.type !== 'video' && s.seconds ? `${s.seconds} s` : '';
         tvSetHtml(tile.querySelector('.tv-cap'), `<span dir="auto">${escAttr(tvName(s))}</span><small>${seconds}</small>`);
         const joins = !!list[i + 1]?.joined;
@@ -2065,7 +2091,8 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         const [open, tick] = tile.children;
         open.setAttribute('aria-label', [
           tvName(s),
-          s.on ? `${i + 1} of ${list.length} on the TV` : 'not on the TV',
+          s.on ? `${i + 1} of ${list.length} ${s.ad ? 'in ads' : 'on the TV'}` : 'not on the TV',
+          shelved && 'ad',
           (s.joined || joins) && 'in turn',
           s.type === 'video' ? 'video' : s.seconds && `${s.seconds} seconds`,
           some && `only ${some}`,
@@ -2089,13 +2116,17 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
 
       function tvDraw() {
         const focused = $('tvMain').contains(document.activeElement) ? document.activeElement : null;
-        const on = tvOn();
-        const empty = document.createElement('p');
-        empty.className = 'tv-empty';
-        empty.textContent = "Nothing here yet: the TV shows today's classes.";
-        $('tvBoard').replaceChildren(...(on.length ? on.map(tvTile) : [empty]));
-        $('tvOff').replaceChildren(...tvOff().map(tvTile));
-        $('tvShelf').classList.toggle('empty', !tvOff().length);
+        const fill = (id, zone, none) => {
+          const list = tvIn(zone);
+          const empty = document.createElement('p');
+          empty.className = 'tv-empty';
+          empty.textContent = none;
+          $(id).replaceChildren(...(list.length ? list.map(tvTile) : none ? [empty] : []));
+        };
+        fill('tvAds', 'ads', 'No ads yet.');
+        fill('tvBoard', 'on', tvIn('ads').length ? 'Nothing here yet.' : "Nothing here yet: the TV shows today's classes.");
+        fill('tvOff', 'off');
+        $('tvShelf').classList.toggle('empty', !tvIn('off').length);
         $('tvMain').classList.toggle('selecting', tvSelected.size > 0);
         const only = tvAlone();
         const alone = tvSlides.find((s) => s.id === only?.id);
@@ -2114,7 +2145,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       }
       /** Shows one slide alone (null: all again) and publishes it at once, with no Save. */
       function tvShowOnly(only, s) {
-        if (tvBusy) return alert('Wait until the current save is finished.');
+        if (tvBusy || tvChecking) return alert(tvBusy ? 'Wait until the current save is finished.' : 'Wait until the files are checked.');
         const others = (slides) => JSON.stringify(slides.filter((x) => x.id !== s?.id));
         if (others(tvOut()) !== others(JSON.parse(tvSaved)) && !confirm('Your other unsaved changes will be saved too. Go on?')) return;
         tvOnly = only;
@@ -2143,13 +2174,13 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         const can = {
           on: picked.some((s) => !s.on),
           off: picked.some((s) => s.on),
-          turn: picked.filter((s) => s.on).length > 1,
-          delete: picked.some((s) => s.type === 'video' || s.type === 'custom'),
+          turn: !!tvTurnZone(picked),
+          delete: picked.some(tvCanAd),
           clear: true,
         };
         $('tvSel').querySelectorAll('button').forEach((b) => (b.hidden = !can[b.dataset.sel]));
         $('saveTvBtn').hidden = $('tvDiscard').hidden = !dirty || picked.length > 0;
-        $('saveTvBtn').disabled = $('tvDiscard').disabled = tvBusy;
+        $('saveTvBtn').disabled = $('tvDiscard').disabled = tvBusy || tvChecking > 0;
       }
       function tvSay(msg, cls = '') {
         tvMsg = [msg, cls];
@@ -2157,7 +2188,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       }
       /** After an edit: an old message no longer describes the page. */
       function tvChanged() {
-        if (!tvBusy) tvMsg = ['', ''];
+        if (!tvBusy && !tvChecking) tvMsg = ['', ''];
         tvDraw();
       }
       $('tvDiscard').addEventListener('click', () => {
@@ -2172,33 +2203,37 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       // ---------- moving, adding, removing ----------
       /** Before a slide goes away: if it led a group, the next one leads it now. */
       function tvLeave(s) {
-        const on = tvOn();
-        const i = on.indexOf(s);
-        if (i >= 0 && !s.joined && on[i + 1]) on[i + 1].joined = false;
-      }
-      /** Puts a slide at place j (counted without it) of the TV (on) or the shelf. */
-      function tvPlace(s, on, j) {
-        const rest = tvSlides.filter((x) => x !== s && x.on === on);
-        const others = tvSlides.filter((x) => x !== s && x.on !== on);
-        const list = tvSlides.filter((x) => x.on === on);
+        const list = tvIn(tvZone(s));
         const i = list.indexOf(s);
+        if (i >= 0 && !s.joined && list[i + 1]) list[i + 1].joined = false;
+      }
+      /** `list` first, then the others; tvTidy puts the zones back in order. */
+      const tvArrange = (list) => {
+        tvSlides = [...list, ...tvSlides.filter((x) => !list.includes(x))];
+        tvTidy();
+        tvChanged();
+      };
+      /** Puts a slide at place j (counted without it) of a zone. */
+      function tvPlace(s, zone, j) {
+        if (zone === 'ads' && !tvCanAd(s)) return;
+        const list = tvIn(zone);
+        const rest = list.filter((x) => x !== s);
+        const i = list.indexOf(s); // -1: comes from another zone
         let a = i;
         let b = i;
         while (list[a]?.joined) a--;
         while (list[b + 1]?.joined) b++;
         rest.splice(j, 0, s);
-        if (on && i >= 0 && j >= a && j <= b) {
+        if (zone !== 'off' && i >= 0 && j >= a && j <= b) {
           // Stays among its own group: the line stays where it is, the tiles change places under it.
           const flags = list.map((x) => x.joined);
           rest.forEach((x, k) => (x.joined = flags[k]));
-        } else if (i !== j || s.on !== on) {
+        } else if (i !== j) {
           tvLeave(s);
-          s.joined = on && !!rest[j + 1]?.joined; // dropped between two that are in turn: joins them
-          s.on = on;
+          s.joined = zone !== 'off' && !!rest[j + 1]?.joined; // dropped between two that are in turn: joins them
+          tvSetZone(s, zone);
         }
-        tvSlides = [...rest, ...others];
-        tvTidy();
-        tvChanged();
+        tvArrange(rest);
       }
       /** Takes several out, to be put back together; says which were in turn with the one before. */
       function tvLift(slides) {
@@ -2212,32 +2247,36 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         }
         return { items, linked };
       }
-      /** Several at once, in their order, at place j of the list without them. */
-      function tvPlaceMany(slides, on, j) {
+      /** Several at once, in their order, at place j of the zone without them. */
+      function tvPlaceMany(slides, zone, j) {
+        if (zone === 'ads') slides = slides.filter(tvCanAd);
+        if (!slides.length) return;
         const { items, linked } = tvLift(slides);
-        const rest = tvSlides.filter((x) => x.on === on);
-        const inside = on && !!rest[j]?.joined;
+        const rest = tvIn(zone);
+        const inside = zone !== 'off' && !!rest[j]?.joined;
         items.forEach((s, k) => {
-          s.on = on;
-          s.joined = on && (inside || linked[k]);
+          tvSetZone(s, zone);
+          s.joined = zone !== 'off' && (inside || linked[k]);
         });
         rest.splice(j, 0, ...items);
-        tvSlides = on ? [...rest, ...tvOff()] : [...tvOn(), ...rest];
-        tvTidy();
-        tvChanged();
+        tvArrange(rest);
+      }
+      /** The one zone on the TV where 2+ of these are (and none in the other), else null. */
+      function tvTurnZone(slides) {
+        const shown = slides.filter((s) => s.on);
+        return shown.length > 1 && new Set(shown.map(tvZone)).size === 1 ? tvZone(shown[0]) : null;
       }
       /** The shown ones of these become neighbours at the first one's place, one group. */
       function tvInTurn(slides) {
-        const shown = tvOn().filter((s) => slides.includes(s));
-        const j = tvOn().indexOf(shown[0]);
+        const zone = tvTurnZone(slides);
+        const shown = tvIn(zone).filter((s) => slides.includes(s));
+        const j = tvIn(zone).indexOf(shown[0]);
         const { items } = tvLift(shown);
-        const rest = tvOn();
+        const rest = tvIn(zone);
         if (rest[j]) rest[j].joined = false;
         items.forEach((s, k) => (s.joined = k > 0));
         rest.splice(j, 0, ...items);
-        tvSlides = [...rest, ...tvOff()];
-        tvTidy();
-        tvChanged();
+        tvArrange(rest);
       }
       function tvRemove(slides) {
         const { items } = tvLift(slides);
@@ -2246,25 +2285,24 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         tvTidy();
         tvChanged();
       }
-      /** A new slide at place j of those on the TV. */
+      /** A new slide at place j of its zone. */
       function tvInsert(s, j, joined = false) {
         let id = s.id;
         for (let n = 2; tvSlides.some((x) => x.id === id); n++) id = `${s.id}-${n}`;
         Object.assign(s, { id, joined });
-        const on = tvOn();
-        on.splice(j, 0, s);
-        tvSlides = [...on, ...tvOff()];
-        tvTidy();
-        tvChanged();
+        const list = tvIn(tvZone(s));
+        list.splice(j, 0, s);
+        tvArrange(list);
       }
       $('tvSel').addEventListener('click', (e) => {
         const act = e.target.closest('button')?.dataset.sel;
         const picked = [...tvSelected];
-        if (act === 'on') tvPlaceMany(picked.filter((s) => !s.on), true, tvOn().length);
-        else if (act === 'off') tvPlaceMany(picked.filter((s) => s.on), false, tvOff().length);
+        if (act === 'on')
+          for (const zone of ['ads', 'on']) tvPlaceMany(picked.filter((s) => !s.on && !!s.ad === (zone === 'ads')), zone, tvIn(zone).length);
+        else if (act === 'off') tvPlaceMany(picked.filter((s) => s.on), 'off', tvIn('off').length);
         else if (act === 'turn') tvInTurn(picked);
         else if (act === 'delete') {
-          const gone = picked.filter((s) => s.type === 'video' || s.type === 'custom');
+          const gone = picked.filter(tvCanAd);
           if (!confirm(`Delete ${gone.length === 1 ? `"${tvName(gone[0])}"` : `these ${gone.length} slides`} forever?\nThe files are deleted from the site when you save.`)) return;
           tvSelected.clear();
           tvRemove(gone);
@@ -2281,8 +2319,9 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
 
       /** Drops a chosen file that no slide uses any more. */
       function tvForget(path) {
+        if (tvBusy) return; // the save still needs its files
         const f = tvFiles.get(path);
-        if (!f || f.saved || tvRefs(tvSlides).includes(path)) return;
+        if (!f || f.saved || tvRefs(tvSlides).includes(path) || Object.values(tvRemoved).includes(path)) return;
         URL.revokeObjectURL(f.url);
         tvFiles.delete(path);
       }
@@ -2346,45 +2385,56 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         return tvKeep(file.name, blob, blob.type === 'image/webp' ? 'webp' : 'jpg', 'picture');
       }
 
-      /** Puts a checked video where it belongs: into the tile of the same name, or a new one. */
-      function tvAddOneVideo(fileName, path) {
+      /** Puts a checked video where it belongs: into the tile of the same name in its section, or a new one (returned). */
+      function tvAddOneVideo(fileName, path, ad) {
         const { name, lang } = tvParseName(fileName);
-        const files = Object.fromEntries((lang ? [lang] : TV_LANGS).map((l) => [l, path]));
-        const same = tvSlides.find((s) => s.type === 'video' && tvName(s).toLowerCase() === name.toLowerCase());
+        const same = tvSlides.find((s) => s.type === 'video' && !!s.ad === ad && tvName(s).toLowerCase() === name.toLowerCase());
         if (same) {
           const old = tvRefs([same]);
-          Object.assign(same.files, files);
+          // No language word: only the languages it already has.
+          for (const l of lang ? [lang] : tvVideoLangs(same)) same.files[l] = path;
           old.forEach(tvForget);
-          return tvChanged();
+          tvChanged();
+          return ad ? same : null;
         }
-        // After the last video, in turn with it if it is in turn with others; else at the end.
-        const on = tvOn();
-        const last = on.findLastIndex((x) => x.type === 'video');
-        const j = last < 0 ? on.length : last + 1;
+        const files = Object.fromEntries((lang ? [lang] : TV_LANGS).map((l) => [l, path]));
+        // An ad: at the end, on its own. Else after the last video, in turn with it if it is in turn with others.
+        const on = tvIn('on');
+        const last = ad ? -1 : on.findLastIndex((x) => x.type === 'video');
+        const j = ad ? tvIn('ads').length : last < 0 ? on.length : last + 1;
         const id = path.slice(TV_DIR.length).replace(/-[a-z0-9]+\.\w+$/, '');
-        tvInsert({ id, type: 'video', on: true, name, files }, j, last >= 0 && (on[last].joined || !!on[j]?.joined));
+        const s = { id, type: 'video', on: true, ...(ad && { ad }), name, files };
+        tvInsert(s, j, last >= 0 && (on[last].joined || !!on[j]?.joined));
+        return s;
       }
       const tvNewOwn = () => ({ id: `custom-${Date.now().toString(36)}`, type: 'custom', on: true, seconds: TV_SECONDS.custom });
       /** Videos and pictures, one after another; the bad ones are told about together. */
-      async function tvAddFiles(list) {
+      async function tvAddFiles(list, ad = false) {
         const bad = [];
-        const busy = tvBusy;
-        tvBusy = true;
+        const added = new Set();
+        tvChecking++;
+        tvBar();
         for (const [i, file] of list.entries()) {
-          if (list.length > 1) tvSay(`Checking ${i + 1} of ${list.length}…`, 'pending');
+          if (list.length > 1 && !tvBusy) tvSay(`Checking ${i + 1} of ${list.length}…`, 'pending');
           try {
             if (file.type.startsWith('image/')) {
-              const own = tvNewOwn();
+              const own = { ...tvNewOwn(), ...(ad && { ad }) };
               own.image = await tvPicture(file);
-              tvInsert(own, tvOn().length);
-            } else tvAddOneVideo(file.name, await tvVideo(file));
+              tvInsert(own, tvIn(tvZone(own)).length);
+              added.add(own);
+            } else {
+              const s = tvAddOneVideo(file.name, await tvVideo(file), ad);
+              if (s) added.add(s);
+            }
           } catch (err) {
             bad.push(`${file.name}: ${err.message}`);
           }
         }
-        tvBusy = busy;
-        if (!busy) tvSay('');
+        tvChecking--;
+        if (!tvBusy && !tvChecking) tvSay('');
         if (bad.length) alert(`Not added:\n\n${bad.join('\n\n')}`);
+        // One ad: straight to its dialog, to pick the language (unless the owner has gone to another tab).
+        if (ad && added.size === 1 && !$('tvDlg').open && !$('tvSection').hidden) tvEdit([...added][0]);
       }
       /** One hidden file input for every "choose a file" button. */
       function tvChoose(accept, then, multiple = false) {
@@ -2396,9 +2446,10 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         input.click();
       }
       $('tvAddVideo').addEventListener('click', () => tvChoose(TV_VIDEO_TYPES, tvAddFiles, true));
+      $('tvAddAd').addEventListener('click', () => tvChoose(`${TV_VIDEO_TYPES},image/*`, (list) => tvAddFiles(list, true), true));
       $('tvAddOwn').addEventListener('click', () => {
         const s = tvNewOwn();
-        tvInsert(s, tvOn().length);
+        tvInsert(s, tvIn('on').length);
         tvEdit(s);
       });
 
@@ -2429,22 +2480,26 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       }
       /** The place under the pointer, in reading order. */
       function tvSpot(e) {
-        const on = !e.target.closest('#tvShelf');
-        const box = $(on ? 'tvBoard' : 'tvOff');
+        const zone = e.target.closest('#tvShelf') ? 'off' : e.target.closest('#tvAdsZone') ? 'ads' : 'on';
+        const box = $({ ads: 'tvAds', on: 'tvBoard', off: 'tvOff' }[zone]);
         const tiles = [...box.querySelectorAll('.tv-tile')];
         let j = tiles.findIndex((t) => {
           const r = t.getBoundingClientRect();
           return e.clientY < r.top || (e.clientY <= r.bottom && e.clientX < r.left + r.width / 2);
         });
         if (j < 0) j = tiles.length;
-        return { on, box, tiles, j };
+        return { zone, box, tiles, j };
       }
+      /** The dragged tile, or the whole selection it is part of; only what may go to this zone. */
+      const tvMoving = (zone) =>
+        (tvSelected.has(tvDragged) ? tvSlides.filter((x) => tvSelected.has(x)) : [tvDragged]).filter((x) => zone !== 'ads' || tvCanAd(x));
       $('tvMain').addEventListener('dragover', (e) => {
         const files = e.dataTransfer.types.includes('Files');
         if (!tvDragged && !files) return;
+        const { zone, box, tiles, j } = tvSpot(e);
+        if (!files && !tvMoving(zone).length) return tvMark(); // not allowed here: no marker, no drop
         e.preventDefault();
-        const { box, tiles, j } = tvSpot(e);
-        if (files) tvMark($('tvBoard'), 'tv-zone');
+        if (files) tvMark(zone === 'ads' ? box : $('tvBoard'), 'tv-zone');
         else if (!tiles.length) tvMark(box, 'tv-zone');
         else tvMark(tiles[j] || tiles[j - 1], tiles[j] ? 'ins-before' : 'ins-after');
       });
@@ -2453,22 +2508,23 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       });
       $('tvMain').addEventListener('drop', (e) => {
         const files = [...e.dataTransfer.files];
-        const s = tvDragged;
-        if (!s && !files.length) return;
+        if (!tvDragged && !files.length) return;
         e.preventDefault();
-        const { on, j } = tvSpot(e);
+        const { zone, j } = tvSpot(e);
+        const moving = tvDragged ? tvMoving(zone) : null;
         tvDragEnd();
-        if (!s) return tvAddFiles(files);
-        const moving = tvSelected.has(s) ? tvSlides.filter((x) => tvSelected.has(x)) : [s];
-        const before = (on ? tvOn() : tvOff()).slice(0, j).filter((x) => moving.includes(x)).length;
-        if (moving.length === 1) tvPlace(s, on, j - before);
-        else tvPlaceMany(moving, on, j - before);
+        if (!moving) return tvAddFiles(files, zone === 'ads');
+        if (!moving.length) return;
+        const before = tvIn(zone).slice(0, j).filter((x) => moving.includes(x)).length;
+        if (moving.length === 1) tvPlace(moving[0], zone, j - before);
+        else tvPlaceMany(moving, zone, j - before);
       });
 
       // ---------- the dialog of one slide ----------
       function tvEdit(s, error = null) {
         tvCurrent = s;
         tvError = error;
+        tvRemoved = {};
         const words = s.type === 'video' ? s.files : { ...s.text, ...s.title };
         tvTab = TV_LANGS.find((l) => words?.[l]) || 'he';
         for (const id of ['tvDlgTabs', 'tvDlgShot', 'tvDlgForm', 'tvDlgFoot']) $(id).tvHtml = null;
@@ -2488,7 +2544,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       function tvDlgDraw() {
         const s = tvCurrent;
         const video = s.type === 'video';
-        const list = s.on ? tvOn() : tvOff();
+        const list = tvIn(tvZone(s));
         const i = list.indexOf(s);
         const langs = s.langs || TV_LANGS;
         const focused = $('tvDlg').contains(document.activeElement) ? document.activeElement.dataset.k : '';
@@ -2501,14 +2557,16 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         const until = `<label class="tv-inline">Show until<input type="date" data-k="until" value="${escAttr(s.until)}" /></label>`;
         const seconds = `<label class="tv-inline"><input type="number" data-k="seconds" min="5" max="600" inputmode="numeric" aria-label="Seconds on screen" value="${escAttr(s.seconds)}" />sec</label>`;
         const turn = s.on && i > 0 ? `<label class="tv-switch"><input type="checkbox" role="switch" data-k="joined" ${s.joined ? 'checked' : ''} /><span>In turn with the slide before it<small>One of them each round.</small></span></label>` : '';
+        const advert = tvCanAd(s) ? `<label class="tv-switch"><input type="checkbox" role="switch" data-k="ad" ${s.ad ? 'checked' : ''} /><span>Advert<small>Plays first, before the timetable.</small></span></label>` : '';
         const form = video ? `
-          <div class="tv-row">${button('video', s.files[tvTab] ? 'Replace video' : 'Add video')}${s.files[tvTab] && tvVideoLangs(s).length > 1 ? button('novideo', 'Remove', 'danger', 'aria-label="Remove this language\'s video"') : ''}<span class="tv-quiet">plays to the end</span></div>
+          <div class="tv-row"><span class="tv-quiet">Shown in</span><div class="tv-chips" role="group" aria-label="Shown in">${TV_LANGS.map((l) => chip('data-shown', l, !!s.files[l], TV_BADGE[l])).join('')}</div></div>
+          <div class="tv-row">${button('video', s.files[tvTab] ? 'Replace video' : 'Add video')}<span class="tv-quiet">plays to the end</span></div>
           <label class="tv-field">Name<input data-k="name" dir="auto" value="${escAttr(s.name)}" placeholder="${escAttr(tvFileName(s))}" /></label>
-          ${until}${turn}` : `
+          ${until}${advert}${turn}` : `
           <div class="tv-row"><div class="tv-chips" role="group" aria-label="Languages that show it">${TV_LANGS.map((l) => chip('data-lang', l, langs.includes(l), TV_BADGE[l])).join('')}</div>${seconds}</div>
           ${error('langs')}${error('seconds')}
           ${TV_NOTES[s.type] ? `<span class="tv-quiet">${TV_NOTES[s.type]}</span>` : ''}
-          ${turn}
+          ${advert}${turn}
           ${s.type === 'custom' ? `
             ${tabs}
             <label class="tv-field">Title<input data-k="title" ${rtl} value="${escAttr(s.title?.[tvTab])}" /></label>
@@ -2524,7 +2582,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
           button('left', '‹', '', `aria-label="Move one place earlier" ${i === 0 ? 'disabled' : ''}`) +
           button('right', '›', '', `aria-label="Move one place later" ${i === list.length - 1 ? 'disabled' : ''}`) +
           (s.on ? button('off', 'Take off the TV') : button('on', 'Put on the TV') +
-            (video || s.type === 'custom' ? button('delete', 'Delete forever', 'danger') : '')) +
+            (tvCanAd(s) ? button('delete', 'Delete forever', 'danger') : '')) +
           button('close', 'Done', 'primary');
         tvSetHtml($('tvDlgTabs'), video ? tabs : '');
         tvDlgShot();
@@ -2547,8 +2605,14 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         tvChanged();
       });
       $('tvDlg').addEventListener('change', (e) => {
-        if (e.target.dataset.k !== 'joined') return;
-        tvCurrent.joined = e.target.checked;
+        const s = tvCurrent;
+        const { k } = e.target.dataset;
+        const zone = e.target.checked ? 'ads' : 'on';
+        if (k === 'joined') s.joined = e.target.checked;
+        else if (k !== 'ad') return;
+        else if (s.on) tvPlace(s, zone, tvIn(zone).length);
+        else if (e.target.checked) s.ad = true;
+        else delete s.ad;
         tvChanged();
         tvDlgDraw();
       });
@@ -2556,13 +2620,25 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         const s = tvCurrent;
         const b = e.target.closest('button');
         if (!b) return;
-        const { act, lang, tab } = b.dataset;
+        const { act, lang, tab, shown } = b.dataset;
         const at = tvTab;
         if (act === 'close') return $('tvDlg').close();
         if (act === 'video') return tvChoose(TV_VIDEO_TYPES, ([file]) => tvSetFile(s, at, file));
         if (act === 'picture') return tvChoose('image/*', ([file]) => tvSetFile(s, null, file));
         if (tab) tvTab = tab;
-        else if (lang) {
+        else if (shown) {
+          const old = tvRefs([s]);
+          const path = s.files[shown];
+          if (path) {
+            if (tvVideoLangs(s).length < 2) return;
+            const alone = !TV_LANGS.some((l) => l !== shown && s.files[l] === path);
+            if (alone && !confirm(`No other language uses the ${{ he: 'Hebrew', ru: 'Russian', en: 'English' }[shown]} file: it is removed. Go on?`)) return;
+            tvRemoved[shown] = path;
+            delete s.files[shown];
+          } else s.files[shown] = tvRemoved[shown] || s.files[tvTab] || s.files[tvVideoLangs(s)[0]];
+          old.forEach(tvForget);
+          tvChanged();
+        } else if (lang) {
           const now = s.langs || TV_LANGS;
           const next = TV_LANGS.filter((l) => now.includes(l) !== (l === lang));
           if (!next.length) return;
@@ -2570,8 +2646,8 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
           tvError = null;
           tvChanged();
         } else if (act === 'left' || act === 'right') {
-          const i = (s.on ? tvOn() : tvOff()).indexOf(s);
-          tvPlace(s, s.on, act === 'left' ? i - 1 : i + 1);
+          const i = tvIn(tvZone(s)).indexOf(s);
+          tvPlace(s, tvZone(s), act === 'left' ? i - 1 : i + 1);
         } else if (act === 'all') return tvShowOnly(null, s);
         else if (act === 'only') {
           const c = tvClean(s);
@@ -2579,12 +2655,13 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
           const long = $('tvDlg').querySelector('[data-k=howlong]').value;
           const end = long === 'day' ? new Date().setHours(23, 59, 59, 0) : Date.now() + long * 3600000;
           return tvShowOnly({ id: s.id, ...(long && { until: new Date(end).toISOString() }) }, s);
-        } else if (act === 'off') tvPlace(s, false, tvOff().length);
-        else if (act === 'on') tvPlace(s, true, tvOn().length);
-        else if (act === 'nopicture' || act === 'novideo') {
+        } else if (act === 'off') tvPlace(s, 'off', tvIn('off').length);
+        else if (act === 'on') {
+          const zone = s.ad ? 'ads' : 'on';
+          tvPlace(s, zone, tvIn(zone).length);
+        } else if (act === 'nopicture') {
           const old = tvRefs([s]);
-          if (act === 'nopicture') delete s.image;
-          else delete s.files[tvTab];
+          delete s.image;
           old.forEach(tvForget);
           tvChanged();
         } else if (act === 'delete') {
@@ -2606,6 +2683,9 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         const s = tvCurrent;
         tvCurrent = null;
         $('tvDlgShot').replaceChildren(); // stops a playing video
+        const held = Object.values(tvRemoved);
+        tvRemoved = {};
+        held.forEach(tvForget);
         if (!s) return;
         const c = tvClean(s);
         if (s.type === 'custom' && !c.title && !c.text && !c.image && !c.link) tvRemove([s]);
