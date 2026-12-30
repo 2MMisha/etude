@@ -13,6 +13,19 @@
       }
     },
     {
+      "id": "ad-10-january-parties",
+      "type": "video",
+      "on": true,
+      "ad": true,
+      "name": "Ролик 10 Праздники 8 и 9 января",
+      "until": "2027-01-09",
+      "files": {
+        "he": "/display/ads/10-8-9-my801a58.mp4",
+        "ru": "/display/ads/10-8-9-my801tl7.mp4",
+        "en": "/display/ads/10-8-9-my8032vw.mp4"
+      }
+    },
+    {
       "id": "ad-13-your-ad-here",
       "type": "video",
       "on": true,
@@ -65,18 +78,6 @@
       "type": "instagram",
       "on": true,
       "seconds": 15
-    },
-    {
-      "id": "ad-10-january-parties",
-      "type": "video",
-      "on": true,
-      "name": "Ролик 10 Праздники 8 и 9 января",
-      "until": "2027-01-09",
-      "files": {
-        "he": "/display/ads/10-8-9-my801a58.mp4",
-        "ru": "/display/ads/10-8-9-my801tl7.mp4",
-        "en": "/display/ads/10-8-9-my8032vw.mp4"
-      }
     },
     {
       "id": "ad-01-hall-rental",
