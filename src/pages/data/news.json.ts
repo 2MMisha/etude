@@ -14,6 +14,8 @@ export const GET: APIRoute = async () => {
     active: !!(n?.active && (n.title.he || n.title.en || n.title.ru) && (!n.until || n.until >= todayInIsrael())),
     title: Object.fromEntries(ALL_LANGS.map((l) => [l, ours(n?.title ?? {}, l)])),
     lead: Object.fromEntries(ALL_LANGS.map((l) => [l, excerpt(ours(n?.body ?? {}, l), 200)])),
+    // As saved, so /admin/ can tell when the site shows it and send the notification then.
+    raw: { title: n?.title ?? {}, body: n?.body ?? {} },
   };
   const news = posts.map((p) => ({
     id: p.id,

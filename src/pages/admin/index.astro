@@ -587,6 +587,21 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
                     <textarea id="saNoticeBodyEn" placeholder="English" data-rich></textarea>
                   </div>
                 </div>
+                <div>
+                  <label><input type="checkbox" id="saNoticePush" class="inline-check" /> Send a notification to phones</label>
+                  <div id="saNoticePushBox" hidden>
+                    <p class="hint">
+                      Goes once to everyone who has the students' app, in their own language, with the title above and this short text.
+                      Press <strong>Save app settings</strong>, then keep this page open for 2–3 minutes: it is sent when the notice
+                      is on the site. You need to be signed in to <a href="/crm/" target="_blank" rel="noopener">the CRM</a> in this browser.
+                    </p>
+                    <div class="lang-grid">
+                      <textarea id="saNoticePushHe" placeholder="עברית" aria-label="Notification text, Hebrew" dir="rtl" maxlength="300"></textarea>
+                      <textarea id="saNoticePushRu" placeholder="Русский" aria-label="Notification text, Russian" maxlength="300"></textarea>
+                      <textarea id="saNoticePushEn" placeholder="English" aria-label="Notification text, English" maxlength="300"></textarea>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -673,13 +688,14 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
 
           <div data-subpanel="push" hidden>
             <div class="panel">
-              <p class="hint">Notifications are sent from the CRM: open <strong>CRM → Notifications</strong> (etude.ristar.co/crm/).</p>
+              <p class="hint">Notifications are sent from the CRM: open <strong>CRM → Notifications</strong> (etude.ristar.co/crm/). One about the important notice can also be sent from <strong>Important notice</strong> here.</p>
             </div>
           </div>
 
           <div class="save-bar">
             <button class="btn-mini primary" id="saveStudentBtn">Save app settings</button>
             <span class="status-msg" id="studentSaveStatus"></span>
+            <span class="status-msg" id="noticePushStatus" role="status"></span>
           </div>
         </section>
 
@@ -1440,6 +1456,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
           $('saNoticeActive').checked = !!s.notice?.active;
           $('saNoticeMode').value = s.notice?.mode === 'popup' ? 'popup' : 'banner';
           $('saNoticeUntil').value = s.notice?.until || '';
+          resetNoticePush(); // never stays ticked: every notification is asked for anew
           $('saEvents').replaceChildren(...[...(s.events || [])].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(eventCard));
           $('saMusic').replaceChildren(...(s.music || []).map(musicCard));
           $('saInviteActive').checked = s.invite?.active !== false;
@@ -1455,6 +1472,74 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         if (sub) document.querySelector(`#saSubtabs [data-sub="${sub}"]`).click();
         $('studentSaveStatus').textContent = msg;
         $('studentSaveStatus').className = 'status-msg bad';
+      }
+
+      // ----- "Send a notification to phones" under the important notice -----
+      // Sent by the CRM's staff_broadcast with the CRM sign-in of this browser (window.phonePush, below).
+      let noticePushWaiting = false;
+      function resetNoticePush() {
+        $('saNoticePush').checked = false;
+        $('saNoticePushBox').hidden = true;
+        for (const suffix of Object.keys(SA_LANGS)) $('saNoticePush' + suffix).value = '';
+      }
+      $('saNoticePush').addEventListener('change', () => {
+        const on = $('saNoticePush').checked;
+        $('saNoticePushBox').hidden = !on;
+        if (!on) return;
+        for (const suffix of Object.keys(SA_LANGS))
+          $('saNoticePush' + suffix).value ||= window.phonePush.excerpt($('saNoticeBody' + suffix).value, 200);
+      });
+      function pushStatus(msg, kind) {
+        $('noticePushStatus').textContent = msg;
+        $('noticePushStatus').className = 'status-msg ' + kind;
+      }
+      window.addEventListener('beforeunload', (e) => { if (noticePushWaiting) e.preventDefault(); });
+
+      /** What will be sent, { he: [title, text], … }, once everything is in order and confirmed; else null. */
+      async function askNoticePush(notice) {
+        const no = (msg) => { saveError(msg + ' Nothing was saved or sent.', 'notice'); return null; };
+        const now = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+        }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+        if (noticePushWaiting) return no('The previous notification is still waiting to be sent.');
+        if (!notice.active) return no('To send a notification, tick "Show the notice" too.');
+        if (notice.until && notice.until < `${now.year}-${now.month}-${now.day}`) return no('The notice\'s "Show until" date has passed.');
+        const msg = {};
+        for (const [suffix, lang] of Object.entries(SA_LANGS)) {
+          const title = notice.title[lang];
+          const text = $('saNoticePush' + suffix).value.trim();
+          if (title && text) msg[lang] = [title.length > 100 ? title.slice(0, 99) + '…' : title, text];
+          else if (title || text) return no('The notification needs both a title and a text in every language you use.');
+        }
+        if (!Object.keys(msg).length) return no('The notification needs a title and a text.');
+        const staff = await window.phonePush.staff().catch(() => null);
+        if (staff === null) return no('Could not reach the CRM. Check the internet and try again.');
+        if (!staff) return no('To send a notification, sign in to the CRM (etude.ristar.co/crm/) in this browser as an owner or admin, then press Save again.');
+        const late = +now.hour >= 21 || +now.hour < 8 ? `\n\nIt is ${now.hour}:${now.minute} in Israel now: phones may ring at night.` : '';
+        const shown = Object.values(msg).map(([title, text]) => `${title}\n${text}`).join('\n\n');
+        return confirm(`Save, and send this to every phone with the app? It cannot be taken back.${late}\n\n${shown}`) ? msg : null;
+      }
+
+      /** Waits until the site shows the saved notice (so a tap opens the new text), then sends, once. */
+      async function sendNoticePush(msg, notice) {
+        const same = (live) => !!live?.active && Object.values(SA_LANGS).every((l) =>
+          (live.raw?.title?.[l] || '') === notice.title[l] && (live.raw?.body?.[l] || '') === notice.body[l]);
+        noticePushWaiting = true;
+        pushStatus('Notification: waiting for the site to update (2–3 minutes). Keep this page open.', 'pending');
+        try {
+          const end = Date.now() + 10 * 60_000;
+          let live = false;
+          while (!live && Date.now() < end) {
+            live = await fetch(`/data/news.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json()).then((d) => same(d.notice)).catch(() => false);
+            if (!live) await new Promise((r) => setTimeout(r, 10_000));
+          }
+          if (!live) return pushStatus('Notification NOT sent: the site did not show the new notice within 10 minutes. Send it from CRM → Notifications.', 'bad');
+          const error = await window.phonePush.send(msg);
+          if (error) pushStatus(`The notification may not have been sent (${error}). Look at the list in CRM → Notifications before sending again.`, 'bad');
+          else pushStatus('Notification sent. The result is in CRM → Notifications.', 'ok');
+        } finally {
+          noticePushWaiting = false;
+        }
       }
 
       async function saveStudent() {
@@ -1502,6 +1587,12 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
           if (!confirm('Change the app code? Every student will have to enter the new code.')) return;
           data.codeSha256 = await sha256Hex(newCode);
         }
+        let pushMsg = null;
+        if ($('saNoticePush').checked) {
+          $('saveStudentBtn').disabled = true; // until saved: a second press must not ask, or send, twice
+          pushMsg = await askNoticePush(data.notice).catch(() => null);
+          if (!pushMsg) return void ($('saveStudentBtn').disabled = false);
+        }
         $('studentSaveStatus').textContent = 'Saving…';
         $('studentSaveStatus').className = 'status-msg pending';
         try {
@@ -1509,9 +1600,15 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
           $('studentSaveStatus').textContent = 'Saved. The app will update in about 1–2 minutes.';
           $('studentSaveStatus').className = 'status-msg ok';
           loadStudent();
+          if (pushMsg) {
+            resetNoticePush();
+            sendNoticePush(pushMsg, data.notice);
+          }
         } catch (err) {
-          $('studentSaveStatus').textContent = 'Save failed: ' + err.message;
+          $('studentSaveStatus').textContent = 'Save failed: ' + err.message + (pushMsg ? ' The notification was not sent.' : '');
           $('studentSaveStatus').className = 'status-msg bad';
+        } finally {
+          $('saveStudentBtn').disabled = false;
         }
       }
       $('saveStudentBtn').addEventListener('click', saveStudent);
@@ -2809,6 +2906,7 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
       import { createClient } from '@supabase/supabase-js';
       import { SUPABASE_URL, SUPABASE_KEY } from '../../lib/crmConfig';
       import { crmWeeks, daysFromCrm, weekOf } from '../../lib/timetable';
+      import { excerpt } from '../../lib/richText';
       // The CRM's sign-in in this browser (same site). Names come only to an owner, admin or trainer.
       const crm = SUPABASE_URL && SUPABASE_KEY ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
       (window as any).liveTimetable = async () => {
@@ -2816,6 +2914,20 @@ const APP_QR = await QRCode.toString(APP_URL, { type: 'svg', margin: 1, color: {
         const { d1, d2 } = crmWeeks(weekOf(new Date())[0]);
         const { data, error } = await crm.rpc('site_timetable', { d1, d2 });
         return error || !data?.length ? null : { updatedAt: new Date().toISOString(), days: daysFromCrm(data, d1, d2) };
+      };
+      // The notification box under the "Important notice" (the script above). staff_broadcast checks the role itself.
+      (window as any).phonePush = {
+        excerpt,
+        staff: async () => {
+          if (!crm || !(await crm.auth.getSession()).data.session) return false;
+          const { data, error } = await crm.rpc('is_staff');
+          if (error) throw error;
+          return data === true;
+        },
+        send: async (msg: Record<string, [string, string]>) => {
+          const { error } = await crm!.rpc('staff_broadcast', { audience: 'everyone', ref: null, msg, url: 'https://etude.ristar.co/student/#notice' });
+          return error?.message ?? '';
+        },
       };
       (window as any).weekGrid = weekGrid;
       (window as any).fitWeekCards = fitCards;
