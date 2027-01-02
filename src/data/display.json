@@ -1,7 +1,4 @@
 {
-  "only": {
-    "id": "custom-my9a1p0x"
-  },
   "slides": [
     {
       "id": "etude-ekran-16x9",
@@ -342,13 +339,13 @@
       "seconds": 20,
       "title": {
         "he": "כרגע אין שיעורים",
-        "en": "No classes for now",
-        "ru": "Пока занятий нет"
+        "ru": "Пока занятий нет",
+        "en": "No classes for now"
       },
       "text": {
         "he": "בהתאם להנחיות פיקוד העורף, השיעורים והאירועים באולם מושהים.\nנעדכן אתכם מיד כשאפשר יהיה לחזור.\nשמרו על עצמכם.",
-        "en": "Following Home Front Command instructions, classes and events in our hall are on hold.\nWe will let you know as soon as we can be back.\nStay safe.",
-        "ru": "По указаниям Службы тыла занятия и мероприятия в зале приостановлены.\nКак только можно будет вернуться, сразу сообщим.\nБерегите себя."
+        "ru": "По указаниям Службы тыла занятия и мероприятия в зале приостановлены.\nКак только можно будет вернуться, сразу сообщим.\nБерегите себя.",
+        "en": "Following Home Front Command instructions, classes and events in our hall are on hold.\nWe will let you know as soon as we can be back.\nStay safe."
       },
       "image": "/display/ads/oref-2027-01-02-my9a1p0x.webp"
     }
