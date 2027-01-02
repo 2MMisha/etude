@@ -50,14 +50,14 @@
     "mode": "banner",
     "until": "",
     "title": {
-      "he": "עדכון לגבי השיעורים יפורסם בהמשך",
-      "ru": "Информация о занятиях будет позже",
-      "en": "Update about classes to follow"
+      "he": "שיעורים קבוצתיים בסימן שאלה, שיעורים פרטיים כרגיל",
+      "ru": "Групповые занятия под вопросом, индивидуальные как обычно",
+      "en": "Group classes uncertain, private lessons as usual"
     },
     "body": {
-      "he": "אנחנו ממתינים להנחיות פיקוד העורף.\n\nברגע שיתפרסמו ההנחיות, נעדכן כאן באפליקציה לגבי המשך השיעורים.\n\nתודה על הסבלנות. שמרו על עצמכם!\n\nשאלות? כתבו לנו בוואטסאפ: 054-779-8676",
-      "ru": "Мы ждём директив Службы тыла.\n\nКак только они появятся, мы сообщим здесь, в приложении, как будут проходить занятия.\n\nСпасибо за терпение. Берегите себя!\n\nЕсть вопросы? Напишите нам в WhatsApp: 054-779-8676",
-      "en": "We are waiting for the Home Front Command guidelines.\n\nAs soon as they are published, we will let you know here in the app how classes will run.\n\nThank you for your patience. Stay safe!\n\nQuestions? Write to us on WhatsApp: 054-779-8676"
+      "he": "אנחנו ממתינים להנחיות פיקוד העורף.\n\n**שיעורים קבוצתיים** עדיין בסימן שאלה. ברגע שנדע, נעדכן כאן באפליקציה.\n\n**שיעורים פרטיים** מתקיימים כרגיל. אם אינכם רוצים או אינכם יכולים להגיע, השיעור הפרטי שנקבע יבוטל ללא חיוב.\n\n**בבניין יש ממ״ק (מרחב מוגן קומתי).**\n\nתודה על הסבלנות. שמרו על עצמכם!\n\nלביטול שיעור ולשאלות כתבו לנו בוואטסאפ: 054-779-8676",
+      "ru": "Мы ждём директив Службы тыла.\n\n**Групповые занятия** пока под вопросом. Как только станет известно, сообщим здесь, в приложении.\n\n**Индивидуальные уроки** проходят как обычно. Если вы не хотите или не можете приехать, запланированный индивидуальный урок будет отменён без начисления оплаты.\n\n**В здании есть МАМАК (защищённое помещение на этаже).**\n\nСпасибо за терпение. Берегите себя!\n\nЧтобы отменить урок или задать вопрос, напишите нам в WhatsApp: 054-779-8676",
+      "en": "We are waiting for the Home Front Command guidelines.\n\n**Group classes** are still uncertain. As soon as we know, we will tell you here in the app.\n\n**Private lessons** take place as usual. If you do not want to come or cannot come, your scheduled private lesson will be cancelled at no charge.\n\n**There is a MAMAK (a protected space on the floor) in the building.**\n\nThank you for your patience. Stay safe!\n\nTo cancel a lesson or ask a question, write to us on WhatsApp: 054-779-8676"
     }
   },
   "payment": {
