@@ -1,4 +1,7 @@
 {
+  "only": {
+    "id": "custom-my9a1p0x"
+  },
   "slides": [
     {
       "id": "etude-ekran-16x9",
@@ -331,6 +334,23 @@
         "he": "/display/ads/story-10-adam-early-he.mp4",
         "ru": "/display/ads/story-10-adam-early-ru.mp4"
       }
+    },
+    {
+      "id": "custom-my9a1p0x",
+      "type": "custom",
+      "on": true,
+      "seconds": 20,
+      "title": {
+        "he": "כרגע אין שיעורים",
+        "en": "No classes for now",
+        "ru": "Пока занятий нет"
+      },
+      "text": {
+        "he": "בהתאם להנחיות פיקוד העורף, השיעורים והאירועים באולם מושהים.\nנעדכן אתכם מיד כשאפשר יהיה לחזור.\nשמרו על עצמכם.",
+        "en": "Following Home Front Command instructions, classes and events in our hall are on hold.\nWe will let you know as soon as we can be back.\nStay safe.",
+        "ru": "По указаниям Службы тыла занятия и мероприятия в зале приостановлены.\nКак только можно будет вернуться, сразу сообщим.\nБерегите себя."
+      },
+      "image": "/display/ads/oref-2027-01-02-my9a1p0x.webp"
     }
   ]
 }
